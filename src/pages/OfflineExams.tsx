@@ -11,6 +11,7 @@ import { examTypeToSlug, quizConfigToSectionSlug } from '@/lib/exam-routing';
 import { encodeQuizConfig } from '@/lib/quiz-url-state';
 import {
   db,
+  DEFAULT_SYNC_CONFIG,
   getSyncConfig,
   saveSyncConfig,
   type GitHubSyncConfig,
@@ -70,14 +71,7 @@ export default function OfflineExamsPage() {
   } | null>(null);
 
   // Sync Source Config
-  const [syncConfig, setSyncConfig] = useState<GitHubSyncConfig>({
-    mode: 'bundled',
-    owner: '',
-    repo: '',
-    branch: 'main',
-    manifestPath: 'public/pyq-static/2026-08-17/manifest.json',
-    lastCheckedAt: null,
-  });
+  const [syncConfig, setSyncConfig] = useState<GitHubSyncConfig>(DEFAULT_SYNC_CONFIG);
   const [showRepoConfig, setShowRepoConfig] = useState(false);
 
   // Loading & Progress states
@@ -470,7 +464,7 @@ export default function OfflineExamsPage() {
                       type="text"
                       value={syncConfig.owner}
                       onChange={(e) => setSyncConfig((c) => ({ ...c, owner: e.target.value }))}
-                      placeholder="e.g. your-username"
+                      placeholder="deepak-gurjar07"
                       required
                       className="w-full px-3 py-1.5 text-sm border border-border rounded-md bg-background"
                     />
@@ -483,7 +477,7 @@ export default function OfflineExamsPage() {
                       type="text"
                       value={syncConfig.repo}
                       onChange={(e) => setSyncConfig((c) => ({ ...c, repo: e.target.value }))}
-                      placeholder="e.g. squadprep-open"
+                      placeholder="squadprep"
                       required
                       className="w-full px-3 py-1.5 text-sm border border-border rounded-md bg-background"
                     />

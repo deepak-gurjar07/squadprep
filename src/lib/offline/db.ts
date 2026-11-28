@@ -157,8 +157,8 @@ export const DEFAULT_LOCAL_USER_ID = 'local-aspirant';
 
 export const DEFAULT_SYNC_CONFIG: GitHubSyncConfig = {
   mode: 'bundled',
-  owner: '',
-  repo: '',
+  owner: 'deepak-gurjar07',
+  repo: 'squadprep',
   branch: 'main',
   manifestPath: 'public/pyq-static/2026-08-17/manifest.json',
   lastCheckedAt: null,
@@ -205,7 +205,12 @@ export async function saveLocalProfile(patch: Partial<Pick<LocalProfile, 'full_n
 
 export async function getSyncConfig(): Promise<GitHubSyncConfig> {
   const stored = await getMeta<Partial<GitHubSyncConfig> | null>('syncConfig', null);
-  return { ...DEFAULT_SYNC_CONFIG, ...(stored || {}) };
+  return {
+    ...DEFAULT_SYNC_CONFIG,
+    ...(stored || {}),
+    owner: stored?.owner?.trim() ? stored.owner : DEFAULT_SYNC_CONFIG.owner,
+    repo: stored?.repo?.trim() ? stored.repo : DEFAULT_SYNC_CONFIG.repo,
+  };
 }
 
 export async function saveSyncConfig(patch: Partial<GitHubSyncConfig>): Promise<GitHubSyncConfig> {

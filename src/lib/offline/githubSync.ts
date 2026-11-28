@@ -10,6 +10,13 @@ import type { ExamType, Question } from '@/types/exam';
 
 export const BUNDLED_MANIFEST_URL = '/pyq-static/2026-08-17/manifest.json';
 
+export const DEFAULT_GITHUB_SYNC_TARGET = {
+  owner: 'deepak-gurjar07',
+  repo: 'squadprep',
+  branch: 'main',
+  manifestPath: 'public/pyq-static/2026-08-17/manifest.json',
+} as const;
+
 let cachedManifest: CanonicalManifest | null = null;
 let manifestPromise: Promise<CanonicalManifest> | null = null;
 
@@ -19,16 +26,18 @@ function isSafeRelativePath(path: string): boolean {
 
 function buildRemoteUrls(config: GitHubSyncConfig, relativePath: string): string[] {
   const cleanRel = relativePath.replace(/^\/+/, '');
-  if (config.mode === 'github' && config.owner.trim() && config.repo.trim()) {
-    const owner = encodeURIComponent(config.owner.trim());
-    const repo = encodeURIComponent(config.repo.trim());
-    const branch = encodeURIComponent((config.branch || 'main').trim());
-    // Support manifest paths under public/ or repo root
-    const repoPath = cleanRel.startsWith('pyq-static/') ? `public/${cleanRel}` : cleanRel;
-    return [
-      `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${repoPath}`,
-      `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${repoPath}`,
-    ];
+  if (config.mode === 'github') {
+    const owner = encodeURIComponent((config.owner || DEFAULT_GITHUB_SYNC_TARGET.owner).trim());
+    const repo = encodeURIComponent((config.repo || DEFAULT_GITHUB_SYNC_TARGET.repo).trim());
+    const branch = encodeURIComponent((config.branch || DEFAULT_GITHUB_SYNC_TARGET.branch).trim());
+    if (owner && repo) {
+      // Support manifest paths under public/ or repo root
+      const repoPath = cleanRel.startsWith('pyq-static/') ? `public/${cleanRel}` : cleanRel;
+      return [
+        `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${repoPath}`,
+        `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${branch}/${repoPath}`,
+      ];
+    }
   }
   return [relativePath.startsWith('/') ? relativePath : `/${cleanRel}`];
 }
@@ -79,9 +88,11 @@ export async function fetchManifest(forceRefresh = false): Promise<CanonicalMani
 
   const work = (async () => {
     const config = await getSyncConfig();
+    const resolvedOwner = (config.owner || DEFAULT_GITHUB_SYNC_TARGET.owner).trim();
+    const resolvedRepo = (config.repo || DEFAULT_GITHUB_SYNC_TARGET.repo).trim();
     const manifestRel =
-      config.mode === 'github' && config.owner.trim() && config.repo.trim()
-        ? config.manifestPath || 'public/pyq-static/2026-08-17/manifest.json'
+      config.mode === 'github' && resolvedOwner && resolvedRepo
+        ? config.manifestPath || DEFAULT_GITHUB_SYNC_TARGET.manifestPath
         : BUNDLED_MANIFEST_URL;
 
     const urls = buildRemoteUrls(config, manifestRel);
@@ -230,7 +241,10 @@ export async function syncSubjectPack(
     paperIds: Array.from(new Set(rows.map((r) => r.paperId).filter(Boolean) as string[])),
     topics: subjectPack.topics,
     syncedAt: now,
-    source: config.mode === 'github' && config.owner ? 'github' : 'local-static',
+    source:
+      config.mode === 'github' && (config.owner || DEFAULT_GITHUB_SYNC_TARGET.owner).trim()
+        ? 'github'
+        : 'local-static',
   };
 
   await db.transaction('rw', [db.questions, db.packs], async () => {
@@ -297,7 +311,10 @@ export async function syncPaperPack(
     years: paper.year ? [paper.year] : undefined,
     paperIds: [paper.id],
     syncedAt: now,
-    source: config.mode === 'github' && config.owner ? 'github' : 'local-static',
+    source:
+      config.mode === 'github' && (config.owner || DEFAULT_GITHUB_SYNC_TARGET.owner).trim()
+        ? 'github'
+        : 'local-static',
   };
 
   await db.transaction('rw', [db.questions, db.packs, db.papers], async () => {
