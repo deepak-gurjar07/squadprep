@@ -1,5 +1,8 @@
-import { Mail, Send, MessageCircle, Instagram } from 'lucide-react';
+import { useState } from 'react';
+import { Send, MessageCircle, Instagram, CheckCircle2, Mail } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import SEO from '@/components/SEO';
 
 const WhatsAppIcon = ({ className = '' }: { className?: string }) => (
@@ -17,13 +20,6 @@ interface Channel {
 }
 
 const SQUADPREP_CHANNELS: Channel[] = [
-  {
-    label: 'Email',
-    icon: <Mail className="w-7 h-7 mb-3 text-primary" />,
-    href: 'mailto:squadprep.in@gmail.com',
-    handle: 'squadprep.in@gmail.com',
-    note: 'Best for privacy, account or data-deletion requests.',
-  },
   {
     label: 'Telegram channel',
     icon: <Send className="w-7 h-7 mb-3 text-[#0088cc]" />,
@@ -75,8 +71,8 @@ function ChannelGrid({ channels }: ChannelGridProps) {
         <a
           key={c.label}
           href={c.href}
-          target={c.href.startsWith('mailto:') ? undefined : '_blank'}
-          rel={c.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
+          target="_blank"
+          rel="noopener noreferrer"
           className="block bg-card border rounded-xl p-6 shadow-sm hover:shadow-md hover:border-primary/50 transition-all"
         >
           {c.icon}
@@ -90,18 +86,180 @@ function ChannelGrid({ channels }: ChannelGridProps) {
 }
 
 const Contact = () => {
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const formData = new FormData(form);
+    const message = (formData.get('message') as string)?.trim();
+    if (!message) {
+      toast.error('Please write a message before sending.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          kind: 'contact',
+          name: formData.get('name'),
+          email: formData.get('email'),
+          subject: formData.get('subject'),
+          message,
+          website: formData.get('website'),
+        }),
+      });
+      if (res.ok) {
+        setSubmitted(true);
+        toast.success('Message sent! I will get back to you soon.');
+        form.reset();
+      } else {
+        toast.error('Could not send your message. Please try again shortly.');
+      }
+    } catch {
+      toast.error('Network error. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="container mx-auto px-4 py-12 max-w-4xl">
       <SEO
         title="Contact"
-        description="Reach SquadPrep on Telegram, WhatsApp, Instagram or email. Or talk to me directly on Telegram or Reddit. For bug reports, the feedback form is fastest."
+        description="Send a message straight to SquadPrep or reach us on Telegram, WhatsApp, Instagram, or Reddit."
       />
       <h1 className="text-3xl font-bold mb-4 text-foreground">Contact</h1>
-      <p className="text-base text-muted-foreground mb-12 max-w-2xl">
-        For bug reports, broken questions, or feature requests, the{' '}
-        <Link to="/feedback" className="text-primary hover:underline">feedback form</Link>{' '}
-        is the fastest way — it lands directly in my inbox.
+      <p className="text-base text-muted-foreground mb-10 max-w-2xl">
+        Send a message directly below — no email app needed. For bug reports or feature ideas, you can also use the{' '}
+        <Link to="/feedback" className="text-primary hover:underline">feedback form</Link>.
       </p>
+
+      {/* Direct Contact Form (POST /api/contact) */}
+      <section className="mb-14">
+        <div className="bg-card border border-border rounded-2xl shadow-sm p-6 md:p-8">
+          <div className="flex items-center gap-2 mb-1 text-sm font-medium text-primary">
+            <Mail className="w-4 h-4" />
+            <span>Direct Message</span>
+          </div>
+          <h2 className="text-xl font-semibold text-foreground mb-1">Write to us</h2>
+          <p className="text-xs text-muted-foreground mb-6">
+            Your message lands straight in our inbox — no sign-in or external email app required.
+          </p>
+
+          {submitted ? (
+            <div className="flex items-start gap-3 p-4 rounded-lg bg-success/10 border border-success/30">
+              <CheckCircle2 className="w-5 h-5 text-success shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">Message received!</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Thanks for reaching out. If you left an email address, I&rsquo;ll reply as soon as I can.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSubmitted(false)}
+                  className="text-xs text-primary hover:underline mt-2"
+                >
+                  Send another message
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="absolute -left-[10000px] h-px w-px overflow-hidden" aria-hidden="true">
+                <label htmlFor="contact-website">Website</label>
+                <input
+                  id="contact-website"
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="contact-name" className="block text-xs font-medium text-muted-foreground mb-1">
+                    Your Name (optional)
+                  </label>
+                  <input
+                    id="contact-name"
+                    type="text"
+                    name="name"
+                    placeholder="Your name"
+                    maxLength={80}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-all"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-email" className="block text-xs font-medium text-muted-foreground mb-1">
+                    Your Email (optional — if you&rsquo;d like a reply)
+                  </label>
+                  <input
+                    id="contact-email"
+                    type="email"
+                    name="email"
+                    placeholder="you@example.com"
+                    maxLength={254}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-all"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="contact-subject" className="block text-xs font-medium text-muted-foreground mb-1">
+                  Subject (optional)
+                </label>
+                <input
+                  id="contact-subject"
+                  type="text"
+                  name="subject"
+                  placeholder="What is this about?"
+                  maxLength={120}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-all"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="contact-message" className="block text-xs font-medium text-muted-foreground mb-1">
+                  Message *
+                </label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  required
+                  rows={4}
+                  minLength={3}
+                  maxLength={2500}
+                  placeholder="Write your message here..."
+                  className="flex w-full rounded-md border border-input bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 transition-all resize-y"
+                />
+              </div>
+
+              <Button type="submit" disabled={submitting} className="gap-2">
+                {submitting ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="w-4 h-4" />
+                    Send Message
+                  </>
+                )}
+              </Button>
+            </form>
+          )}
+        </div>
+      </section>
 
       <section className="mb-14">
         <div className="mb-5">
@@ -117,14 +275,14 @@ const Contact = () => {
         <div className="mb-5">
           <h2 className="text-xl font-semibold text-foreground">Reach me directly</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            My personal handles, if you'd rather talk to me directly than the channel.
+            My personal handles, if you&rsquo;d rather talk to me directly than the channel.
           </p>
         </div>
         <ChannelGrid channels={PERSONAL_CHANNELS} />
       </section>
 
       <p className="text-xs text-muted-foreground mt-12">
-        I read everything but can't always reply immediately — give it a couple of days before nudging again.
+        I read everything but can&rsquo;t always reply immediately — give it a couple of days before nudging again.
       </p>
     </div>
   );

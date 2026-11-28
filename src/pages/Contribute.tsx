@@ -13,6 +13,10 @@ import {
   FileEdit,
   Eye,
   Save,
+  MessageSquarePlus,
+  ChevronDown,
+  ExternalLink,
+  ImagePlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,6 +49,8 @@ const SUBJECTS_BY_EXAM: Record<ExamType, Subject[]> = {
 };
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'exam-level'];
+const GITHUB_REPO_URL = 'https://github.com/deepak-gurjar07/squadprep';
+const GITHUB_NEW_ISSUE_URL = `${GITHUB_REPO_URL}/issues/new`;
 
 function createEmptyDraft(exam: ExamType = 'CDS'): LocalQuestionDraft {
   const now = new Date().toISOString();
@@ -101,6 +107,25 @@ function draftToCanonicalQuestion(draft: LocalQuestionDraft) {
   };
 }
 
+function formatFriendlyValidationIssue(issue: { path: string; message: string }): string {
+  const { path, message } = issue;
+  if (path === 'topic') return 'Add a topic name (e.g. Modern History or Trigonometry)';
+  if (path === 'question') return 'Write the question text (at least 3 characters)';
+  if (path.startsWith('options.')) {
+    const idx = Number(path.split('.')[1]);
+    if (!Number.isNaN(idx) && idx >= 0 && idx < 6) {
+      return `Fill in Option ${String.fromCharCode(65 + idx)}`;
+    }
+    return 'Fill in all answer options';
+  }
+  if (path === 'options') return 'Add at least 2 answer options';
+  if (path === 'correctAnswer') return 'Pick one of the filled options as the correct answer';
+  if (path === 'pyqYear') return 'Enter a valid exam year (for example, 2024)';
+  if (path === 'pyqSession') return 'Enter a valid session number (1 to 4)';
+  if (path === 'pyqPaper') return 'Enter a valid paper number (1 to 10)';
+  return message;
+}
+
 export default function ContributePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [drafts, setDrafts] = useState<LocalQuestionDraft[]>([]);
@@ -122,6 +147,7 @@ export default function ContributePage() {
     manifestSnippet: string;
   } | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const loadDrafts = useCallback(async () => {
     const rows = await db.drafts.orderBy('updatedAt').reverse().toArray();
@@ -167,7 +193,7 @@ export default function ContributePage() {
     };
     setActiveDraft(forked);
     setDirty(true);
-    toast.info(`Loaded "${q.questionCode || q.id}" into editor for editing.`);
+    toast.info(`Loaded "${q.questionCode || q.id}" into the form so you can edit it.`);
   }, []);
 
   // Load existing drafts + honor ?edit=<questionId> query param
@@ -228,7 +254,7 @@ export default function ContributePage() {
     setActiveDraft(updated);
     setDirty(false);
     await loadDrafts();
-    toast.success('Draft saved locally in IndexedDB.');
+    toast.success('Draft saved on your device.');
   };
 
   const handleNewDraft = () => {
@@ -319,7 +345,8 @@ export default function ContributePage() {
     const check = validatePackPayload(packPayload);
     if (!check.valid) {
       const first = check.issues[0];
-      toast.error(`Schema validation failed (${first.path}): ${first.message}`);
+      const normalizedPath = first.path.replace(/^questions\.\d+\./, '');
+      toast.error(`Please finish the Quick Check first: ${formatFriendlyValidationIssue({ path: normalizedPath, message: first.message })}`);
       return;
     }
 
@@ -367,7 +394,65 @@ export default function ContributePage() {
       count: canonicalQuestions.length,
       manifestSnippet,
     });
-    toast.success(`Exported PR-ready JSON (${canonicalQuestions.length} validated question${canonicalQuestions.length === 1 ? '' : 's'}).`);
+    toast.success(`Downloaded question file (${canonicalQuestions.length} question${canonicalQuestions.length === 1 ? '' : 's'}).`);
+  };
+
+  const handleSubmitViaGithubIssue = () => {
+    const canonical = draftToCanonicalQuestion(activeDraft);
+    const check = validateQuestionPayload(canonical);
+    if (!check.valid) {
+      const first = check.issues[0];
+      toast.error(`Please finish the Quick Check first: ${formatFriendlyValidationIssue(first)}`);
+      return;
+    }
+
+    const code =
+      activeDraft.questionCode.trim() ||
+      activeDraft.sourceQuestionId ||
+      activeDraft.draftId;
+    const title = `[Question Contribution] ${activeDraft.exam} - ${activeDraft.subject}: ${code}`;
+
+    const bodyParts: string[] = [];
+    const note = activeDraft.contributorNote?.trim();
+    if (note) {
+      bodyParts.push('### Note from Contributor', '', note, '');
+    }
+    bodyParts.push(
+      '### Question Details',
+      '',
+      '```json',
+      JSON.stringify(canonical, null, 2),
+      '```',
+      '',
+      '---',
+      '_Need to attach a diagram or photo? Paste, drag, or upload the picture directly into this box before tapping Submit._',
+    );
+
+    const params = new URLSearchParams({
+      title,
+      body: bodyParts.join('\n'),
+    });
+    const issueUrl = `${GITHUB_NEW_ISSUE_URL}?${params.toString()}`;
+
+    const a = document.createElement('a');
+    a.href = issueUrl;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+
+    if (dirty) {
+      const saved: LocalQuestionDraft = {
+        ...activeDraft,
+        updatedAt: new Date().toISOString(),
+      };
+      setActiveDraft(saved);
+      setDirty(false);
+      void db.drafts.put(saved).then(() => loadDrafts());
+    }
+
+    toast.success('Opened a pre-filled form on GitHub — just tap Submit!');
   };
 
   const toggleSelectDraft = (draftId: string) => {
@@ -384,8 +469,8 @@ export default function ContributePage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8 bg-background">
       <SEO
-        title="Question Editor & PR Contributor — SquadPrep"
-        description="Draft new defence exam questions or fix existing ones locally in IndexedDB and export schema-validated PR-ready JSON for GitHub."
+        title="Add or Fix a Question — SquadPrep"
+        description="Type a new question or fix a mistake right from your phone or laptop. Preview math formatting live and send it to us in one tap — no coding needed."
         noIndex
       />
 
@@ -395,35 +480,129 @@ export default function ContributePage() {
           <div>
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2.5">
               <FileEdit className="w-7 h-7 text-primary shrink-0" />
-              Question Editor &amp; PR Export
+              Add or Fix a Question
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Draft questions or fix typos locally in Dexie.js, preview KaTeX live, and export schema-validated JSON ready for a GitHub Pull Request.
+              Type a new question or fix a mistake right from your phone or laptop. Preview math formatting live and send it to us in one tap — no coding needed.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" size="sm" onClick={() => setForkOpen(true)} className="gap-1.5">
               <Search className="w-4 h-4" />
-              Fork Cached Question
+              Edit an Existing Question
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={handleNewDraft} className="gap-1.5">
               <Plus className="w-4 h-4" />
               New Draft
             </Button>
-            <Button type="button" size="sm" onClick={handleExportPrJson} className="gap-1.5">
+            <Button type="button" variant="outline" size="sm" onClick={handleExportPrJson} className="gap-1.5">
               <GitPullRequest className="w-4 h-4" />
-              Export PR-Ready JSON
+              Download Question File (.json)
               {selectedIds.size > 0 && ` (${selectedIds.size})`}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSubmitViaGithubIssue}
+              className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
+            >
+              <MessageSquarePlus className="w-4 h-4" />
+              Send Question to Team (1-Tap)
             </Button>
           </div>
         </div>
 
+        {/* Collapsible Mobile & Beginner Contribution Guide */}
+        <section className="mb-6 rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setGuideOpen((prev) => !prev)}
+            aria-expanded={guideOpen}
+            className="w-full flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 text-left hover:bg-muted/40 transition-colors"
+          >
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-base font-semibold text-foreground">
+                📱 How to Send a Question from Your Phone (No Coding Needed)
+              </h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                No laptop or tech skills required — contribute a question or fix a mistake in under a minute.
+              </p>
+            </div>
+            <ChevronDown
+              className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform duration-200 ${
+                guideOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {guideOpen && (
+            <div className="border-t border-border/60 px-4 sm:px-5 py-4 space-y-4 text-xs sm:text-sm text-foreground">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Option 1 */}
+                <div className="rounded-lg border border-cta/30 bg-cta/5 p-4 space-y-2">
+                  <p className="font-semibold text-foreground">
+                    Option 1 (Easiest — 1 Tap)
+                  </p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                    <li>
+                      Fill in the form below until <span className="font-medium text-foreground">Quick Check Before Sending</span> turns green.
+                    </li>
+                    <li>
+                      Tap <span className="font-semibold text-foreground">Send Question to Team (1-Tap)</span> at the top of the page.
+                    </li>
+                    <li>
+                      Sign in to a free GitHub account on your phone and tap <span className="font-semibold text-foreground">Submit new issue</span> — everything is already filled in, and we&apos;ll review and add it to the app for everyone.
+                    </li>
+                  </ol>
+                </div>
+
+                {/* Option 2 */}
+                <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2">
+                  <p className="font-semibold text-foreground">
+                    Option 2 (Upload the File from Your Phone)
+                  </p>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                    <li>
+                      Tap <span className="font-semibold text-foreground">Download Question File (.json)</span> to save the file on your phone.
+                    </li>
+                    <li>
+                      Open{' '}
+                      <a
+                        href={GITHUB_REPO_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
+                      >
+                        github.com/deepak-gurjar07/squadprep
+                        <ExternalLink className="w-3 h-3" />
+                      </a>{' '}
+                      in your phone&apos;s browser.
+                    </li>
+                    <li>
+                      Tap <span className="font-semibold text-foreground">Add file → Upload files</span>, choose the <span className="font-mono text-foreground">.json</span> file you saved, and tap <span className="font-semibold text-foreground">Propose changes</span> — we&apos;ll review and add it to the app for everyone.
+                    </li>
+                  </ol>
+                </div>
+              </div>
+
+              {/* Diagram / Image Attachment Tip */}
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 flex items-start gap-2.5 text-xs text-muted-foreground leading-relaxed">
+                <ImagePlus className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                <p>
+                  <span className="font-semibold text-foreground">Need to include a diagram or photo?</span>{' '}
+                  Use Option 1 (<span className="font-medium text-foreground">Send Question to Team (1-Tap)</span>). Once the pre-filled page opens, paste, drag, or tap the photo upload button inside the message box to attach a picture from your phone gallery — we&apos;ll add it to the question for you.
+                </p>
+              </div>
+            </div>
+          )}
+        </section>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* ── Left Column: Local Drafts List ── */}
+          {/* ── Left Column: Saved Drafts List ── */}
           <aside className="lg:col-span-3 rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-foreground">
-                Local Drafts ({drafts.length})
+                Saved Drafts ({drafts.length})
               </h2>
               {drafts.length > 0 && (
                 <button
@@ -444,7 +623,7 @@ export default function ContributePage() {
 
             {drafts.length === 0 ? (
               <p className="text-xs text-muted-foreground py-4 text-center border border-dashed border-border rounded-lg">
-                No saved drafts yet. Fill the editor and click &ldquo;Save Draft&rdquo;.
+                No saved drafts yet. Fill in the form and tap &ldquo;Save Draft&rdquo;.
               </p>
             ) : (
               <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
@@ -576,14 +755,14 @@ export default function ContributePage() {
               )}
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">Pool</label>
+                <label className="block text-xs font-medium text-muted-foreground mb-1">Question Type</label>
                 <select
                   value={activeDraft.pool}
                   onChange={(e) => updateField('pool', e.target.value as QuestionPool)}
                   className="w-full px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
                 >
-                  <option value="pyq">PYQ (Previous Year)</option>
-                  <option value="mock">Mock Test</option>
+                  <option value="pyq">Previous Year Question (PYQ)</option>
+                  <option value="mock">Mock Test Question</option>
                 </select>
               </div>
 
@@ -707,7 +886,7 @@ export default function ContributePage() {
             {/* Passage */}
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Passage / Direction (Optional, supports $LaTeX$)
+                Passage / Direction (Optional — wrap math in $...$)
               </label>
               <textarea
                 rows={2}
@@ -718,16 +897,16 @@ export default function ContributePage() {
               />
             </div>
 
-            {/* Question Stem */}
+            {/* Question Text */}
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Question Stem * (supports inline $x^2 + y^2 = r^2$ LaTeX)
+                Question Text * (for math, wrap formulas in $...$, e.g. $x^2 + y^2 = r^2$)
               </label>
               <textarea
                 rows={3}
                 value={activeDraft.question}
                 onChange={(e) => updateField('question', e.target.value)}
-                placeholder="Write the full question stem here..."
+                placeholder="Type the full question here..."
                 className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
               />
             </div>
@@ -735,7 +914,7 @@ export default function ContributePage() {
             {/* Options */}
             <div className="space-y-2">
               <label className="block text-xs font-medium text-muted-foreground">
-                Options * (select the correct answer radio)
+                Answer Options * (select the circle next to the correct answer)
               </label>
               {activeDraft.options.map((opt, idx) => (
                 <div key={idx} className="flex items-center gap-2">
@@ -764,21 +943,35 @@ export default function ContributePage() {
             {/* Explanation */}
             <div>
               <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Explanation (supports $LaTeX$)
+                Explanation (Optional — wrap math in $...$)
               </label>
               <textarea
                 rows={3}
                 value={activeDraft.explanation}
                 onChange={(e) => updateField('explanation', e.target.value)}
-                placeholder="Step-by-step reasoning and answer justification..."
+                placeholder="Step-by-step solution or reason why the answer is correct..."
+                className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
+              />
+            </div>
+
+            {/* Optional Note for Team */}
+            <div>
+              <label className="block text-xs font-medium text-muted-foreground mb-1">
+                Note for Our Team (Optional)
+              </label>
+              <textarea
+                rows={2}
+                value={activeDraft.contributorNote ?? ''}
+                onChange={(e) => updateField('contributorNote', e.target.value)}
+                placeholder="Source paper reference, what mistake you fixed, or diagram notes..."
                 className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
               />
             </div>
           </section>
 
-          {/* ── Right Column: Live KaTeX Preview & Schema Validator ── */}
+          {/* ── Right Column: Live Preview & Quick Check ── */}
           <aside className="lg:col-span-4 space-y-4">
-            {/* Schema Validation Status */}
+            {/* Quick Check Status */}
             <div
               className={`rounded-xl border p-4 shadow-sm ${
                 validation.valid
@@ -793,19 +986,17 @@ export default function ContributePage() {
                   <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 )}
                 <h3 className="text-sm font-semibold text-foreground">
-                  {validation.valid ? 'PR Schema Check Passed' : 'Schema Validation Checklist'}
+                  {validation.valid ? 'Ready to Send!' : 'Quick Check Before Sending'}
                 </h3>
               </div>
               {validation.valid ? (
                 <p className="text-xs text-muted-foreground">
-                  Matches <span className="font-mono">squadprep-pack.schema.json</span>. Ready to export for GitHub Actions CI validation.
+                  Everything looks complete. Tap <span className="font-semibold text-foreground">Send Question to Team (1-Tap)</span> above to share it with us.
                 </p>
               ) : (
                 <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300 list-disc pl-4">
                   {validation.issues.map((issue, idx) => (
-                    <li key={idx}>
-                      <span className="font-mono font-semibold">{issue.path}</span>: {issue.message}
-                    </li>
+                    <li key={idx}>{formatFriendlyValidationIssue(issue)}</li>
                   ))}
                 </ul>
               )}
@@ -835,7 +1026,7 @@ export default function ContributePage() {
                   <LatexRenderer content={activeDraft.question} />
                 ) : (
                   <span className="text-muted-foreground italic">
-                    Type a question stem to preview KaTeX math and layout...
+                    Type your question to see how it will look in an exam...
                   </span>
                 )}
               </div>
@@ -874,13 +1065,13 @@ export default function ContributePage() {
         </div>
       </div>
 
-      {/* ── Fork Existing Cached Question Modal ── */}
+      {/* ── Edit an Existing Question Modal ── */}
       <Dialog open={forkOpen} onOpenChange={setForkOpen}>
         <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
           <DialogHeader>
-            <DialogTitle>Fork Cached Question</DialogTitle>
+            <DialogTitle>Edit an Existing Question</DialogTitle>
             <DialogDescription>
-              Search questions cached in your local IndexedDB to clone into a draft and fix typos, options, or explanations.
+              Search questions saved on your device to fix a typo, wrong answer key, or explanation.
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSearchCachedQuestions} className="flex gap-2">
@@ -898,7 +1089,7 @@ export default function ContributePage() {
           <div className="flex-1 overflow-y-auto space-y-2 mt-2 pr-1">
             {forkResults.length === 0 ? (
               <p className="text-xs text-muted-foreground text-center py-8">
-                No cached questions found. Sync a pack in Offline Library first.
+                No questions saved on your device yet. Download a subject pack in Offline Library first.
               </p>
             ) : (
               forkResults.map((q) => (
@@ -925,54 +1116,76 @@ export default function ContributePage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── PR Export Result Modal ── */}
+      {/* ── Download Question File Modal ── */}
       <Dialog open={Boolean(prExportModal)} onOpenChange={(o) => !o && setPrExportModal(null)}>
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Download className="w-5 h-5 text-success" />
-              PR-Ready JSON Exported
+              Question File Downloaded
             </DialogTitle>
             <DialogDescription>
-              Downloaded <span className="font-mono text-foreground">{prExportModal?.filename}</span> ({prExportModal?.count} validated question{prExportModal?.count === 1 ? '' : 's'}).
+              Saved <span className="font-mono text-foreground">{prExportModal?.filename}</span> ({prExportModal?.count} question{prExportModal?.count === 1 ? '' : 's'}) to your device.
             </DialogDescription>
           </DialogHeader>
 
           {prExportModal && (
             <div className="space-y-4 text-xs">
-              <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-1">
-                <p className="font-semibold text-foreground">SHA-256 Digest</p>
-                <p className="font-mono text-muted-foreground break-all">{prExportModal.sha256}</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-foreground">Manifest Entry Snippet (manifest.json)</p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 text-xs gap-1.5"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(prExportModal.manifestSnippet);
-                      setCopiedSnippet(true);
-                      setTimeout(() => setCopiedSnippet(false), 2000);
-                    }}
+              <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground leading-relaxed">
+                <li>
+                  Open{' '}
+                  <a
+                    href={GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary hover:underline"
                   >
-                    {copiedSnippet ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copiedSnippet ? 'Copied' : 'Copy JSON'}
-                  </Button>
-                </div>
-                <pre className="p-3 rounded-lg bg-muted border border-border overflow-x-auto font-mono text-[11px] leading-relaxed">
-                  {prExportModal.manifestSnippet}
-                </pre>
-              </div>
-
-              <ol className="list-decimal pl-5 space-y-1 text-muted-foreground">
-                <li>Place <span className="font-mono text-foreground">{prExportModal.filename}</span> under <span className="font-mono">public/pyq-static/2026-08-17/papers/</span> in your fork.</li>
-                <li>Add the snippet above to <span className="font-mono">manifest.json</span> and run <span className="font-mono">npm run validate:packs</span> locally.</li>
-                <li>Open a Pull Request on GitHub — the automated JSON Schema action will verify it automatically.</li>
+                    github.com/deepak-gurjar07/squadprep
+                  </a>{' '}
+                  and sign in to a free GitHub account.
+                </li>
+                <li>
+                  Tap <span className="font-semibold text-foreground">Add file → Upload files</span> and pick <span className="font-mono text-foreground">{prExportModal.filename}</span> from your device.
+                </li>
+                <li>
+                  Tap <span className="font-semibold text-foreground">Propose changes</span> — we&apos;ll review and add it to the app for everyone.
+                </li>
               </ol>
+
+              <details className="rounded-lg border border-border bg-muted/20 p-3">
+                <summary className="cursor-pointer font-semibold text-foreground">
+                  Advanced details (for developers)
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <div className="rounded-md border border-border bg-background p-2.5 space-y-1">
+                    <p className="font-semibold text-foreground">File Verification Code (SHA-256)</p>
+                    <p className="font-mono text-muted-foreground break-all">{prExportModal.sha256}</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <p className="font-semibold text-foreground">Pack Index Entry</p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-xs gap-1.5"
+                        onClick={async () => {
+                          await navigator.clipboard.writeText(prExportModal.manifestSnippet);
+                          setCopiedSnippet(true);
+                          setTimeout(() => setCopiedSnippet(false), 2000);
+                        }}
+                      >
+                        {copiedSnippet ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+                        {copiedSnippet ? 'Copied' : 'Copy'}
+                      </Button>
+                    </div>
+                    <pre className="p-3 rounded-lg bg-muted border border-border overflow-x-auto font-mono text-[11px] leading-relaxed">
+                      {prExportModal.manifestSnippet}
+                    </pre>
+                  </div>
+                </div>
+              </details>
             </div>
           )}
 

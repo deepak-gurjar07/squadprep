@@ -39,7 +39,6 @@ import QuestionDetail from "./pages/QuestionDetail";
 import ShareResult from "./pages/ShareResult";
 import CurrentAffairs from "./pages/CurrentAffairs";
 import CurrentAffairsWeek from "./pages/CurrentAffairsWeek";
-import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import Footer from "@/components/Footer";
 import { NotificationProvider } from "@/context/NotificationProvider";
 
@@ -63,8 +62,6 @@ function LayoutWithHeader() {
 }
 
 export default function App() {
-  const flags = useFeatureFlags();
-
   const route = window.location.pathname.replace(/\/+$/, "") || "/";
   if (route === "/pyq-practice") {
     return (
@@ -125,7 +122,7 @@ export default function App() {
                         <Route path="/terms" element={<TermsOfService />} />
                         <Route path="/contact" element={<Contact />} />
                         <Route path="/faq" element={<FAQ />} />
-                        {flags.support && <Route path="/support" element={<Support />} />}
+                        <Route path="/support" element={<Support />} />
 
                         <Route
                           path="/dashboard"

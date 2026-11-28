@@ -45,10 +45,10 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
     try {
       const { filename, bytes } = await downloadLocalDatabaseBackup();
       const kb = Math.max(1, Math.round(bytes / 1024));
-      toast.success(`Exported ${filename} (${kb} KB).`);
+      toast.success(`Saved backup ${filename} (${kb} KB).`);
     } catch (err) {
       console.error('Backup export failed:', err);
-      toast.error('Failed to export local database.');
+      toast.error('Failed to save backup file.');
     } finally {
       setExporting(false);
     }
@@ -79,15 +79,15 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
       const summary = await applyBackupImport(preview.parsed, restoreMode);
       toast.success(
         restoreMode === 'merge'
-          ? `Merged +${summary.attemptsAdded} attempts, ${summary.bookmarksMerged} bookmarks, and ${summary.draftsMerged} drafts.`
-          : `Restored ${summary.attemptsAdded} attempts, ${summary.bookmarksMerged} bookmarks, and ${summary.draftsMerged} drafts.`,
+          ? `Merged +${summary.attemptsAdded} new tests, ${summary.bookmarksMerged} bookmarks, and ${summary.draftsMerged} drafts.`
+          : `Restored ${summary.attemptsAdded} tests, ${summary.bookmarksMerged} bookmarks, and ${summary.draftsMerged} drafts.`,
       );
       setModalOpen(false);
       setPreview(null);
       onRestored?.();
     } catch (err) {
       console.error('Restore failed:', err);
-      toast.error('Restore failed. Your existing local data was not modified.');
+      toast.error('Restore failed. Your existing progress was not changed.');
     } finally {
       setImporting(false);
     }
@@ -100,9 +100,9 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
           <Database className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold text-foreground">Local Data &amp; Manual Backup</h2>
+          <h2 className="text-lg font-semibold text-foreground">Backup &amp; Transfer Progress</h2>
           <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-            All your exam history, analytics, bookmarks, folders, FSRS Recall flashcards, streak, and draft questions live 100% locally in your browser&apos;s IndexedDB. Export a backup anytime or smart-merge across devices.
+            All your test history, scores, bookmarks, folders, flashcards, streak, and question drafts are saved privately on your device. Save a backup anytime or move your progress to another phone or laptop.
           </p>
         </div>
       </div>
@@ -110,7 +110,7 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Button onClick={handleExport} disabled={exporting} className="gap-2">
           {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
-          Export Local Database (.json)
+          Save Backup File (.json)
         </Button>
 
         <Button
@@ -120,7 +120,7 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
           className="gap-2"
         >
           <Upload className="w-4 h-4" />
-          Import / Smart-Merge Backup
+          Restore / Merge Backup
         </Button>
       </div>
 
@@ -134,16 +134,16 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
 
       <p className="text-[11px] text-muted-foreground mt-3 flex items-center gap-1.5">
         <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
-        Exports include a SHA-256 integrity checksum. Smart Merge deduplicates attempts, bookmarks, and Recall cards automatically.
+        Backups are automatically verified for safety. Merging combines your devices without duplicating tests or bookmarks.
       </p>
 
-      {/* Dry-Run Preview & Merge Dialog */}
+      {/* Preview & Merge Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Import Backup Preview</DialogTitle>
+            <DialogTitle>Review Backup Before Restoring</DialogTitle>
             <DialogDescription>
-              Inspecting <span className="font-mono text-foreground">{selectedFileName}</span>
+              Checking <span className="font-mono text-foreground">{selectedFileName}</span>
             </DialogDescription>
           </DialogHeader>
 
@@ -157,7 +157,7 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
             </div>
           ) : (
             <div className="space-y-4">
-              {/* Checksum status */}
+              {/* Verification status */}
               <div
                 className={`rounded-lg border p-3 flex items-center justify-between gap-2 text-xs ${
                   preview.checksumValid
@@ -172,8 +172,8 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
                     <AlertTriangle className="w-4 h-4 shrink-0" />
                   )}
                   {preview.checksumValid
-                    ? 'SHA-256 checksum verified'
-                    : 'Checksum missing or file was edited manually'}
+                    ? 'Backup file verified — safe to restore'
+                    : 'File was edited manually (you can still restore it)'}
                 </span>
                 <span className="text-muted-foreground">
                   {preview.exportedAt ? new Date(preview.exportedAt).toLocaleDateString() : ''}
@@ -183,7 +183,7 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
               {/* Diff Summary */}
               <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-2 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-                  {restoreMode === 'merge' ? 'Smart Merge Dry-Run Diff' : 'Incoming File Contents (Replace All)'}
+                  {restoreMode === 'merge' ? 'What Will Be Added (Preview)' : 'Inside This Backup (Replaces Saved Progress)'}
                 </p>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="flex justify-between rounded bg-background border border-border/60 px-2.5 py-2">
@@ -240,7 +240,7 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
               {/* Mode Selector */}
               <div className="space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  Import Strategy
+                  How Should We Restore?
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
@@ -254,10 +254,10 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
                   >
                     <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <GitMerge className="w-4 h-4 text-primary" />
-                      Smart Merge
+                      Merge with Existing Progress
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      Recommended. Keeps all local records and adds missing items from the backup.
+                      Recommended. Keeps everything on this device and only adds missing tests, bookmarks, and flashcards.
                     </p>
                   </button>
 
@@ -272,10 +272,10 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
                   >
                     <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                       <RefreshCw className="w-4 h-4 text-destructive" />
-                      Replace All
+                      Replace Everything
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      Overwrites current device attempts, bookmarks, drafts, and Recall cards.
+                      Replaces all tests, bookmarks, drafts, and flashcards on this device with the backup file.
                     </p>
                   </button>
                 </div>
@@ -292,7 +292,7 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
                       className="h-7 text-xs shrink-0"
                       onClick={handleExport}
                     >
-                      Backup Current First
+                      Save Current Progress First
                     </Button>
                   </div>
                 )}
@@ -314,12 +314,12 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
                 {importing ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Applying...
+                    Restoring...
                   </>
                 ) : restoreMode === 'merge' ? (
-                  'Apply Smart Merge'
+                  'Merge Progress'
                 ) : (
-                  'Replace Local Data'
+                  'Replace Saved Data'
                 )}
               </Button>
             )}

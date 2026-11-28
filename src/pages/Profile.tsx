@@ -228,16 +228,16 @@ export default function ProfilePage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8">
       <SEO
-        title="Profile & Local Backup"
-        description="Manage your local profile, target defence exams, and manual JSON database backups on SquadPrep."
+        title="Profile & Backup"
+        description="Manage your display name, target defence exams, and progress backups on SquadPrep."
         noIndex
       />
       <div className="container mx-auto px-4 max-w-4xl">
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Profile &amp; Local Data</h1>
+            <h1 className="text-2xl font-bold text-foreground">Profile &amp; Backup</h1>
             <p className="text-xs text-muted-foreground mt-1">
-              Offline-first open-source profile stored privately in your browser&apos;s IndexedDB.
+              Your profile and study progress are saved privately on your device — no account needed.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -250,19 +250,19 @@ export default function ProfilePage() {
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link to="/contribute">
                 <FileEdit className="w-4 h-4" />
-                Question Editor
+                Add or Fix a Question
               </Link>
             </Button>
           </div>
         </div>
 
         <div className="max-w-2xl mx-auto space-y-6">
-          {/* ─── Local Data & Manual Backup (Smart Merge) ────── */}
+          {/* ─── Backup & Transfer Progress ────── */}
           <DataBackupPanel onRestored={refreshStats} />
 
           {/* ─── Personal Information ─────────────────────────── */}
           <div className="border border-border rounded-xl p-6 bg-card shadow-sm">
-            <h2 className="text-lg font-semibold border-b border-border/50 pb-3 mb-6">Local Profile</h2>
+            <h2 className="text-lg font-semibold border-b border-border/50 pb-3 mb-6">Your Profile</h2>
 
             <div className="flex flex-col sm:flex-row gap-6 items-start">
               <div className="flex justify-center sm:justify-start w-full sm:w-auto shrink-0">
@@ -283,11 +283,11 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium mb-1 text-muted-foreground">Storage Mode</label>
+                  <label className="block text-sm font-medium mb-1 text-muted-foreground">Where Your Data Lives</label>
                   <input
                     type="text"
                     readOnly
-                    value="100% Local IndexedDB (Zero Cloud Accounts)"
+                    value="Saved privately on your device (No cloud account needed)"
                     className="w-full px-3 py-2 text-sm border border-border rounded-md bg-muted text-muted-foreground cursor-not-allowed opacity-80"
                   />
                 </div>
@@ -513,9 +513,9 @@ export default function ProfilePage() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg bg-background border border-border">
               <div>
-                <p className="text-sm font-medium text-foreground">Clear local progress</p>
+                <p className="text-sm font-medium text-foreground">Clear saved progress</p>
                 <p className="text-xs text-muted-foreground">
-                  Deletes test history, bookmarks, folders, and streak from this browser (cached question packs stay intact).
+                  Deletes test history, bookmarks, folders, and streak from this device (downloaded question packs stay intact).
                 </p>
               </div>
               <AlertDialog>

@@ -108,7 +108,7 @@ export default function OfflineExamsPage() {
       setManifest(mf);
     } catch (err) {
       console.error('Failed to load offline library state:', err);
-      toast.error('Could not load manifest. Showing cached local packs.');
+      toast.error('Could not check for new question packs. Showing packs already saved on your device.');
     } finally {
       setLoading(false);
     }
@@ -129,9 +129,9 @@ export default function OfflineExamsPage() {
     setCheckingUpdates(true);
     try {
       await loadLocalState(true);
-      toast.success('Manifest refreshed.');
+      toast.success('Question pack list updated.');
     } catch {
-      toast.error('Failed to check updates (are you offline?).');
+      toast.error('Could not check for updates (are you offline?).');
     } finally {
       setCheckingUpdates(false);
     }
@@ -147,28 +147,28 @@ export default function OfflineExamsPage() {
         branch: syncConfig.branch.trim() || 'main',
         manifestPath: syncConfig.manifestPath.trim() || 'public/pyq-static/2026-08-17/manifest.json',
       });
-      toast.success('Pack source saved. Checking manifest...');
+      toast.success('Source saved. Checking for question packs...');
       await handleCheckUpdates();
       setShowRepoConfig(false);
     } catch {
-      toast.error('Failed to save source configuration.');
+      toast.error('Failed to save source settings.');
     }
   };
 
   const handleSyncAll = async () => {
-    setBulkProgress({ done: 0, total: 1, label: 'Fetching manifest...' });
+    setBulkProgress({ done: 0, total: 1, label: 'Checking question packs...' });
     try {
       const targetExam = examFilter === 'ALL' ? undefined : examFilter;
       const res = await syncAllSubjectPacks(targetExam, (done, total, label) => {
         setBulkProgress({ done, total, label });
       });
       toast.success(
-        `Synced ${res.syncedPacks} pack${res.syncedPacks === 1 ? '' : 's'} (${res.totalQuestions.toLocaleString()} questions ready offline).`,
+        `Saved ${res.syncedPacks} question pack${res.syncedPacks === 1 ? '' : 's'} (${res.totalQuestions.toLocaleString()} questions ready offline).`,
       );
       await loadLocalState(false);
     } catch (err) {
       console.error('Sync all failed:', err);
-      toast.error('Sync failed. Check your connection or GitHub repo path.');
+      toast.error('Download failed. Check your internet connection and try again.');
     } finally {
       setBulkProgress(null);
     }
@@ -179,11 +179,11 @@ export default function OfflineExamsPage() {
     setSyncingPackId(id);
     try {
       const res = await syncSubjectPack(subj, { force: true });
-      toast.success(`Synced ${subj.exam} · ${subj.subject} (${res.count} Qs).`);
+      toast.success(`Saved ${subj.exam} · ${subj.subject} (${res.count} Qs) on your device.`);
       await loadLocalState(false);
     } catch (err) {
       console.error(err);
-      toast.error(`Failed to sync ${subj.exam} · ${subj.subject}.`);
+      toast.error(`Failed to download ${subj.exam} · ${subj.subject}.`);
     } finally {
       setSyncingPackId(null);
     }
@@ -194,7 +194,7 @@ export default function OfflineExamsPage() {
     setSyncingPackId(id);
     try {
       const res = await syncPaperPack(paper, { force: true });
-      toast.success(`Downloaded ${paper.id} (${res.count} Qs) for offline use.`);
+      toast.success(`Saved ${paper.id} (${res.count} Qs) for offline practice.`);
       await loadLocalState(false);
     } catch (err) {
       console.error(err);
@@ -208,11 +208,11 @@ export default function OfflineExamsPage() {
     setSyncingPackId(packId);
     try {
       await deleteCachedPack(packId);
-      toast.success(`Removed "${label}" from IndexedDB cache.`);
+      toast.success(`Removed "${label}" from your device.`);
       await loadLocalState(false);
     } catch (err) {
       console.error(err);
-      toast.error('Failed to remove pack.');
+      toast.error('Failed to remove question pack.');
     } finally {
       setSyncingPackId(null);
     }
@@ -274,9 +274,9 @@ export default function OfflineExamsPage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8 bg-background">
       <SEO
-        title="Offline Library & Pack Sync — SquadPrep"
-        description="Sync versioned question packs from GitHub into IndexedDB for 100% offline CDS, NDA, AFCAT, and CAPF practice."
-        keywords="offline exams, offline practice, cds offline, nda offline, afcat offline, dexie, pwa"
+        title="Offline Library & Question Packs — SquadPrep"
+        description="Download question packs to your device for 100% offline CDS, NDA, AFCAT, and CAPF practice."
+        keywords="offline exams, offline practice, cds offline, nda offline, afcat offline, question packs"
       />
       <JsonLd
         id="breadcrumb-offline-exams"
@@ -291,10 +291,10 @@ export default function OfflineExamsPage() {
           <div>
             <h1 className="text-3xl font-bold text-foreground mb-1.5 flex items-center gap-2.5">
               <HardDrive className="w-7 h-7 text-primary shrink-0" />
-              Offline Library &amp; Sync
+              Offline Library
             </h1>
             <p className="text-muted-foreground text-sm">
-              Download chunked JSON question packs into IndexedDB once and take full timed mocks or PYQs completely offline.
+              Download question packs to your device once, then practice timed mocks and PYQs anytime — even without internet.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -302,25 +302,25 @@ export default function OfflineExamsPage() {
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link to="/contribute">
                 <FileEdit className="w-4 h-4" />
-                Question Editor
+                Add or Fix a Question
               </Link>
             </Button>
           </div>
         </div>
 
-        {/* Local Storage Summary Strip */}
+        {/* Device Storage Summary Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cached Questions</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Saved on Your Device</p>
             <p className="text-2xl font-bold text-foreground mt-1">
               {(summary?.cachedQuestions ?? 0).toLocaleString()}
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              of {(manifest?.totalQuestions ?? 0).toLocaleString()} in manifest
+              of {(manifest?.totalQuestions ?? 0).toLocaleString()} available
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Subject Packs</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Question Packs</p>
             <p className="text-2xl font-bold text-foreground mt-1">
               {subjectSyncCounts.synced} / {subjectSyncCounts.total}
             </p>
@@ -331,22 +331,22 @@ export default function OfflineExamsPage() {
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Local Progress</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Your Progress</p>
             <p className="text-2xl font-bold text-foreground mt-1">{summary?.attemptsCount ?? 0}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               {summary?.bookmarksCount ?? 0} bookmarks · {summary?.draftsCount ?? 0} drafts
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">IndexedDB Usage</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Storage Used</p>
             <p className="text-2xl font-bold text-foreground mt-1">{formatBytes(summary?.estimatedBytes)}</p>
             <p className="text-[11px] text-muted-foreground mt-0.5">
-              Snapshot {manifest?.snapshotVersion ?? '—'}
+              Pack version {manifest?.snapshotVersion ?? '—'}
             </p>
           </div>
         </div>
 
-        {/* Sync Controls & Source Bar */}
+        {/* Download Controls & Source Bar */}
         <div className="rounded-xl border border-border bg-card p-5 shadow-sm mb-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -358,12 +358,12 @@ export default function OfflineExamsPage() {
                   Source:{' '}
                   {syncConfig.mode === 'github' && syncConfig.owner && syncConfig.repo
                     ? `github.com/${syncConfig.owner}/${syncConfig.repo}@${syncConfig.branch}`
-                    : 'Bundled Open-Source Static Packs'}
+                    : 'Built-in Question Packs (Default)'}
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {syncConfig.lastCheckedAt
                     ? `Last checked ${new Date(syncConfig.lastCheckedAt).toLocaleString()}`
-                    : 'Verified with SHA-256 manifest digests'}
+                    : 'Verified question packs ready to download'}
                 </p>
               </div>
             </div>
@@ -375,7 +375,7 @@ export default function OfflineExamsPage() {
                 size="sm"
                 onClick={() => setShowRepoConfig((v) => !v)}
               >
-                Configure Source
+                Change Source
               </Button>
               <Button
                 type="button"
@@ -386,7 +386,7 @@ export default function OfflineExamsPage() {
                 className="gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdates ? 'animate-spin' : ''}`} />
-                Check Updates
+                Check for Updates
               </Button>
               <Button
                 type="button"
@@ -400,7 +400,7 @@ export default function OfflineExamsPage() {
                 ) : (
                   <Download className="w-3.5 h-3.5" />
                 )}
-                {examFilter === 'ALL' ? 'Sync All Packs' : `Sync All ${examFilter}`}
+                {examFilter === 'ALL' ? 'Download All Packs' : `Download All ${examFilter}`}
               </Button>
             </div>
           </div>
@@ -408,7 +408,7 @@ export default function OfflineExamsPage() {
           {bulkProgress && (
             <div className="space-y-1.5 pt-2 border-t border-border/60">
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span>Syncing {bulkProgress.label}</span>
+                <span>Downloading {bulkProgress.label}</span>
                 <span>
                   {bulkProgress.done} / {bulkProgress.total}
                 </span>
@@ -439,7 +439,7 @@ export default function OfflineExamsPage() {
                       : 'bg-background border-border text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Bundled Static Packs (Default)
+                  Built-in Question Packs (Default)
                 </button>
                 <button
                   type="button"
@@ -450,7 +450,7 @@ export default function OfflineExamsPage() {
                       : 'bg-background border-border text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  Custom GitHub Repository (raw + jsDelivr)
+                  Custom GitHub Repository (Advanced)
                 </button>
               </div>
 
@@ -458,7 +458,7 @@ export default function OfflineExamsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-muted-foreground mb-1">
-                      GitHub Owner / Org
+                      GitHub Username
                     </label>
                     <input
                       type="text"
@@ -484,7 +484,7 @@ export default function OfflineExamsPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-muted-foreground mb-1">
-                      Branch / Tag
+                      Branch
                     </label>
                     <input
                       type="text"
@@ -496,7 +496,7 @@ export default function OfflineExamsPage() {
                   </div>
                   <div className="sm:col-span-3">
                     <label className="block text-xs font-medium text-muted-foreground mb-1">
-                      Manifest Path in Repo
+                      Pack List Path (Advanced)
                     </label>
                     <input
                       type="text"
@@ -514,7 +514,7 @@ export default function OfflineExamsPage() {
                   Cancel
                 </Button>
                 <Button type="submit" size="sm">
-                  Save Source &amp; Refresh
+                  Save &amp; Check Packs
                 </Button>
               </div>
             </form>
@@ -564,7 +564,7 @@ export default function OfflineExamsPage() {
               </div>
             ) : filteredSubjects.length === 0 ? (
               <div className="border border-dashed border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
-                No subject packs listed for {examFilter} in the current manifest.
+                No question packs available for {examFilter}.
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
@@ -588,7 +588,7 @@ export default function OfflineExamsPage() {
                           {isSynced ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
                               <Check className="w-3.5 h-3.5" />
-                              Synced Offline
+                              Saved Offline
                             </span>
                           ) : hasUpdate ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
@@ -598,7 +598,7 @@ export default function OfflineExamsPage() {
                           ) : (
                             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                               <CloudOff className="w-3 h-3" />
-                              Not Cached
+                              Not Downloaded
                             </span>
                           )}
                         </div>
@@ -609,9 +609,6 @@ export default function OfflineExamsPage() {
                             ? ` · ${Math.min(...subj.years)}–${Math.max(...subj.years)}`
                             : ''}
                           {subj.topics?.length ? ` · ${subj.topics.length} topics` : ''}
-                        </p>
-                        <p className="text-[10px] font-mono text-muted-foreground/70 mt-1 truncate">
-                          sha256: {subj.sha256.slice(0, 12)}…
                         </p>
                       </div>
 
@@ -630,7 +627,7 @@ export default function OfflineExamsPage() {
                           ) : (
                             <Download className="w-3.5 h-3.5" />
                           )}
-                          {isSynced ? 'Re-sync' : hasUpdate ? 'Update Pack' : 'Download Pack'}
+                          {isSynced ? 'Re-download' : hasUpdate ? 'Update Pack' : 'Download Pack'}
                         </Button>
                         {isSynced && (
                           <Button asChild size="sm" variant="secondary" className="h-8 text-xs">
@@ -644,7 +641,7 @@ export default function OfflineExamsPage() {
                             className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
                             onClick={() => handleDeletePack(packId, `${subj.exam} · ${subj.subject}`)}
                             disabled={busy}
-                            title="Remove cached pack"
+                            title="Remove from device"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -692,7 +689,7 @@ export default function OfflineExamsPage() {
                           {isSynced && (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              Cached
+                              Saved Offline
                             </span>
                           )}
                         </div>
@@ -713,7 +710,7 @@ export default function OfflineExamsPage() {
                           ) : (
                             <Download className="w-3.5 h-3.5" />
                           )}
-                          {isSynced ? 'Update' : 'Cache Offline'}
+                          {isSynced ? 'Update' : 'Save Offline'}
                         </Button>
                         {local && (
                           <Button
@@ -722,7 +719,7 @@ export default function OfflineExamsPage() {
                             className="h-8 w-8 text-muted-foreground hover:text-destructive"
                             onClick={() => handleDeletePack(packId, paper.id)}
                             disabled={busy}
-                            title="Remove paper cache"
+                            title="Remove from device"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>

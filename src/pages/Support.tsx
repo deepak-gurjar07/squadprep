@@ -1,23 +1,41 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { CheckCircle2, Send, Heart, Smartphone, Copy, Check, ChevronRight } from 'lucide-react';
+import {
+  CheckCircle2,
+  Send,
+  Heart,
+  Smartphone,
+  Copy,
+  Check,
+  ChevronRight,
+  WifiOff,
+  ShieldCheck,
+  BookOpen,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import SupportProgress from '@/components/SupportProgress';
 import SEO from '@/components/SEO';
-import { COMMUNITY_SUPPORT_GOAL_INR } from '@/config/availability';
+import { COMMUNITY_SUPPORT_CONTRIBUTIONS } from '@/config/availability';
 
 const UPI_ID = 'gurjardeepak602-1@oksbi';
 const PAYEE_NAME = 'SquadPrep';
 const UPI_NOTE = 'Support for SquadPrep';
 const PRESETS = [49, 99, 199, 499];
 
+function formatRupees(value: number): string {
+  return new Intl.NumberFormat('en-IN').format(value);
+}
+
 // Builds a standard NPCI UPI deep-link. Amount is omitted when 0/empty so the
-// donor chooses the amount in their own UPI app. `tn` is the transaction note
-// that pre-fills as the payment remark in the donor's app. URLSearchParams
-// encodes the payee name/VPA/note safely.
+// supporter can enter any amount directly in their UPI app.
 function buildUpiUri(amount?: number): string {
-  const params = new URLSearchParams({ pa: UPI_ID, pn: PAYEE_NAME, tn: UPI_NOTE, cu: 'INR' });
+  const params = new URLSearchParams({
+    pa: UPI_ID,
+    pn: PAYEE_NAME,
+    tn: UPI_NOTE,
+    cu: 'INR',
+  });
   if (amount && amount > 0) params.set('am', String(amount));
   return `upi://pay?${params.toString()}`;
 }
@@ -31,13 +49,13 @@ export default function SupportPage() {
 
   const numericAmount = typeof amount === 'number' ? amount : 0;
 
-  // Re-render the QR whenever the amount changes.
+  // Re-render the QR whenever the selected amount changes.
   useEffect(() => {
     if (!canvasRef.current) return;
     QRCode.toCanvas(canvasRef.current, buildUpiUri(numericAmount), {
       width: 180,
       margin: 1,
-      color: { dark: '#0B3D91', light: '#ffffff' }, // brand navy on white
+      color: { dark: '#0B3D91', light: '#ffffff' },
     }).catch(() => {
       /* ignore render errors */
     });
@@ -48,7 +66,6 @@ export default function SupportPage() {
       setAmount('');
       return;
     }
-    // Keep only digits, cap to a sane positive integer.
     const digits = raw.replace(/\D/g, '');
     if (digits === '') {
       setAmount('');
@@ -91,7 +108,7 @@ export default function SupportPage() {
           kind: 'support',
           name: formData.get('name'),
           contact: formData.get('contact'),
-          message: formData.get('message'),
+          message,
           website: formData.get('website'),
         }),
       });
@@ -110,69 +127,125 @@ export default function SupportPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-12 max-w-5xl">
+    <div className="container mx-auto px-4 py-10 sm:py-12 max-w-5xl">
       <SEO
         title="Support SquadPrep"
-        description="SquadPrep is free and stays free. If it has helped your prep, you can chip in toward server costs via UPI, or just say hi."
+        description="SquadPrep is 100% free with zero ads, zero paywalls, and full offline practice. If it has helped your defence exam prep, you can voluntarily chip in via UPI."
       />
 
-      <h1 className="text-3xl font-bold mb-10 text-foreground">Support SquadPrep</h1>
-
-      <section className="mb-10 border-l-4 border-cta bg-card px-5 py-5 sm:px-7" aria-labelledby="server-goal-title">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <h2 id="server-goal-title" className="font-heading text-xl font-semibold text-foreground">
-              Community maintenance goal: ₹{new Intl.NumberFormat('en-IN').format(COMMUNITY_SUPPORT_GOAL_INR)} per month
-            </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-              SquadPrep is completely free, open source, and offline-first. Optional community contributions help cover domain renewal, question bank curation, and ongoing maintenance.
-            </p>
-          </div>
-          <Heart className="hidden h-8 w-8 shrink-0 text-cta sm:block" aria-hidden="true" />
+      {/* Hero header */}
+      <div className="mb-10">
+        <div className="inline-flex items-center gap-1.5 text-sm font-medium text-cta mb-2">
+          <Heart className="w-4 h-4" fill="currentColor" />
+          <span>100% Free &amp; Open for Every Aspirant</span>
         </div>
-        <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          This is a funding target, not an amount expected from one person. Contributions are completely optional—every exam mode works offline for free.
+        <h1 className="text-3xl sm:text-4xl font-bold text-foreground font-heading">
+          Support SquadPrep
+        </h1>
+        <p className="mt-3 max-w-2xl text-base text-muted-foreground leading-relaxed">
+          No ads, no paywalls, no subscriptions, and full offline practice on your phone or laptop. Voluntary tips help keep the domain renewed, add new CDS, NDA, AFCAT &amp; CAPF PYQ packs, and keep the project maintained.
         </p>
-        <SupportProgress showContributions />
-      </section>
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 lg:items-start">
-        {/* ── Left (on wide screens): the what & why ────────────── */}
-        {/* order-2 keeps this BELOW the QR on mobile, and on the left on desktop */}
-        <div className="order-2 lg:order-1">
-          <div className="flex items-center gap-2 mb-3 text-sm font-medium text-primary">
-            <Heart className="w-4 h-4" />
-            <span>Why support</span>
-          </div>
-          <h2 className="text-2xl font-semibold text-foreground mb-4 font-heading">
-            Free, with no ads and no paywall — and it stays that way.
-          </h2>
-          {/* foreground/90 rather than muted-foreground: the muted token is 42%
-              lightness in light mode (~4.7:1 on the card) which is fine for a
-              label but washes out over three paragraphs of prose. */}
-          <div className="space-y-4 text-[15px] text-foreground/90 leading-relaxed">
-            <p>
-              I didn't build SquadPrep expecting to ask for anything, and putting up a payment button still feels awkward. I made it to fill a gap in my own preparation: real previous-year questions, honest explanations, topic-wise analytics, nothing locked behind a paywall.
+        {/* ── Left (desktop) / Below QR (mobile): Why Support + Supporters Wall ── */}
+        <div className="order-2 lg:order-1 space-y-8">
+          <section>
+            <div className="flex items-center gap-2 mb-3 text-sm font-medium text-primary">
+              <Heart className="w-4 h-4" />
+              <span>Why support</span>
+            </div>
+            <h2 className="text-2xl font-semibold text-foreground mb-4 font-heading">
+              Free, with no ads and no paywall — and it stays that way.
+            </h2>
+            <div className="space-y-4 text-[15px] text-foreground/90 leading-relaxed">
+              <p>
+                I built SquadPrep to fill a gap in my own defence exam preparation: real previous-year questions, clear explanations, honest analytics, and nothing locked behind a paywall.
+              </p>
+              <p>
+                Today SquadPrep runs 100% offline right in your browser, so you never hit server timeouts or need to pay for a subscription. Voluntary contributions go directly toward annual domain renewal, adding &amp; verifying fresh CDS, NDA, AFCAT, and CAPF PYQ packs, and keeping the app maintained for fellow aspirants.
+              </p>
+              <p>
+                If SquadPrep has helped your preparation, you can chip in any amount over UPI. And if you&rsquo;d rather not, nothing changes — every test, PYQ paper, and feature stays completely free. If you&rsquo;d just like to say hi or report an issue, the{' '}
+                <Link to="/feedback" className="text-primary hover:underline">
+                  feedback form
+                </Link>{' '}
+                or{' '}
+                <Link to="/contribute" className="text-primary hover:underline">
+                  question contribution page
+                </Link>{' '}
+                is always open.
+              </p>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-lg border border-border bg-card p-3.5">
+                <ShieldCheck className="w-4 h-4 text-primary mb-1.5" />
+                <p className="text-xs font-semibold text-foreground">Zero Ads or Paywalls</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Every exam and feature stays free for all aspirants.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-card p-3.5">
+                <WifiOff className="w-4 h-4 text-primary mb-1.5" />
+                <p className="text-xs font-semibold text-foreground">Works Offline</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Saved on your device — practice anywhere without lag.
+                </p>
+              </div>
+              <div className="rounded-lg border border-border bg-card p-3.5">
+                <BookOpen className="w-4 h-4 text-primary mb-1.5" />
+                <p className="text-xs font-semibold text-foreground">Fresh PYQ Packs</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Helps fund domain renewal and new exam papers.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* ── Community Supporters Wall ── */}
+          <section
+            className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-sm"
+            aria-labelledby="contributions-title"
+          >
+            <div className="flex items-baseline justify-between gap-4 pb-3 border-b border-border">
+              <h2
+                id="contributions-title"
+                className="font-heading text-lg font-semibold text-foreground"
+              >
+                Contributions so far
+              </h2>
+              <span className="text-xs font-medium text-muted-foreground">Thank you ❤️</span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-3 leading-relaxed">
+              Grateful to these early supporters who helped keep SquadPrep running for fellow defence aspirants:
             </p>
-            <p>
-              What changed is that the traffic outgrew the free tier. The database started buckling under the load, and I spent a day fixing that instead of adding questions. Hosting and current-affairs updates cost me a little each month, and that grows quietly as more of you use it.
-            </p>
-            <p>
-              So if SquadPrep has helped your prep, you can chip in over UPI — any amount, genuinely. And if you'd rather not, nothing changes: practising here is free whether you contribute or not. If you'd just like to say hi or tell me something's broken, the <a href="/feedback" className="text-primary hover:underline">feedback form</a> reaches me directly.
-            </p>
-          </div>
+            <ul className="mt-4 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {COMMUNITY_SUPPORT_CONTRIBUTIONS.map((contribution) => (
+                <li
+                  key={contribution.id}
+                  className="flex items-center justify-between gap-4 border-b border-border/60 pb-2 text-sm"
+                >
+                  <span className="font-medium text-foreground">{contribution.displayName}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    ₹{formatRupees(contribution.amountInr)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
 
-        {/* ── Right (on wide screens): the QR box ───────────────── */}
+        {/* ── Right (desktop) / Top (mobile): Pay via UPI Card ── */}
         <div className="order-1 lg:order-2">
-          <div className="border border-border rounded-xl bg-card p-6 sm:p-8">
+          <div className="border border-border rounded-xl bg-card p-6 sm:p-8 shadow-sm">
             <div className="flex items-center gap-2 mb-1 text-sm font-medium text-primary">
               <Smartphone className="w-4 h-4" />
               <span>Pay via UPI</span>
             </div>
             <h2 className="text-xl font-semibold text-foreground mb-1">Chip in any amount</h2>
             <p className="text-sm text-muted-foreground mb-6">
-              Pick an amount (or leave it blank to choose in your app), then scan the QR with any UPI app or copy the ID.
+              Pick an amount (or leave it blank to choose in your app), then scan the QR with any UPI app or copy the UPI ID.
             </p>
 
             {/* Amount picker */}
@@ -193,7 +266,7 @@ export default function SupportPage() {
                           : 'border-border text-foreground hover:bg-muted'
                       }`}
                     >
-                      ₹{preset}
+                      ₹ {preset}
                     </button>
                   );
                 })}
@@ -213,29 +286,23 @@ export default function SupportPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Leave blank to choose the amount in your UPI app.
+                Leave blank to choose the amount inside your UPI app.
               </p>
             </div>
 
-            {/* QR + ID + pay */}
+            {/* QR + Copyable UPI ID + Pay Button */}
             <div className="flex flex-col items-center gap-5">
               <div className="p-3 bg-white rounded-lg border border-border">
                 <canvas ref={canvasRef} aria-label="UPI QR code" />
               </div>
 
               <div className="w-full space-y-4">
-                {/* The ID is the fallback for when neither primary path works:
-                    deep links do not fire in some in-app webviews, and desktop
-                    users without a second device cannot scan. Collapsed to keep
-                    it out of the main flow, but kept ABOVE the pay button —
-                    below it, a closed disclosure reads as page furniture and is
-                    missed by the people who need it. */}
-                <details className="group">
+                <details className="group" open>
                   <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors">
                     <ChevronRight className="w-3.5 h-3.5 transition-transform group-open:rotate-90" />
-                    Can&rsquo;t scan? Use the UPI ID instead
+                    UPI ID (tap to copy)
                   </summary>
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-2.5 flex items-center gap-2">
                     <code className="flex-1 min-w-0 px-3 py-2 bg-muted rounded-md text-sm text-foreground font-mono truncate">
                       {UPI_ID}
                     </code>
@@ -262,13 +329,12 @@ export default function SupportPage() {
                   {numericAmount > 0 ? `Pay ₹${numericAmount} via UPI app` : 'Pay via UPI app'}
                 </a>
                 <p className="text-xs text-muted-foreground">
-                  The UPI button works on phones with a UPI app installed. On desktop, scan the QR with your phone.
+                  The UPI button opens GPay, PhonePe, Paytm, or BHIM on your phone. On a laptop, scan the QR code above.
                 </p>
               </div>
             </div>
 
-            {/* ── Opt-in: let me thank you ─────────────────────────
-                Entirely optional and self-reported. */}
+            {/* ── Opt-in: let me thank you (POST /api/contact) ── */}
             <div className="mt-6 pt-5 border-t border-border">
               {submitted ? (
                 <div className="flex items-start gap-3 p-4 rounded-md bg-success/10 border border-success/30">
@@ -276,7 +342,7 @@ export default function SupportPage() {
                   <div>
                     <p className="text-sm font-medium text-foreground">Thank you, truly.</p>
                     <p className="text-xs text-muted-foreground mt-1">
-                      I got your details and I'll send a proper thank-you soon.
+                      I got your details and I&rsquo;ll send a proper thank-you soon.
                     </p>
                     <button
                       type="button"
@@ -354,7 +420,7 @@ export default function SupportPage() {
             </div>
 
             <p className="text-xs text-muted-foreground/80 mt-6 pt-4 border-t border-border">
-              100% goes to keeping the site running. This is a personal UPI transfer — there are no receipts or refunds.
+              100% goes toward domain renewal and keeping SquadPrep maintained. This is a voluntary personal UPI transfer — there are no receipts or refunds.
             </p>
           </div>
         </div>

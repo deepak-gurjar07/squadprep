@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
 import InstallPWAButton from "@/components/InstallPWAButton";
-import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 
 const SOCIAL_LINKS = [
   {
@@ -37,7 +36,6 @@ const SOCIAL_LINKS = [
 
 const Footer = () => {
   const currentYear = new Date().getFullYear();
-  const flags = useFeatureFlags();
 
   return (
     <footer className="w-full border-t bg-background py-8 mt-12">
@@ -70,12 +68,10 @@ const Footer = () => {
             <Link to="/faq" className="hover:text-primary transition-colors">
               FAQ
             </Link>
-            {flags.support && (
-              <Link to="/support" className="inline-flex items-center gap-1 text-cta hover:text-cta/80 transition-colors">
-                <Heart className="w-3.5 h-3.5" fill="currentColor" />
-                Support
-              </Link>
-            )}
+            <Link to="/support" className="inline-flex items-center gap-1 text-cta hover:text-cta/80 transition-colors">
+              <Heart className="w-3.5 h-3.5" fill="currentColor" />
+              Support
+            </Link>
             <InstallPWAButton />
           </div>
         </div>
