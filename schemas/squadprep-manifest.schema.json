@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://squadprep.org/schemas/squadprep-manifest.schema.json",
+  "title": "SquadPrep Question Bank Manifest",
+  "description": "Versioned manifest indexing chunked paper and subject JSON packs with SHA-256 checksums.",
+  "type": "object",
+  "required": ["schemaVersion", "snapshotVersion", "totalQuestions", "papers", "subjects"],
+  "properties": {
+    "schemaVersion": {
+      "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "string", "minLength": 1 }]
+    },
+    "snapshotVersion": { "type": "string", "minLength": 1 },
+    "fetchedAt": { "type": "string" },
+    "generatedAt": { "type": "string" },
+    "sourceCounts": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "totalQuestions": { "type": "integer", "minimum": 0 },
+    "papers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "exam", "subjects", "count", "file", "sha256"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "exam": { "type": "string", "enum": ["CDS", "NDA", "AFCAT", "CAPF"] },
+          "pool": { "type": "string", "enum": ["pyq", "mock", "practice"] },
+          "year": { "type": "integer", "minimum": 1990, "maximum": 2100 },
+          "session": { "type": ["integer", "null"], "minimum": 1, "maximum": 4 },
+          "paper": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "mockId": { "type": "string" },
+          "title": { "type": "string" },
+          "subjects": { "type": "array", "items": { "type": "string" } },
+          "subjectCounts": {
+            "type": "object",
+            "additionalProperties": { "type": "integer", "minimum": 0 }
+          },
+          "count": { "type": "integer", "minimum": 0 },
+          "file": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+        }
+      }
+    },
+    "subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "exam", "subject", "count", "file", "sha256"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "exam": { "type": "string", "enum": ["CDS", "NDA", "AFCAT", "CAPF"] },
+          "pool": { "type": "string", "enum": ["pyq", "mock", "practice"] },
+          "subject": { "type": "string", "minLength": 1 },
+          "count": { "type": "integer", "minimum": 0 },
+          "years": { "type": "array", "items": { "type": "integer" } },
+          "paperIds": { "type": "array", "items": { "type": "string" } },
+          "topics": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["name", "count"],
+              "properties": {
+                "name": { "type": "string" },
+                "count": { "type": "integer", "minimum": 0 },
+                "subtopics": { "type": "array", "items": { "type": "string" } }
+              }
+            }
+          },
+          "file": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[a-fA-F0-9]{64}$" }
+        }
+      }
+    }
+  }
+}

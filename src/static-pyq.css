@@ -1,0 +1,136 @@
+.dark .static-pyq-shell {
+  color-scheme: dark;
+  background-color: #09111f !important;
+}
+
+.dark .static-pyq-shell :is(
+  [class~="bg-white"],
+  [class~="bg-[#fffdfa]"],
+  [class~="bg-[#fbfcfe]"]
+) {
+  background-color: #121e30 !important;
+}
+
+.dark .static-pyq-shell :is(
+  [class~="bg-[#f8fafc]"],
+  [class~="bg-[#f7f8fa]"],
+  [class~="bg-[#f8f5ef]"],
+  [class~="bg-[#f3f5f8]"],
+  [class~="bg-[#f1f5f9]"],
+  [class~="bg-[#eef1f5]"],
+  [class~="bg-[#eef3f9]"],
+  [class~="bg-[#edf4ff]"],
+  [class~="bg-[#e7ebf0]"],
+  [class~="bg-[#e1e7ef]"]
+) {
+  background-color: #18263a !important;
+}
+
+.dark .static-pyq-shell [class~="bg-[#eaf0f9]"] {
+  background-color: #102744 !important;
+}
+
+.dark .static-pyq-shell [class~="bg-[#edf3fb]"] {
+  background-color: #20324a !important;
+}
+
+.dark .static-pyq-shell :is([class~="bg-[#ecf9f1]"], [class~="bg-[#ddf7e7]"]) {
+  background-color: #123524 !important;
+}
+
+.dark .static-pyq-shell :is([class~="bg-[#fff0f0]"], [class~="bg-[#fee2e2]"]) {
+  background-color: #3b1d25 !important;
+}
+
+.dark .static-pyq-shell [class~="bg-[#fff2e8]"] {
+  background-color: #3a2618 !important;
+}
+
+.dark .static-pyq-shell [class~="bg-[#f1eafe]"] {
+  background-color: #2a2142 !important;
+}
+
+.dark .static-pyq-shell [class~="bg-amber-50"] {
+  background-color: #302311 !important;
+}
+
+.dark .static-pyq-shell [class~="text-amber-950"] {
+  color: #fde7b0 !important;
+}
+
+.dark .static-pyq-shell :is(
+  [class~="text-[#10213d]"],
+  [class~="text-[#102f5e]"],
+  [class~="text-[#163d75]"],
+  [class~="text-[#17243a]"],
+  [class~="text-[#17345d]"],
+  [class~="text-[#18345c]"],
+  [class~="text-[#19345d]"],
+  [class~="text-[#203958]"],
+  [class~="text-[#24334a]"],
+  [class~="text-[#24446f]"],
+  [class~="text-[#263b59]"],
+  [class~="text-[#315783]"],
+  [class~="text-[#334155]"],
+  [class~="text-[#354a68]"],
+  [class~="text-[#42536a]"],
+  [class~="text-[#475569]"]
+) {
+  color: #e5edf8 !important;
+}
+
+.dark .static-pyq-shell [class~="text-[#7c2d12]"] {
+  color: #fbbf24 !important;
+}
+
+.dark .static-pyq-shell :is(
+  [class~="text-[#4b5563]"],
+  [class~="text-[#526175]"],
+  [class~="text-[#53647d]"],
+  [class~="text-[#5b6b81]"],
+  [class~="text-[#607087]"],
+  [class~="text-[#64748b]"],
+  [class~="text-[#65748a]"],
+  [class~="text-[#8a96a6]"]
+) {
+  color: #aebdd1 !important;
+}
+
+.dark .static-pyq-shell :is(
+  [class~="border-[#b8c4d4]"],
+  [class~="border-[#b8c6dc]"],
+  [class~="border-[#b9c5d6]"],
+  [class~="border-[#c4cdd8]"],
+  [class~="border-[#c4cedb]"],
+  [class~="border-[#c5cfdb]"],
+  [class~="border-[#c7d0dc]"],
+  [class~="border-[#c8d1dd]"],
+  [class~="border-[#c9d1dc]"],
+  [class~="border-[#c9d3e1]"],
+  [class~="border-[#cad4e2]"],
+  [class~="border-[#cbd5e1]"],
+  [class~="border-[#ccd5e1]"],
+  [class~="border-[#d1d8e2]"],
+  [class~="border-[#d2dbe7]"],
+  [class~="border-[#d4dbe4]"],
+  [class~="border-[#d5dce6]"],
+  [class~="border-[#d6dde7]"],
+  [class~="border-[#d6dee9]"],
+  [class~="border-[#d8dee7]"],
+  [class~="border-[#ddd8cf]"],
+  [class~="border-[#dce2ea]"],
+  [class~="border-[#e1e5ea]"]
+) {
+  border-color: #34445b !important;
+}
+
+.dark .static-pyq-shell :is(input, select) {
+  background-color: #101b2b !important;
+  border-color: #40516a !important;
+  color: #edf3fb !important;
+}
+
+.dark .static-pyq-shell select:disabled {
+  background-color: #162235 !important;
+  color: #7f8ea3 !important;
+}

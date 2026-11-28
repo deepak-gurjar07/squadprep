@@ -1,0 +1,2367 @@
+{
+  "schemaVersion": 1,
+  "snapshotVersion": "2026-08-17",
+  "fetchedAt": "2026-08-17T09:27:41.682Z",
+  "generatedAt": "2026-09-07T12:34:13.481Z",
+  "sourceCounts": {
+    "pyq_cds": 4560,
+    "pyq_nda": 3660,
+    "pyq_afcat": 1000
+  },
+  "totalQuestions": 9220,
+  "papers": [
+    {
+      "id": "AFCAT-2026-2-1",
+      "exam": "AFCAT",
+      "year": 2026,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 30,
+        "General Knowledge": 25,
+        "Mathematics": 20,
+        "Reasoning": 25
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-2-paper-1.2615237cb487.json",
+      "sha256": "2615237cb487d67ffeb738d9a1f2e3f97bed2e7aa3062f2ee29688b69486b3d4"
+    },
+    {
+      "id": "AFCAT-2026-2-2",
+      "exam": "AFCAT",
+      "year": 2026,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 30,
+        "General Knowledge": 25,
+        "Mathematics": 20,
+        "Reasoning": 25
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-2-paper-2.9f378114fb80.json",
+      "sha256": "9f378114fb8043f932f692f69e859503c9f2e9870e032830cfaf89f907a545c3"
+    },
+    {
+      "id": "AFCAT-2026-1-1",
+      "exam": "AFCAT",
+      "year": 2026,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 29,
+        "General Knowledge": 25,
+        "Mathematics": 21,
+        "Reasoning": 25
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.4b6dad73f731.json",
+      "sha256": "4b6dad73f731d85d1c45ed5768446eba5bbf176c3221bd0021303dd091860fd6"
+    },
+    {
+      "id": "AFCAT-2025-2-2",
+      "exam": "AFCAT",
+      "year": 2025,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 30,
+        "General Knowledge": 25,
+        "Mathematics": 21,
+        "Reasoning": 24
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2025-session-2-paper-2.65673b770bfd.json",
+      "sha256": "65673b770bfd4170cdb317d14540d38dba536ff844b9bdb90433266cee9ad50a"
+    },
+    {
+      "id": "AFCAT-2025-1-1",
+      "exam": "AFCAT",
+      "year": 2025,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 28,
+        "General Knowledge": 25,
+        "Mathematics": 21,
+        "Reasoning": 26
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2025-session-1-paper-1.29421abf4e35.json",
+      "sha256": "29421abf4e351f7164c9cd4ee3200e559fcd78e35e1983b7117bb26756361480"
+    },
+    {
+      "id": "AFCAT-2024-2-1",
+      "exam": "AFCAT",
+      "year": 2024,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 30,
+        "General Knowledge": 25,
+        "Mathematics": 20,
+        "Reasoning": 25
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2024-session-2-paper-1.6853d443d667.json",
+      "sha256": "6853d443d6670185cb03933b0f815e62617e0c8663842254dad6b369a545bf71"
+    },
+    {
+      "id": "AFCAT-2024-1-1",
+      "exam": "AFCAT",
+      "year": 2024,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 28,
+        "General Knowledge": 25,
+        "Mathematics": 20,
+        "Reasoning": 27
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2024-session-1-paper-1.3a8b2d2c8ae4.json",
+      "sha256": "3a8b2d2c8ae4f325b24e63872c9e47af80767eab76a17922e3a9d5585ed3ef5a"
+    },
+    {
+      "id": "AFCAT-2023-2-1",
+      "exam": "AFCAT",
+      "year": 2023,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 27,
+        "General Knowledge": 25,
+        "Mathematics": 20,
+        "Reasoning": 28
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-2-paper-1.d1fbd060c835.json",
+      "sha256": "d1fbd060c835cc018100e75a21182f9eadf473a9680285839237a988c7ff2291"
+    },
+    {
+      "id": "AFCAT-2023-1-1",
+      "exam": "AFCAT",
+      "year": 2023,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 30,
+        "General Knowledge": 25,
+        "Mathematics": 21,
+        "Reasoning": 24
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-1-paper-1.710cbd586d8b.json",
+      "sha256": "710cbd586d8bae6e9f12d27e589228a161100d848f4169aeaca19f654ca990ad"
+    },
+    {
+      "id": "AFCAT-2020-2-1",
+      "exam": "AFCAT",
+      "year": 2020,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 25,
+        "General Knowledge": 25,
+        "Mathematics": 18,
+        "Reasoning": 32
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2020-session-2-paper-1.e8ab857fdf6f.json",
+      "sha256": "e8ab857fdf6f9e20d8b2901f9b79a5bbf55e806a1429acc5ddd240477f4921bc"
+    },
+    {
+      "id": "CDS-2026-1-1",
+      "exam": "CDS",
+      "year": 2026,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2026-session-1-paper-1.0d60889e043d.json",
+      "sha256": "0d60889e043db1f479398956197b3374bd00cd2583795b4a22cc636be2fcd523"
+    },
+    {
+      "id": "CDS-2026-1-2",
+      "exam": "CDS",
+      "year": 2026,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2026-session-1-paper-2.2de78809f960.json",
+      "sha256": "2de78809f96075b8f7003353e5de9cec09da8c7653b13e0247d446982f059bb6"
+    },
+    {
+      "id": "CDS-2026-1-3",
+      "exam": "CDS",
+      "year": 2026,
+      "session": 1,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2026-session-1-paper-3.0f441070e821.json",
+      "sha256": "0f441070e8216fc6f769725b1ccdddb9578bec909f5e1aa3c813089331269a39"
+    },
+    {
+      "id": "CDS-2025-2-1",
+      "exam": "CDS",
+      "year": 2025,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-2-paper-1.6e9f72bf4c15.json",
+      "sha256": "6e9f72bf4c1530b2a44434ed84199eabde12f1a0eb09a0dd4c902a9ac1828864"
+    },
+    {
+      "id": "CDS-2025-2-2",
+      "exam": "CDS",
+      "year": 2025,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-2-paper-2.88e3ef2b7352.json",
+      "sha256": "88e3ef2b7352e2aff6a702a9ab1f6c9def1aad3ecac8ac997b005c9d51280feb"
+    },
+    {
+      "id": "CDS-2025-2-3",
+      "exam": "CDS",
+      "year": 2025,
+      "session": 2,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-2-paper-3.d830680e83c2.json",
+      "sha256": "d830680e83c2f86932d23f07e1c9b5dc1092f405c9d59b7ae9c374786eaa4b64"
+    },
+    {
+      "id": "CDS-2025-1-1",
+      "exam": "CDS",
+      "year": 2025,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-1-paper-1.48fd2753fc6a.json",
+      "sha256": "48fd2753fc6a9c4a2259561a79b4dabd0ad0fc7a5bf17fc3a21086c6756f62eb"
+    },
+    {
+      "id": "CDS-2025-1-2",
+      "exam": "CDS",
+      "year": 2025,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-1-paper-2.f1a193e5ee70.json",
+      "sha256": "f1a193e5ee70267aeb245f7ae69435b3f2ae1b5cf4566580f15e22c1bb344915"
+    },
+    {
+      "id": "CDS-2025-1-3",
+      "exam": "CDS",
+      "year": 2025,
+      "session": 1,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-1-paper-3.dc494f9ef79c.json",
+      "sha256": "dc494f9ef79c4d627211815f597f7e520fbcafd7096fc2a3b173479f885dda1c"
+    },
+    {
+      "id": "CDS-2024-2-1",
+      "exam": "CDS",
+      "year": 2024,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-2-paper-1.a0866849b4f5.json",
+      "sha256": "a0866849b4f5ebb529585361063eecca52eb0a61d0d30c9b4fddd19c2b61b513"
+    },
+    {
+      "id": "CDS-2024-2-2",
+      "exam": "CDS",
+      "year": 2024,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-2-paper-2.39537cb86d66.json",
+      "sha256": "39537cb86d669f797623932834690ff4f728d996d8103a3844e3f274cf9374cd"
+    },
+    {
+      "id": "CDS-2024-2-3",
+      "exam": "CDS",
+      "year": 2024,
+      "session": 2,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-2-paper-3.f500af07c940.json",
+      "sha256": "f500af07c940d3449322060236df01037cd159be0a777babbac994d487db5402"
+    },
+    {
+      "id": "CDS-2024-1-1",
+      "exam": "CDS",
+      "year": 2024,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-1-paper-1.dbaafdd4811e.json",
+      "sha256": "dbaafdd4811eeacc3acdd60993defc47dd746898afe822e95422adc9494b62a6"
+    },
+    {
+      "id": "CDS-2024-1-2",
+      "exam": "CDS",
+      "year": 2024,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-1-paper-2.6ec3d2cb0555.json",
+      "sha256": "6ec3d2cb05555fa142a818824467f2fec10cb055b8936d2bd22811e0db70581c"
+    },
+    {
+      "id": "CDS-2024-1-3",
+      "exam": "CDS",
+      "year": 2024,
+      "session": 1,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-1-paper-3.f9dd14e7acfd.json",
+      "sha256": "f9dd14e7acfdfccbbec41298b6d44c8bc53e94f3ef31a6348b71bbda204f1b70"
+    },
+    {
+      "id": "CDS-2023-2-1",
+      "exam": "CDS",
+      "year": 2023,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-2-paper-1.ccfbdf90e400.json",
+      "sha256": "ccfbdf90e400df229bfe5bb2069b8b44135da94dafca229a34884a3681a0a527"
+    },
+    {
+      "id": "CDS-2023-2-2",
+      "exam": "CDS",
+      "year": 2023,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-2-paper-2.62ea2917ef00.json",
+      "sha256": "62ea2917ef00e828f23ba4aaf2e4f1057475af0021210051847200cc772777fc"
+    },
+    {
+      "id": "CDS-2023-2-3",
+      "exam": "CDS",
+      "year": 2023,
+      "session": 2,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-2-paper-3.b5b7ec3aab76.json",
+      "sha256": "b5b7ec3aab768296ce913e7dc6aa95372a96ea7ae00e70607fd89ffecb2aefc1"
+    },
+    {
+      "id": "CDS-2023-1-1",
+      "exam": "CDS",
+      "year": 2023,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-1-paper-1.bc8b9c578ab3.json",
+      "sha256": "bc8b9c578ab30361fd6d01c94e0afafbf0daf144df1d7d6e8bc1056c4fa8594a"
+    },
+    {
+      "id": "CDS-2023-1-2",
+      "exam": "CDS",
+      "year": 2023,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-1-paper-2.ba51c01b1def.json",
+      "sha256": "ba51c01b1def319ed4c637c5dec52b7c4310c3eede14e5050565c6d0997d9b12"
+    },
+    {
+      "id": "CDS-2023-1-3",
+      "exam": "CDS",
+      "year": 2023,
+      "session": 1,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-1-paper-3.ae7d05e20910.json",
+      "sha256": "ae7d05e20910ea8c633e29f1ea93ca1d76a5a894ef77ba23ecfcd22ca4a9d487"
+    },
+    {
+      "id": "CDS-2022-2-1",
+      "exam": "CDS",
+      "year": 2022,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-2-paper-1.a5727c0bfea6.json",
+      "sha256": "a5727c0bfea6d2d1ccf8d2a79ca663e77d5fddcdee4e59d4b7fc63d24b5c8d54"
+    },
+    {
+      "id": "CDS-2022-2-2",
+      "exam": "CDS",
+      "year": 2022,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-2-paper-2.581c0a1d1414.json",
+      "sha256": "581c0a1d1414412f1692a35b7db53df6e2ac58c0475e42a736f4808cb2a4ecd9"
+    },
+    {
+      "id": "CDS-2022-2-3",
+      "exam": "CDS",
+      "year": 2022,
+      "session": 2,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-2-paper-3.f51e9db1d4a4.json",
+      "sha256": "f51e9db1d4a4e5f811d151187323ac39c09e4783e606241c6d7a586009b05fc4"
+    },
+    {
+      "id": "CDS-2022-1-1",
+      "exam": "CDS",
+      "year": 2022,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-1-paper-1.07e2b90004bf.json",
+      "sha256": "07e2b90004bf6f5611e0a4336a60ff38d5a9721fd436fcc5ca364914faa0051a"
+    },
+    {
+      "id": "CDS-2022-1-2",
+      "exam": "CDS",
+      "year": 2022,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-1-paper-2.4a70e86a3385.json",
+      "sha256": "4a70e86a338511f61e1b173b83bbda2c6297ef548633fe344f27e95437a89971"
+    },
+    {
+      "id": "CDS-2022-1-3",
+      "exam": "CDS",
+      "year": 2022,
+      "session": 1,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-1-paper-3.d3e66c6b94b0.json",
+      "sha256": "d3e66c6b94b0520b192a9a3984478aa270de081db4f55e404e7dec5133c79565"
+    },
+    {
+      "id": "CDS-2021-2-1",
+      "exam": "CDS",
+      "year": 2021,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2021-session-2-paper-1.94285c0b4f11.json",
+      "sha256": "94285c0b4f11dec8272b3ab1d893c33281fada1d9978b2907b6da667b11d63fb"
+    },
+    {
+      "id": "CDS-2021-2-2",
+      "exam": "CDS",
+      "year": 2021,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "General Knowledge"
+      ],
+      "subjectCounts": {
+        "General Knowledge": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2021-session-2-paper-2.149f833cb457.json",
+      "sha256": "149f833cb457de2da1e83c1d82862cb0893fc4982f45a54aa13380ceb3062951"
+    },
+    {
+      "id": "CDS-2021-2-3",
+      "exam": "CDS",
+      "year": 2021,
+      "session": 2,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2021-session-2-paper-3.6c3042207eea.json",
+      "sha256": "6c3042207eeaafc8ed3097bcc08fc9591461223f29cc4ee6f07d3716425ebb8d"
+    },
+    {
+      "id": "CDS-2021-1-1",
+      "exam": "CDS",
+      "year": 2021,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2021-session-1-paper-1.220e3fb297c4.json",
+      "sha256": "220e3fb297c443f6d5b724f3b432ea5c455bd938674b8dd3d7a0877527307ab1"
+    },
+    {
+      "id": "CDS-2021-1-3",
+      "exam": "CDS",
+      "year": 2021,
+      "session": 1,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2021-session-1-paper-3.6277c4744bba.json",
+      "sha256": "6277c4744bba2c93f90a480439eba5f0b70b965e8006ad97dc8e568851e9f3bd"
+    },
+    {
+      "id": "CDS-2020-2-1",
+      "exam": "CDS",
+      "year": 2020,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2020-session-2-paper-1.a5ddecf05574.json",
+      "sha256": "a5ddecf05574becd95d968a6bae52bcec562404efdebdebda73487b96134583f"
+    },
+    {
+      "id": "CDS-2020-2-3",
+      "exam": "CDS",
+      "year": 2020,
+      "session": 2,
+      "paper": 3,
+      "subjects": [
+        "Elementary Mathematics"
+      ],
+      "subjectCounts": {
+        "Elementary Mathematics": 100
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/cds-2020-session-2-paper-3.007afd87f8ee.json",
+      "sha256": "007afd87f8eec0e56716999415d9a0c6ad7068272e6b974d6826a3dee221cc4a"
+    },
+    {
+      "id": "CDS-2020-1-1",
+      "exam": "CDS",
+      "year": 2020,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2020-session-1-paper-1.1b2f3df3150d.json",
+      "sha256": "1b2f3df3150dc6630d94e7c3abbf7e1bdd83545d8c376949c221c10bd33857dc"
+    },
+    {
+      "id": "CDS-2019-2-1",
+      "exam": "CDS",
+      "year": 2019,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2019-session-2-paper-1.3b1390d8f097.json",
+      "sha256": "3b1390d8f097d7a6a08014d8fb92b0571eeb06048674f82b8db5739f766e1bfe"
+    },
+    {
+      "id": "CDS-2018-2-1",
+      "exam": "CDS",
+      "year": 2018,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2018-session-2-paper-1.9428f1bc855f.json",
+      "sha256": "9428f1bc855fb61330ef571213da4a45c7b52a1b71d721e8f53153e7af69724e"
+    },
+    {
+      "id": "CDS-2018-1-1",
+      "exam": "CDS",
+      "year": 2018,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2018-session-1-paper-1.0cd58d4133cc.json",
+      "sha256": "0cd58d4133ccb5914dd85b33471954cfb72901aff6cc1cc2cbacb4b70f13b390"
+    },
+    {
+      "id": "CDS-2016-2-1",
+      "exam": "CDS",
+      "year": 2016,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2016-session-2-paper-1.7450d1d259b7.json",
+      "sha256": "7450d1d259b7f6e9dc0098daebaabf11743b5e96e123a85821cce4a2d2829082"
+    },
+    {
+      "id": "CDS-2016-1-1",
+      "exam": "CDS",
+      "year": 2016,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "English"
+      ],
+      "subjectCounts": {
+        "English": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/cds-2016-session-1-paper-1.bae63aa66133.json",
+      "sha256": "bae63aa661330399245593ac503df5d1cd0f0ce3dde031d604db42122e519d03"
+    },
+    {
+      "id": "NDA-2026-1-1",
+      "exam": "NDA",
+      "year": 2026,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2026-session-1-paper-1.9455faab759f.json",
+      "sha256": "9455faab759f58f0b1c3491171d37352f0a0b2bad28a020a8f4d7dafb827953c"
+    },
+    {
+      "id": "NDA-2026-1-2",
+      "exam": "NDA",
+      "year": 2026,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2026-session-1-paper-2.9eeb33736450.json",
+      "sha256": "9eeb33736450f027a64ca2b109051fab5e01336e7be239bac9be0ed9a26c29c2"
+    },
+    {
+      "id": "NDA-2025-2-1",
+      "exam": "NDA",
+      "year": 2025,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2025-session-2-paper-1.38260bfdec17.json",
+      "sha256": "38260bfdec17c18464024b29d97c4353b42329ec3cd8b5f08a4a3ddb48621e42"
+    },
+    {
+      "id": "NDA-2025-2-2",
+      "exam": "NDA",
+      "year": 2025,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2025-session-2-paper-2.3f57bb5a2d79.json",
+      "sha256": "3f57bb5a2d79f79b45b0c70bf0b35bd6f4b8919e3071dd79fd50c1f6f30285d0"
+    },
+    {
+      "id": "NDA-2025-1-1",
+      "exam": "NDA",
+      "year": 2025,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2025-session-1-paper-1.2ba721752965.json",
+      "sha256": "2ba721752965f9f9a58cf977f9aebf3f3be5003932428558aecfee5e7724d395"
+    },
+    {
+      "id": "NDA-2025-1-2",
+      "exam": "NDA",
+      "year": 2025,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2025-session-1-paper-2.4037161b8628.json",
+      "sha256": "4037161b862804f7ca7fd85e943716bd17168b854759706e6f6a1b8103fc0f1f"
+    },
+    {
+      "id": "NDA-2024-2-1",
+      "exam": "NDA",
+      "year": 2024,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-2-paper-1.a841a3eb56eb.json",
+      "sha256": "a841a3eb56ebdf4f43774fe7f0804e212add4ac604dbffb2dce2e0527480a61a"
+    },
+    {
+      "id": "NDA-2024-2-2",
+      "exam": "NDA",
+      "year": 2024,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-2-paper-2.312f07808d3f.json",
+      "sha256": "312f07808d3ff1d6dc52ab809e359b19de82cb63eb249c111fe7356c19d41100"
+    },
+    {
+      "id": "NDA-2024-1-1",
+      "exam": "NDA",
+      "year": 2024,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-1-paper-1.2424fca85b2c.json",
+      "sha256": "2424fca85b2cf77f6aa2979f67d6be7e2c098e86c1374a018910dece537494aa"
+    },
+    {
+      "id": "NDA-2024-1-2",
+      "exam": "NDA",
+      "year": 2024,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-1-paper-2.d1aebb883a23.json",
+      "sha256": "d1aebb883a238cf480a97ba46e3a5215b1f60f68fb59ae689afcaeb04d5b35de"
+    },
+    {
+      "id": "NDA-2023-2-1",
+      "exam": "NDA",
+      "year": 2023,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-2-paper-1.7dd26b4595a8.json",
+      "sha256": "7dd26b4595a8de687abf8dda1ccf14dbddc91673ab95dadcb0f188b0990966e7"
+    },
+    {
+      "id": "NDA-2023-2-2",
+      "exam": "NDA",
+      "year": 2023,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-2-paper-2.8189895e72ed.json",
+      "sha256": "8189895e72ed41251c96e2d5e28976ef67c94f8ae7084bd626991cf5c1a2c9d6"
+    },
+    {
+      "id": "NDA-2023-1-2",
+      "exam": "NDA",
+      "year": 2023,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-1-paper-2.12b1281358e3.json",
+      "sha256": "12b1281358e3eec3dd37c7909409d6e7bbec6e800dece3c73a75026885ba6167"
+    },
+    {
+      "id": "NDA-2022-2-1",
+      "exam": "NDA",
+      "year": 2022,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2022-session-2-paper-1.fba93e75a62d.json",
+      "sha256": "fba93e75a62d1e7e9efe3c04b69cd1ef063b2fd6b03cf097efc9e1d5815c16f8"
+    },
+    {
+      "id": "NDA-2022-2-2",
+      "exam": "NDA",
+      "year": 2022,
+      "session": 2,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2022-session-2-paper-2.ce8966aee195.json",
+      "sha256": "ce8966aee195cf3019b75df861425c0a695698fc554d971d38b148601fe2049f"
+    },
+    {
+      "id": "NDA-2022-1-1",
+      "exam": "NDA",
+      "year": 2022,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2022-session-1-paper-1.dfa97e304eae.json",
+      "sha256": "dfa97e304eaeda97940bcd40aabcfb60cfea8dd90444bbab28a443efb5a689f1"
+    },
+    {
+      "id": "NDA-2022-1-2",
+      "exam": "NDA",
+      "year": 2022,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2022-session-1-paper-2.08192fa6b4a2.json",
+      "sha256": "08192fa6b4a2d0bdc14e2c1eba9c463f8996bdf3627aa2506cd6c0cd734b9607"
+    },
+    {
+      "id": "NDA-2021-2-1",
+      "exam": "NDA",
+      "year": 2021,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2021-session-2-paper-1.5c2f96a54533.json",
+      "sha256": "5c2f96a54533833254516f3034c838e06960c2fba24d3a4a3d296b43f555999f"
+    },
+    {
+      "id": "NDA-2021-1-1",
+      "exam": "NDA",
+      "year": 2021,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2021-session-1-paper-1.65841b066e24.json",
+      "sha256": "65841b066e24dd068ab5110dcf67c36c903a1dac8a4d50747107bc56206072ba"
+    },
+    {
+      "id": "NDA-2020-2-1",
+      "exam": "NDA",
+      "year": 2020,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2020-session-2-paper-1.f64ee785e656.json",
+      "sha256": "f64ee785e65619bad015535da2733399ba48a032cacd365f08f966d011afef33"
+    },
+    {
+      "id": "NDA-2019-2-1",
+      "exam": "NDA",
+      "year": 2019,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2019-session-2-paper-1.64e5b3450fc0.json",
+      "sha256": "64e5b3450fc01e4660845972e130adf5afba3cda4f903bd3f5fc3f6eb77e303f"
+    },
+    {
+      "id": "NDA-2019-1-1",
+      "exam": "NDA",
+      "year": 2019,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2019-session-1-paper-1.aec1b2e2bb42.json",
+      "sha256": "aec1b2e2bb4299e7240ba7962227ddfef3be9418aaedfdb9d1f6a90a034c5d79"
+    },
+    {
+      "id": "NDA-2018-2-1",
+      "exam": "NDA",
+      "year": 2018,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2018-session-2-paper-1.e7a938739c24.json",
+      "sha256": "e7a938739c24f39dce1e99994c7b67a04833e05c206ab4a71858e4e764f5a260"
+    },
+    {
+      "id": "NDA-2018-1-1",
+      "exam": "NDA",
+      "year": 2018,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2018-session-1-paper-1.df902013aa8f.json",
+      "sha256": "df902013aa8fb6d302cbaa5a8c2703007a3991f76695cb65fc551259c331d12c"
+    },
+    {
+      "id": "NDA-2017-2-1",
+      "exam": "NDA",
+      "year": 2017,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2017-session-2-paper-1.c34c0540f391.json",
+      "sha256": "c34c0540f39148c9d3d6dc5efd1826ff3cd46fb393437a7f0163a5c197d4d8d6"
+    },
+    {
+      "id": "NDA-2017-1-1",
+      "exam": "NDA",
+      "year": 2017,
+      "session": 1,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2017-session-1-paper-1.78f82c4c707b.json",
+      "sha256": "78f82c4c707b942a8677b90fde80eb2d0dac126f1740204718e416412d5a8e6b"
+    },
+    {
+      "id": "NDA-2017-1-2",
+      "exam": "NDA",
+      "year": 2017,
+      "session": 1,
+      "paper": 2,
+      "subjects": [
+        "GAT"
+      ],
+      "subjectCounts": {
+        "GAT": 150
+      },
+      "count": 150,
+      "file": "/pyq-static/2026-08-17/papers/nda-2017-session-1-paper-2.3ccf47fdc84b.json",
+      "sha256": "3ccf47fdc84b3ea5ffe9cd796948a13721fc96e68a5bf31e986e8ef8f86d61a9"
+    },
+    {
+      "id": "NDA-2016-2-1",
+      "exam": "NDA",
+      "year": 2016,
+      "session": 2,
+      "paper": 1,
+      "subjects": [
+        "Mathematics"
+      ],
+      "subjectCounts": {
+        "Mathematics": 120
+      },
+      "count": 120,
+      "file": "/pyq-static/2026-08-17/papers/nda-2016-session-2-paper-1.89b10cf3eba0.json",
+      "sha256": "89b10cf3eba0077b454f62c0d53d8e3b32aea631f9f685722c1ef7db43a673fa"
+    }
+  ],
+  "subjects": [
+    {
+      "id": "AFCAT-english",
+      "exam": "AFCAT",
+      "subject": "English",
+      "count": 287,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2020
+      ],
+      "topics": [
+        {
+          "name": "Grammar",
+          "count": 64,
+          "subtopics": [
+            "Articles & Determiners",
+            "Cloze Test",
+            "Fill in the Blanks",
+            "Narration",
+            "Prepositions",
+            "Subject-Verb Agreement",
+            "Voice"
+          ]
+        },
+        {
+          "name": "Reading Comprehension",
+          "count": 33,
+          "subtopics": [
+            "Direct Detail",
+            "Inference & Conclusion",
+            "Main Idea & Theme"
+          ]
+        },
+        {
+          "name": "Sentence Structure & Ordering",
+          "count": 26,
+          "subtopics": [
+            "Ordering of Sentences",
+            "Sentence Completion"
+          ]
+        },
+        {
+          "name": "Usage & Error Detection",
+          "count": 40,
+          "subtopics": [
+            "Sentence Improvement",
+            "Spotting Errors"
+          ]
+        },
+        {
+          "name": "Vocabulary",
+          "count": 124,
+          "subtopics": [
+            "Antonyms",
+            "Confusable Words",
+            "Fill in the Blanks",
+            "Homophones & Homonyms",
+            "Idioms & Phrases",
+            "One-Word Substitution",
+            "Synonyms"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/afcat-english.bf0fed36d349.json",
+      "sha256": "bf0fed36d34974d6162567b52b4453488ad4092cfa336adf3c16789eb9cf34bc"
+    },
+    {
+      "id": "AFCAT-general-knowledge",
+      "exam": "AFCAT",
+      "subject": "General Knowledge",
+      "count": 250,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2020
+      ],
+      "topics": [
+        {
+          "name": "Biology",
+          "count": 7,
+          "subtopics": [
+            "Cell Biology",
+            "Human Physiology & Anatomy",
+            "Plant Biology & Physiology"
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "count": 5,
+          "subtopics": [
+            "Everyday & Applied Chemistry",
+            "Inorganic Chemistry",
+            "Organic Chemistry & Hydrocarbons"
+          ]
+        },
+        {
+          "name": "Current Affairs",
+          "count": 111,
+          "subtopics": [
+            "Awards & Honours",
+            "Books & Authors",
+            "Defence",
+            "Government Schemes & Programmes",
+            "Important Days & Events",
+            "International Affairs",
+            "National Affairs",
+            "Organisations & Institutions",
+            "Persons in News",
+            "Science & Space",
+            "Sports",
+            "Summits & Conferences"
+          ]
+        },
+        {
+          "name": "Defence",
+          "count": 23,
+          "subtopics": [
+            "Aircraft & Air Force",
+            "Army & Land Forces",
+            "Awards & Ranks",
+            "Defence Organisation & Structure",
+            "Military Exercises",
+            "Weapons & Missile Systems",
+            "World Defence"
+          ]
+        },
+        {
+          "name": "Economics",
+          "count": 6,
+          "subtopics": [
+            "External Sector",
+            "Fiscal Policy & Budget",
+            "Money, Banking & Finance"
+          ]
+        },
+        {
+          "name": "Geography",
+          "count": 38,
+          "subtopics": [
+            "Climatology",
+            "Environment & Ecology",
+            "Geomorphology",
+            "Indian Agriculture",
+            "Indian Drainage",
+            "Indian Economic Geography",
+            "Indian Physiography",
+            "Oceanography",
+            "World Geography"
+          ]
+        },
+        {
+          "name": "History",
+          "count": 35,
+          "subtopics": [
+            "Advent of Europeans & British Expansion",
+            "Art, Culture & Architecture",
+            "Bhakti & Sufi Movements",
+            "Delhi Sultanate & Mughals",
+            "Freedom Struggle",
+            "Gupta & Post-Gupta",
+            "Prehistory & Indus Valley",
+            "Socio-Religious Reforms",
+            "Vedic & Mahajanapadas",
+            "World History"
+          ]
+        },
+        {
+          "name": "Physics",
+          "count": 10,
+          "subtopics": [
+            "Gravitation",
+            "Heat & Thermodynamics",
+            "Laws of Motion",
+            "Light & Optics",
+            "Modern Physics",
+            "Units & Measurement"
+          ]
+        },
+        {
+          "name": "Polity",
+          "count": 15,
+          "subtopics": [
+            "Centre-State Relations & Schedules",
+            "Constitutional & Statutory Bodies",
+            "Emergency & Special Provisions",
+            "Fundamental Rights",
+            "Local Government, Amendments & Schedules",
+            "Parliament & Legislatures",
+            "Union & State Executive"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/afcat-general-knowledge.1915b202844a.json",
+      "sha256": "1915b202844a498d23151a9401ce8a0dd54c48ba5fb13b6d6cf0ea35ac11c4a0"
+    },
+    {
+      "id": "AFCAT-mathematics",
+      "exam": "AFCAT",
+      "subject": "Mathematics",
+      "count": 202,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2020
+      ],
+      "topics": [
+        {
+          "name": "Algebra",
+          "count": 13,
+          "subtopics": [
+            "Algebraic Identities",
+            "Linear Equations",
+            "Quadratic Equations",
+            "Surds and Indices"
+          ]
+        },
+        {
+          "name": "Arithmetic",
+          "count": 141,
+          "subtopics": [
+            "Ages",
+            "Average",
+            "Mixture & Alligation",
+            "Partnership",
+            "Percentage",
+            "Profit & Loss",
+            "Ratio & Proportion",
+            "Simple & Compound Interest",
+            "Simplification",
+            "Time & Work",
+            "Time, Speed & Distance"
+          ]
+        },
+        {
+          "name": "Geometry",
+          "count": 3,
+          "subtopics": [
+            "Lines & Angles",
+            "Triangles"
+          ]
+        },
+        {
+          "name": "Mensuration",
+          "count": 16,
+          "subtopics": [
+            "2D Mensuration",
+            "3D Mensuration"
+          ]
+        },
+        {
+          "name": "Number System",
+          "count": 13,
+          "subtopics": [
+            "Digits & Place Value",
+            "Divisibility",
+            "HCF & LCM",
+            "Number Properties (General)",
+            "Powers & Surds",
+            "Primes & Factors"
+          ]
+        },
+        {
+          "name": "Statistics & Probability",
+          "count": 12,
+          "subtopics": [
+            "Mean Median Mode",
+            "Probability Basics"
+          ]
+        },
+        {
+          "name": "Trigonometry",
+          "count": 4,
+          "subtopics": [
+            "Heights & Distances"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.bc267ce5260d.json",
+      "sha256": "bc267ce5260da523ab3d16deb3029ff9d0d17131cdd3ada763d4d894813e2fd3"
+    },
+    {
+      "id": "AFCAT-reasoning",
+      "exam": "AFCAT",
+      "subject": "Reasoning",
+      "count": 261,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2020
+      ],
+      "topics": [
+        {
+          "name": "Non-Verbal Reasoning",
+          "count": 77,
+          "subtopics": [
+            "Classification",
+            "Cube & Dice",
+            "Embedded Figures",
+            "Figure Counting",
+            "Image Series",
+            "Mirror Image",
+            "Pattern Completion"
+          ]
+        },
+        {
+          "name": "Verbal Reasoning",
+          "count": 184,
+          "subtopics": [
+            "Alphabet and Number Test",
+            "Analogy",
+            "Blood Relations",
+            "Calendar & Clock",
+            "Classification",
+            "Coding-Decoding",
+            "Direction Sense",
+            "Logical Venn Diagrams",
+            "Order & Ranking",
+            "Series",
+            "Statement & Conclusion",
+            "Syllogism"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.008e2ee44019.json",
+      "sha256": "008e2ee440194eb5109925a2f0669dba097a9c470a37224a0184bcd23b296b87"
+    },
+    {
+      "id": "CDS-elementary-mathematics",
+      "exam": "CDS",
+      "subject": "Elementary Mathematics",
+      "count": 1200,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021,
+        2020
+      ],
+      "topics": [
+        {
+          "name": "Algebra",
+          "count": 248,
+          "subtopics": [
+            "Algebraic Identities",
+            "Inequalities",
+            "Linear Equations",
+            "Logarithms",
+            "Polynomials",
+            "Quadratic Equations",
+            "Sequences & Series",
+            "Sets, Relations & Functions",
+            "Simplification"
+          ]
+        },
+        {
+          "name": "Analytical Geometry (2D)",
+          "count": 1,
+          "subtopics": [
+            "Coordinates and Distance"
+          ]
+        },
+        {
+          "name": "Arithmetic",
+          "count": 184,
+          "subtopics": [
+            "Average",
+            "Mixture & Alligation",
+            "Partnership",
+            "Percentage",
+            "Profit & Loss",
+            "Ratio & Proportion",
+            "Simple & Compound Interest",
+            "Simplification",
+            "Time & Work",
+            "Time, Speed & Distance"
+          ]
+        },
+        {
+          "name": "Geometry",
+          "count": 182,
+          "subtopics": [
+            "Circles",
+            "Lines & Angles",
+            "Quadrilaterals",
+            "Triangles"
+          ]
+        },
+        {
+          "name": "Mensuration",
+          "count": 196,
+          "subtopics": [
+            "2D Mensuration",
+            "3D Mensuration"
+          ]
+        },
+        {
+          "name": "Number System",
+          "count": 142,
+          "subtopics": [
+            "Digits & Place Value",
+            "Divisibility",
+            "HCF & LCM",
+            "Number Properties (General)",
+            "Powers & Surds",
+            "Primes & Factors",
+            "Remainders & Modular"
+          ]
+        },
+        {
+          "name": "Statistics & Probability",
+          "count": 86,
+          "subtopics": [
+            "Data Interpretation",
+            "Mean Median Mode"
+          ]
+        },
+        {
+          "name": "Trigonometry",
+          "count": 161,
+          "subtopics": [
+            "Heights & Distances",
+            "Trigonometric Identities",
+            "Trigonometric Ratios"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.7904892dd83e.json",
+      "sha256": "7904892dd83e80d31239b045f60fda530bcc558acbef15437715962e4eda1094"
+    },
+    {
+      "id": "CDS-english",
+      "exam": "CDS",
+      "subject": "English",
+      "count": 2160,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021,
+        2020,
+        2019,
+        2018,
+        2016
+      ],
+      "topics": [
+        {
+          "name": "Grammar",
+          "count": 598,
+          "subtopics": [
+            "Articles & Determiners",
+            "Cloze Test",
+            "Fill in the Blanks",
+            "Parts of Speech",
+            "Prepositions",
+            "Voice"
+          ]
+        },
+        {
+          "name": "Reading Comprehension",
+          "count": 216,
+          "subtopics": [
+            "Author's Tone & Attitude",
+            "Direct Detail",
+            "Inference & Conclusion",
+            "Main Idea & Theme",
+            "Vocabulary in Context"
+          ]
+        },
+        {
+          "name": "Sentence Structure & Ordering",
+          "count": 482,
+          "subtopics": [
+            "Ordering of Sentences",
+            "Sentence Completion",
+            "Sentence Connectors"
+          ]
+        },
+        {
+          "name": "Usage & Error Detection",
+          "count": 295,
+          "subtopics": [
+            "Sentence Improvement",
+            "Spotting Errors"
+          ]
+        },
+        {
+          "name": "Vocabulary",
+          "count": 569,
+          "subtopics": [
+            "Antonyms",
+            "Confusable Words",
+            "Foreign Phrases",
+            "Homophones & Homonyms",
+            "Idioms & Phrases",
+            "Synonyms"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/cds-english.23eab25750eb.json",
+      "sha256": "23eab25750eb01cbb20802587df5262682eecda28d0bb82e21180655343cd581"
+    },
+    {
+      "id": "CDS-general-knowledge",
+      "exam": "CDS",
+      "subject": "General Knowledge",
+      "count": 1200,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021
+      ],
+      "topics": [
+        {
+          "name": "Biology",
+          "count": 97,
+          "subtopics": [
+            "Animal Kingdom & Classification",
+            "Biomolecules & Enzymes",
+            "Cell Biology",
+            "Diseases & Immunity",
+            "Ecology & Environment",
+            "Genetics & Evolution",
+            "Human Physiology & Anatomy",
+            "Microbiology",
+            "Plant Biology & Physiology",
+            "Reproduction"
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "count": 101,
+          "subtopics": [
+            "Acids, Bases & Salts",
+            "Atomic Structure & Periodic Table",
+            "Chemical Bonding",
+            "Chemical Reactions",
+            "Environmental Chemistry",
+            "Everyday & Applied Chemistry",
+            "Inorganic Chemistry",
+            "Metals, Non-Metals & Metallurgy",
+            "Organic Chemistry & Hydrocarbons",
+            "States of Matter & Solutions"
+          ]
+        },
+        {
+          "name": "Computer Science",
+          "count": 19,
+          "subtopics": [
+            "Cyber Security",
+            "Emerging Technologies",
+            "Fundamentals",
+            "Hardware & Architecture",
+            "Networks & Internet",
+            "Software & Operating Systems"
+          ]
+        },
+        {
+          "name": "Current Affairs",
+          "count": 211,
+          "subtopics": [
+            "Acts, Codes & Policies",
+            "Awards & Honours",
+            "Books & Authors",
+            "Defence",
+            "Government Schemes & Programmes",
+            "Important Days & Events",
+            "International Affairs",
+            "National Affairs",
+            "Organisations & Institutions",
+            "Persons in News",
+            "Reports & Indices",
+            "Science & Space",
+            "Sports",
+            "Summits & Conferences"
+          ]
+        },
+        {
+          "name": "Defence",
+          "count": 19,
+          "subtopics": [
+            "Army & Land Forces",
+            "Defence Organisation & Structure",
+            "Military Exercises",
+            "Naval & Maritime",
+            "Weapons & Missile Systems",
+            "World Defence"
+          ]
+        },
+        {
+          "name": "Economics",
+          "count": 109,
+          "subtopics": [
+            "Agriculture & Industry",
+            "Basic Concepts",
+            "External Sector",
+            "Fiscal Policy & Budget",
+            "Inflation",
+            "Money, Banking & Finance",
+            "National Income & Growth",
+            "Planning & Development",
+            "Poverty, Employment & HDI"
+          ]
+        },
+        {
+          "name": "Geography",
+          "count": 221,
+          "subtopics": [
+            "Climatology",
+            "Environment & Ecology",
+            "Geomorphology",
+            "Indian Agriculture",
+            "Indian Census & Population",
+            "Indian Climate, Soils & Vegetation",
+            "Indian Drainage",
+            "Indian Economic Geography",
+            "Indian Physiography",
+            "Oceanography",
+            "Universe & Solar System",
+            "World Geography"
+          ]
+        },
+        {
+          "name": "History",
+          "count": 217,
+          "subtopics": [
+            "Advent of Europeans & British Expansion",
+            "Art, Culture & Architecture",
+            "Bhakti & Sufi Movements",
+            "Delhi Sultanate & Mughals",
+            "Freedom Struggle",
+            "Gupta & Post-Gupta",
+            "Mauryan & Post-Mauryan",
+            "Post-Independence India",
+            "Prehistory & Indus Valley",
+            "Socio-Religious Reforms",
+            "Vedic & Mahajanapadas",
+            "World History"
+          ]
+        },
+        {
+          "name": "Physics",
+          "count": 90,
+          "subtopics": [
+            "Electricity",
+            "Gravitation",
+            "Heat & Thermodynamics",
+            "Kinematics",
+            "Laws of Motion",
+            "Light & Optics",
+            "Magnetism & EMI",
+            "Modern Physics",
+            "Properties of Matter",
+            "Waves & Sound",
+            "Work Energy & Power"
+          ]
+        },
+        {
+          "name": "Polity",
+          "count": 115,
+          "subtopics": [
+            "Centre-State Relations & Schedules",
+            "Constitution & Making",
+            "Constitutional & Statutory Bodies",
+            "DPSP & Fundamental Duties",
+            "Emergency & Special Provisions",
+            "Fundamental Rights",
+            "Judiciary",
+            "Local Government, Amendments & Schedules",
+            "Parliament & Legislatures",
+            "Preamble & Features",
+            "Union & State Executive",
+            "Union, Territory & Citizenship"
+          ]
+        },
+        {
+          "name": "Science & Technology",
+          "count": 1,
+          "subtopics": [
+            "General Science & Technology"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/cds-general-knowledge.96ca9a756b50.json",
+      "sha256": "96ca9a756b50bd31029dd93c03f6107f5f80121bc4444e9c4a53327652a25ad8"
+    },
+    {
+      "id": "NDA-gat",
+      "exam": "NDA",
+      "subject": "GAT",
+      "count": 1500,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2017
+      ],
+      "topics": [
+        {
+          "name": "Biology",
+          "count": 102,
+          "subtopics": [
+            "Animal Kingdom & Classification",
+            "Biomolecules & Enzymes",
+            "Cell Biology",
+            "Genetics & Evolution",
+            "Human Physiology & Anatomy",
+            "Plant Biology & Physiology"
+          ]
+        },
+        {
+          "name": "Chemistry",
+          "count": 147,
+          "subtopics": [
+            "Acids, Bases & Salts",
+            "Atomic Structure & Periodic Table",
+            "Chemical Bonding",
+            "Chemical Reactions",
+            "Environmental Chemistry",
+            "Everyday & Applied Chemistry",
+            "Inorganic Chemistry",
+            "Metals, Non-Metals & Metallurgy",
+            "Organic Chemistry & Hydrocarbons",
+            "States of Matter & Solutions"
+          ]
+        },
+        {
+          "name": "Current Affairs",
+          "count": 147,
+          "subtopics": [
+            "Awards & Honours",
+            "Government Schemes & Programmes",
+            "International Affairs",
+            "National Affairs",
+            "Organisations & Institutions",
+            "Science & Space",
+            "Sports"
+          ]
+        },
+        {
+          "name": "Economics",
+          "count": 5,
+          "subtopics": [
+            "Basic Concepts",
+            "External Sector",
+            "Planning & Development"
+          ]
+        },
+        {
+          "name": "Geography",
+          "count": 200,
+          "subtopics": [
+            "Climatology",
+            "Environment & Ecology",
+            "Geomorphology",
+            "Indian Agriculture",
+            "Indian Census & Population",
+            "Indian Climate, Soils & Vegetation",
+            "Indian Drainage",
+            "Indian Economic Geography",
+            "Indian Physiography",
+            "Oceanography",
+            "Universe & Solar System",
+            "World Geography"
+          ]
+        },
+        {
+          "name": "Grammar",
+          "count": 66,
+          "subtopics": [
+            "Articles & Determiners",
+            "Fill in the Blanks",
+            "Narration",
+            "Parts of Speech",
+            "Voice"
+          ]
+        },
+        {
+          "name": "History",
+          "count": 141,
+          "subtopics": [
+            "Advent of Europeans & British Expansion",
+            "Art, Culture & Architecture",
+            "Bhakti & Sufi Movements",
+            "Delhi Sultanate & Mughals",
+            "Freedom Struggle",
+            "Gupta & Post-Gupta",
+            "Mauryan & Post-Mauryan",
+            "Post-Independence India",
+            "Prehistory & Indus Valley",
+            "Socio-Religious Reforms",
+            "Vedic & Mahajanapadas",
+            "World History"
+          ]
+        },
+        {
+          "name": "Physics",
+          "count": 247,
+          "subtopics": [
+            "Electricity",
+            "Gravitation",
+            "Heat & Thermodynamics",
+            "Kinematics",
+            "Laws of Motion",
+            "Light & Optics",
+            "Magnetism & EMI",
+            "Modern Physics",
+            "Oscillations",
+            "Properties of Matter",
+            "Units & Measurement",
+            "Waves & Sound",
+            "Work Energy & Power"
+          ]
+        },
+        {
+          "name": "Polity",
+          "count": 9,
+          "subtopics": [
+            "Centre-State Relations & Schedules",
+            "Constitutional & Statutory Bodies",
+            "Fundamental Rights",
+            "Judiciary",
+            "Parliament & Legislatures",
+            "Union & State Executive"
+          ]
+        },
+        {
+          "name": "Reading Comprehension",
+          "count": 41,
+          "subtopics": [
+            "Direct Detail"
+          ]
+        },
+        {
+          "name": "Science & Technology",
+          "count": 2,
+          "subtopics": [
+            "General Science & Technology"
+          ]
+        },
+        {
+          "name": "Sentence Structure & Ordering",
+          "count": 114,
+          "subtopics": [
+            "Ordering of Sentences",
+            "Sentence Completion",
+            "Sentence Connectors"
+          ]
+        },
+        {
+          "name": "Usage & Error Detection",
+          "count": 67,
+          "subtopics": [
+            "Sentence Improvement",
+            "Spotting Errors"
+          ]
+        },
+        {
+          "name": "Vocabulary",
+          "count": 212,
+          "subtopics": [
+            "Antonyms",
+            "Confusable Words",
+            "Homophones & Homonyms",
+            "Idioms & Phrases",
+            "One-Word Substitution",
+            "Synonyms"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/nda-gat.85d20d4a38dc.json",
+      "sha256": "85d20d4a38dce32ff266997c0f0c6fd99acf47d1ff9bcf844a87a96d99319f18"
+    },
+    {
+      "id": "NDA-mathematics",
+      "exam": "NDA",
+      "subject": "Mathematics",
+      "count": 2160,
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021,
+        2020,
+        2019,
+        2018,
+        2017,
+        2016
+      ],
+      "topics": [
+        {
+          "name": "3D Geometry",
+          "count": 88,
+          "subtopics": [
+            "Angle Between Lines and Planes",
+            "Coordinates in Space",
+            "Direction Cosines & Ratios",
+            "Plane",
+            "Sphere",
+            "Straight Line in Space"
+          ]
+        },
+        {
+          "name": "Algebra",
+          "count": 478,
+          "subtopics": [
+            "Binomial Theorem",
+            "Complex Numbers",
+            "Inequalities",
+            "Linear Equations",
+            "Logarithms",
+            "Permutation & Combination",
+            "Polynomials",
+            "Quadratic Equations",
+            "Sequences & Series",
+            "Sets, Relations & Functions"
+          ]
+        },
+        {
+          "name": "Analytical Geometry (2D)",
+          "count": 170,
+          "subtopics": [
+            "Circles",
+            "Conic Sections General",
+            "Coordinates and Distance",
+            "Ellipse",
+            "Hyperbola",
+            "Pair of Straight Lines",
+            "Parabola",
+            "Straight Lines"
+          ]
+        },
+        {
+          "name": "Calculus",
+          "count": 523,
+          "subtopics": [
+            "Applications of Derivatives",
+            "Areas Under Curves",
+            "Continuity",
+            "Definite Integrals",
+            "Differentiability",
+            "Differential Equations",
+            "Differentiation",
+            "Differentiation Rules",
+            "Functions",
+            "Functions and Graphs",
+            "Higher Order Derivatives",
+            "Indefinite Integration",
+            "Integration",
+            "Limits",
+            "Maxima and Minima",
+            "Properties of Definite Integrals",
+            "Tangents and Normals"
+          ]
+        },
+        {
+          "name": "Matrices & Determinants",
+          "count": 172,
+          "subtopics": [
+            "Determinants",
+            "Inverse of a Matrix",
+            "Matrices",
+            "Matrix Operations",
+            "Properties of Determinants",
+            "System of Linear Equations",
+            "Transpose and Adjoint",
+            "Types of Matrices"
+          ]
+        },
+        {
+          "name": "Number System",
+          "count": 22,
+          "subtopics": [
+            "Divisibility",
+            "Number Bases & Binary",
+            "Number Properties (General)",
+            "Primes & Factors",
+            "Remainders & Modular"
+          ]
+        },
+        {
+          "name": "Statistics & Probability",
+          "count": 348,
+          "subtopics": [
+            "Bayes' Theorem",
+            "Binomial Distribution",
+            "Conditional Probability",
+            "Correlation and Regression",
+            "Frequency Distribution",
+            "Mean Median Mode",
+            "Probability Basics",
+            "Variance & Standard Deviation"
+          ]
+        },
+        {
+          "name": "Trigonometry",
+          "count": 261,
+          "subtopics": [
+            "Compound and Multiple Angles",
+            "Heights & Distances",
+            "Inverse Trigonometric Functions",
+            "Properties of Triangles",
+            "Sum and Product Formulae",
+            "Trigonometric Equations",
+            "Trigonometric Identities",
+            "Trigonometric Ratios",
+            "Trigonometric Values of Standard Angles"
+          ]
+        },
+        {
+          "name": "Vector Algebra",
+          "count": 98,
+          "subtopics": [
+            "Addition and Scalar Multiplication",
+            "Applications of Vectors",
+            "Cross Product",
+            "Dot Product",
+            "Scalar & Vector Triple Product",
+            "Vectors Basics"
+          ]
+        }
+      ],
+      "file": "/pyq-static/2026-08-17/subjects/nda-mathematics.ab6300cea855.json",
+      "sha256": "ab6300cea8553da20ca40bd15f014b7eeead2a7c98b95366401a9499e350af0c"
+    }
+  ]
+}

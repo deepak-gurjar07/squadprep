@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://squadprep.org/schemas/squadprep-pack.schema.json",
+  "title": "SquadPrep Question Pack",
+  "description": "Canonical schema for chunked exam/subject/paper JSON files synced by SquadPrep.",
+  "type": "object",
+  "required": ["questions"],
+  "properties": {
+    "version": {
+      "oneOf": [{ "type": "integer", "minimum": 1 }, { "type": "string", "minLength": 1 }]
+    },
+    "packId": { "type": "string", "minLength": 1 },
+    "paperId": { "type": "string", "minLength": 1 },
+    "pool": { "type": "string", "enum": ["pyq", "mock", "practice"] },
+    "questions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "exam", "subject", "topic", "question", "options", "correctAnswer"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "questionCode": { "type": ["string", "null"] },
+          "paperId": { "type": ["string", "null"] },
+          "exam": { "type": "string", "enum": ["CDS", "NDA", "AFCAT", "CAPF"] },
+          "subject": {
+            "type": "string",
+            "enum": [
+              "English",
+              "General Knowledge",
+              "Elementary Mathematics",
+              "GAT",
+              "Mathematics",
+              "Reasoning",
+              "Full",
+              "General Ability & Intelligence"
+            ]
+          },
+          "part": { "type": ["string", "null"], "enum": ["A", "B", null] },
+          "topic": { "type": "string", "minLength": 1 },
+          "subtopic": { "type": ["string", "null"] },
+          "difficulty": { "type": "string", "enum": ["easy", "medium", "hard", "exam-level"] },
+          "passage": { "type": ["string", "null"] },
+          "image_url": { "type": ["string", "null"] },
+          "passage_image_url": { "type": ["string", "null"] },
+          "explanation_image_url": { "type": ["string", "null"] },
+          "question_image_urls": {
+            "type": ["array", "null"],
+            "items": { "type": "string" }
+          },
+          "option_image_urls": {
+            "type": ["array", "null"],
+            "items": { "type": ["string", "null"] }
+          },
+          "question": { "type": "string", "minLength": 3 },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "maxItems": 6,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "correctAnswer": { "type": "integer", "minimum": 0, "maximum": 5 },
+          "explanation": { "type": "string" },
+          "pyqYear": { "type": "integer", "minimum": 1990, "maximum": 2100 },
+          "pyqSession": { "type": ["integer", "null"], "minimum": 1, "maximum": 4 },
+          "pyqPaper": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "mockId": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

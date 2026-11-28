@@ -1,0 +1,259 @@
+/*
+ * Shared print layer.
+ *
+ * Site-wide rules for any page that is meant to be printed or saved as a PDF
+ * from the browser. Page-specific print CSS (column density, per-page spacing)
+ * lives with that page; everything reusable lives here.
+ *
+ * Imported once in main.tsx. Screen rendering is untouched — every rule below
+ * is inside @media print.
+ *
+ * Opt-in utilities (usable from any page, no new CSS needed):
+ *   .no-print          — hide when printing (nav, buttons, footers)
+ *   .print-only        — hidden on screen, shown when printing
+ *   .print-avoid-break — never split this block across a page boundary
+ */
+
+/* .print-only is hidden on screen; @media print re-shows it below. */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 12mm;
+  }
+
+  /* ---- Ink discipline -------------------------------------------------
+     The site ships a warm-cream light theme and a deep-navy dark theme.
+     Neither prints well: dark mode would flood the page with toner and the
+     cream background renders as flat grey. Force a plain black-on-white
+     document and drop every decorative effect.
+
+     print-color-adjust is deliberately NOT set to `exact` — we want the
+     browser to drop backgrounds, not preserve them. */
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  /* Neutralise theme tokens so component classes that reference them
+     (bg-card, text-muted-foreground, border-border) print sanely instead of
+     needing a per-component override. */
+  :root,
+  .dark {
+    --background: 0 0% 100%;
+    --foreground: 0 0% 0%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 0%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 30%;
+    --border: 0 0% 75%;
+    --heading: 0 0% 0%;
+    --primary: 0 0% 0%;
+  }
+
+  *,
+  *::before,
+  *::after {
+    background-image: none !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  /* ---- Chrome removal -------------------------------------------------
+     Interactive furniture has no meaning on paper. Pages opt extra elements
+     out with .no-print rather than adding selectors here. */
+  header,
+  nav,
+  footer,
+  button,
+  .no-print {
+    display: none !important;
+  }
+
+  /* A fixed/sticky element repeats on EVERY printed page — the site header is
+     position:fixed, so without this it stamps the logo and Sign In button
+     across the whole document. Neutralise positioning globally rather than
+     naming individual components. */
+  .fixed,
+  .sticky {
+    position: static !important;
+  }
+
+  /* The app shell clears the fixed header with a decorative spacer div. With
+     the header hidden that spacer is just a blank gap at the top of page 1. */
+  [aria-hidden="true"].h-14 {
+    display: none !important;
+  }
+
+  main {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  /* Strip app-shell scroll containers and viewport heights so content flows
+     across pages instead of being clipped to one screen. */
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* ---- Break control --------------------------------------------------
+     The single most important part of a printable sheet: content must not
+     split in ways that make it unreadable. */
+  h1, h2, h3, h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-avoid-break,
+  li,
+  tr,
+  img,
+  figure,
+  pre,
+  blockquote {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Never strand a single line of a paragraph across a page boundary. */
+  p, li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  table {
+    break-inside: auto;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  /* ---- Typography -----------------------------------------------------
+     Points, not pixels: print output is physical, and pt is what the page
+     box is measured in. */
+  body {
+    font-size: 10pt;
+    line-height: 1.4;
+  }
+
+  h1 { font-size: 16pt; }
+  h2 { font-size: 12pt; }
+  h3 { font-size: 10.5pt; }
+
+  /* Expose link targets that would otherwise be lost on paper — but only
+     real external URLs. Internal hrefs, fragments and JS links print as
+     noise. */
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 8pt;
+    color: #444;
+    word-break: break-all;
+  }
+
+  /* ---- KaTeX ----------------------------------------------------------
+     KaTeX renders math as absolutely-positioned inline spans. Two things go
+     wrong in print: the struts used for vertical alignment can trigger stray
+     page breaks mid-formula, and .katex-html/.katex-mathml can both surface
+     and print the formula twice. */
+  .katex {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    color: #000 !important;
+    font-size: 1em !important;
+  }
+
+  /* MathML is the accessibility copy; the HTML spans are what render
+     visually. Keep them hidden from the printer as they are on screen. */
+  .katex-mathml {
+    display: none !important;
+  }
+
+  .katex-display {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin: 0.4em 0 !important;
+  }
+
+  /* ---- Tables inside rendered content -------------------------------
+     .table-wrapper scrolls horizontally on screen (overflow-x: auto). On
+     paper there is no scrolling: anything past the wrapper edge is simply
+     clipped, which silently cut the right-hand columns off wide tables such
+     as the trigonometric standard-values table. Let the content flow and
+     size the table to the column instead. */
+  .prose-content .table-wrapper {
+    overflow-x: visible !important;
+    overflow: visible !important;
+    width: auto !important;
+    margin-bottom: 0.4rem !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  /* Rendered tables carry a 1rem (16px) font from the on-screen exam styling,
+     which is wider than a two-column print measure. Scale down and let cells
+     tighten so the whole table fits within the column. */
+  .prose-content .match-list-table {
+    font-size: 7.5pt !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0.2rem 0 !important;
+    table-layout: auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .prose-content .match-list-table th,
+  .prose-content .match-list-table td {
+    padding: 1.5pt 3pt !important;
+    white-space: nowrap;
+  }
+
+  /* Math inside a scaled table must scale with it rather than keeping its
+     own absolute size. */
+  .prose-content .match-list-table .katex {
+    font-size: 1em !important;
+  }
+
+  /* ---- Inline SVG figures ---------------------------------------------
+     Diagrams are inline SVG drawn with currentColor, so the black-on-white
+     rules above already recolour them. What they still need is protection
+     from being split across a page or column boundary, and a guarantee that
+     the printer renders the strokes rather than dropping them as background
+     decoration. */
+  svg {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    max-width: 100%;
+    height: auto;
+  }
+
+  /* Geometry figures carry meaning, so unlike other colour we DO want these
+     printed — forced black, at a hairline weight that survives low-DPI
+     printers without going muddy. */
+  svg[role="img"] {
+    color: #000 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  svg[role="img"] text {
+    fill: #000 !important;
+  }
+}

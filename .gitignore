@@ -1,0 +1,23 @@
+node_modules/
+build/
+dist/
+dev-dist/
+coverage/
+.DS_Store
+*.log
+
+# Environment secrets
+.env
+.env.*
+
+# Local one-time migration docs & temporary Supabase export scripts (never commit)
+MIGRATION_GUIDE.md
+supabase/
+scripts/migrate-questions.*
+scripts/*supabase*
+scripts/export-supabase.*
+
+# Editor & local agent metadata
+.aistudio/
+.antigravity/
+.vscode/

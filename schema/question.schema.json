@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://squadprep.org/schema/question.schema.json",
+  "title": "SquadPrep Question",
+  "description": "Canonical normalized camelCase schema for a single SquadPrep PYQ, Mock, or Practice question.",
+  "type": "object",
+  "required": ["id", "exam", "subject", "topic", "question", "options", "correctAnswer"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Globally unique question UUID or deterministic ID."
+    },
+    "questionCode": {
+      "type": ["string", "null"],
+      "description": "Human-readable code (e.g. CDS-2024-1-ENG-001)."
+    },
+    "paperId": {
+      "type": ["string", "null"],
+      "description": "Full-paper or mock identifier (e.g. CDS-2024-1-1 or MOCK-CDS-01)."
+    },
+    "exam": {
+      "type": "string",
+      "enum": ["CDS", "NDA", "AFCAT", "CAPF"]
+    },
+    "subject": {
+      "type": "string",
+      "enum": [
+        "English",
+        "General Knowledge",
+        "Elementary Mathematics",
+        "GAT",
+        "Mathematics",
+        "Reasoning",
+        "Full",
+        "General Ability & Intelligence"
+      ]
+    },
+    "part": {
+      "type": ["string", "null"],
+      "enum": ["A", "B", null],
+      "description": "NDA GAT Part A (English) or Part B (General Knowledge)."
+    },
+    "topic": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subtopic": {
+      "type": ["string", "null"]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["easy", "medium", "hard", "exam-level"]
+    },
+    "passage": {
+      "type": ["string", "null"]
+    },
+    "image_url": {
+      "type": ["string", "null"],
+      "description": "Local repo path (e.g. /question-images/cds/...) for legacy single stem image."
+    },
+    "passage_image_url": {
+      "type": ["string", "null"]
+    },
+    "explanation_image_url": {
+      "type": ["string", "null"]
+    },
+    "question_image_urls": {
+      "type": ["array", "null"],
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "option_image_urls": {
+      "type": ["array", "null"],
+      "items": { "type": ["string", "null"] }
+    },
+    "question": {
+      "type": "string",
+      "minLength": 2
+    },
+    "options": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 6,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "correctAnswer": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "pyqYear": {
+      "type": ["integer", "null"],
+      "minimum": 1990,
+      "maximum": 2100
+    },
+    "pyqSession": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 4
+    },
+    "pyqPaper": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 10
+    },
+    "mockId": {
+      "type": ["string", "null"]
+    }
+  }
+}

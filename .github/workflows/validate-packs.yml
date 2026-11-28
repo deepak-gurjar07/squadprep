@@ -1,0 +1,33 @@
+name: Validate Question Packs
+
+on:
+  pull_request:
+    paths:
+      - 'public/pyq-static/**'
+      - 'schema/**'
+      - 'schemas/**'
+      - 'scripts/validate-packs.mjs'
+  push:
+    branches:
+      - main
+    paths:
+      - 'public/pyq-static/**'
+      - 'schema/**'
+      - 'schemas/**'
+      - 'scripts/validate-packs.mjs'
+
+jobs:
+  validate:
+    name: Validate Manifest & Question Pack Schemas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Run pack & manifest schema validation
+        run: npm run validate:packs
