@@ -17,8 +17,10 @@ import {
   ChevronDown,
   ExternalLink,
   ImagePlus,
+  FileStack,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Dialog,
   DialogContent,
@@ -27,6 +29,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  BulkPaperValidator,
+  createDefaultBulkPackMeta,
+  PdfToPackGuide,
+  type BulkPackMeta,
+} from '@/components/contribute/BulkPaperImporter';
 import LatexRenderer from '@/components/LatexRenderer';
 import SEO from '@/components/SEO';
 import { db, type LocalQuestionDraft, type QuestionPool, type StoredQuestion } from '@/lib/offline/db';
@@ -128,6 +136,10 @@ function formatFriendlyValidationIssue(issue: { path: string; message: string })
 
 export default function ContributePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<'single' | 'bulk'>(() =>
+    searchParams.get('mode') === 'bulk' && !searchParams.get('edit') ? 'bulk' : 'single',
+  );
+  const [bulkPackMeta, setBulkPackMeta] = useState<BulkPackMeta>(() => createDefaultBulkPackMeta());
   const [drafts, setDrafts] = useState<LocalQuestionDraft[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeDraft, setActiveDraft] = useState<LocalQuestionDraft>(() => createEmptyDraft('CDS'));
@@ -207,6 +219,7 @@ export default function ContributePage() {
       if (editId) {
         const found = await db.questions.get(editId);
         if (found && active) {
+          setActiveTab('single');
           forkQuestionIntoDraft(found);
           setSearchParams({}, { replace: true });
           return;
@@ -476,41 +489,70 @@ export default function ContributePage() {
 
       <div className="container mx-auto px-4 max-w-6xl">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2.5">
-              <FileEdit className="w-7 h-7 text-primary shrink-0" />
-              Add or Fix a Question
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Type a new question or fix a mistake right from your phone or laptop. Preview math formatting live and send it to us in one tap — no coding needed.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={() => setForkOpen(true)} className="gap-1.5">
-              <Search className="w-4 h-4" />
-              Edit an Existing Question
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={handleNewDraft} className="gap-1.5">
-              <Plus className="w-4 h-4" />
-              New Draft
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={handleExportPrJson} className="gap-1.5">
-              <GitPullRequest className="w-4 h-4" />
-              Download Question File (.json)
-              {selectedIds.size > 0 && ` (${selectedIds.size})`}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSubmitViaGithubIssue}
-              className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
-            >
-              <MessageSquarePlus className="w-4 h-4" />
-              Send Question to Team (1-Tap)
-            </Button>
-          </div>
+        <div className="mb-5">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground flex items-center gap-2.5">
+            <FileEdit className="w-7 h-7 text-primary shrink-0" />
+            Add or Fix a Question
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Type a single question, fix a mistake, or turn an entire 100+ question exam PDF into a ready-to-practice pack — right from your phone or laptop, no coding needed.
+          </p>
         </div>
+
+        {/* Mode Switcher Tabs */}
+        <Tabs
+          value={activeTab}
+          onValueChange={(val) => setActiveTab(val === 'bulk' ? 'bulk' : 'single')}
+          className="space-y-6"
+        >
+          <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-1 sm:grid-cols-2 h-auto p-1 bg-muted/80 border border-border rounded-xl gap-1">
+            <TabsTrigger
+              value="single"
+              className="gap-2 py-2.5 px-4 text-xs sm:text-sm font-semibold rounded-lg whitespace-normal text-center data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+            >
+              <FileEdit className="w-4 h-4 shrink-0" />
+              <span>Single Question</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="bulk"
+              className="gap-2 py-2.5 px-4 text-xs sm:text-sm font-semibold rounded-lg whitespace-normal text-center data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-sm"
+            >
+              <FileStack className="w-4 h-4 shrink-0" />
+              <span>Full Paper from PDF</span>
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="single" className="mt-0 space-y-6">
+            {/* Single Question Action Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+              <p className="text-xs text-muted-foreground">
+                Adding one question or fixing a typo? Fill in the form below and send it in one tap.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setForkOpen(true)} className="gap-1.5">
+                  <Search className="w-4 h-4" />
+                  Edit an Existing Question
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={handleNewDraft} className="gap-1.5">
+                  <Plus className="w-4 h-4" />
+                  New Draft
+                </Button>
+                <Button type="button" variant="outline" size="sm" onClick={handleExportPrJson} className="gap-1.5">
+                  <GitPullRequest className="w-4 h-4" />
+                  Download Question File (.json)
+                  {selectedIds.size > 0 && ` (${selectedIds.size})`}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSubmitViaGithubIssue}
+                  className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
+                >
+                  <MessageSquarePlus className="w-4 h-4" />
+                  Send Question to Team (1-Tap)
+                </Button>
+              </div>
+            </div>
 
         {/* Collapsible Mobile & Beginner Contribution Guide */}
         <section className="mb-6 rounded-xl border border-border bg-card shadow-sm overflow-hidden">
@@ -1063,6 +1105,19 @@ export default function ContributePage() {
             </div>
           </aside>
         </div>
+          </TabsContent>
+
+          <TabsContent value="bulk" className="mt-0">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <div className="lg:col-span-4 lg:sticky lg:top-20">
+                <PdfToPackGuide meta={bulkPackMeta} />
+              </div>
+              <div className="lg:col-span-8">
+                <BulkPaperValidator meta={bulkPackMeta} onMetaChange={setBulkPackMeta} />
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* ── Edit an Existing Question Modal ── */}
