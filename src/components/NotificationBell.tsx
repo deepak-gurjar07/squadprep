@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, Bell, CheckCheck } from 'lucide-react';
+import { ArrowRight, Bell, CheckCheck, Download, Loader2 } from 'lucide-react';
 import type { AppNotification } from '@/hooks/useNotifications';
 import { useNotifications } from '@/context/useNotifications';
 import NotificationIcon from '@/components/notifications/NotificationIcon';
 import NotificationDetails from '@/components/notifications/NotificationDetails';
 import LatexRenderer from '@/components/LatexRenderer';
 import { relativeNotificationTime } from '@/lib/notification-display';
+import { downloadLocalDatabaseBackup } from '@/lib/offline/backup';
+import { toast } from 'sonner';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +19,7 @@ export default function NotificationBell() {
   const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
   const [open, setOpen] = useState(false);
   const [pulse, setPulse] = useState(false);
+  const [savingBackup, setSavingBackup] = useState(false);
   const prevUnread = useRef(unreadCount);
   const navigate = useNavigate();
 
@@ -24,6 +27,7 @@ export default function NotificationBell() {
     if (unreadCount > 0 && prevUnread.current === 0) {
       setPulse(true);
       const timeout = setTimeout(() => setPulse(false), 1200);
+      prevUnread.current = unreadCount;
       return () => clearTimeout(timeout);
     }
     prevUnread.current = unreadCount;
@@ -33,6 +37,23 @@ export default function NotificationBell() {
     markRead(notification.id);
     setOpen(false);
     navigate(notification.href);
+  };
+
+  const handleQuickBackup = async (e: React.MouseEvent, notification: AppNotification) => {
+    e.stopPropagation();
+    setSavingBackup(true);
+    try {
+      const { filename, bytes } = await downloadLocalDatabaseBackup();
+      markRead(notification.id);
+      const kb = Math.max(1, Math.round(bytes / 1024));
+      toast.success(`Backup saved (${filename}, ${kb} KB). Your progress is safe!`);
+      setOpen(false);
+    } catch (err) {
+      console.error('Bell quick backup failed:', err);
+      toast.error('Could not save backup file. Try again from Profile.');
+    } finally {
+      setSavingBackup(false);
+    }
   };
 
   const handleViewAll = () => {
@@ -81,10 +102,17 @@ export default function NotificationBell() {
             <ul className="divide-y divide-border">
               {notifications.map((notification) => (
                 <li key={notification.id}>
-                  <button
-                    type="button"
+                  <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleNotificationClick(notification)}
-                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 ${
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleNotificationClick(notification);
+                      }
+                    }}
+                    className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 ${
                       !notification.isRead ? 'bg-blue-50/50 dark:bg-blue-950/20' : ''
                     }`}
                   >
@@ -102,7 +130,24 @@ export default function NotificationBell() {
                         compact
                         className="mt-1"
                       />
-                      <div className="mt-1 flex items-center gap-2">
+                      {notification.type === 'backup_reminder' && (
+                        <div className="mt-2">
+                          <button
+                            type="button"
+                            disabled={savingBackup}
+                            onClick={(e) => void handleQuickBackup(e, notification)}
+                            className="inline-flex items-center gap-1.5 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+                          >
+                            {savingBackup ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Download className="h-3 w-3" />
+                            )}
+                            Save Backup (.json)
+                          </button>
+                        </div>
+                      )}
+                      <div className="mt-1.5 flex items-center gap-2">
                         <p className="text-xs text-muted-foreground/60">
                           {relativeNotificationTime(notification.createdAt)}
                         </p>
@@ -115,7 +160,7 @@ export default function NotificationBell() {
                         </span>
                       </div>
                     </div>
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>

@@ -75,9 +75,11 @@ export default function RecallPage() {
       setData(fresh);
     };
     window.addEventListener('squadprep:data-restored', onRestored);
+    window.addEventListener('recall:changed', onRestored);
     return () => {
       window.clearInterval(t);
       window.removeEventListener('squadprep:data-restored', onRestored);
+      window.removeEventListener('recall:changed', onRestored);
     };
   }, []);
 

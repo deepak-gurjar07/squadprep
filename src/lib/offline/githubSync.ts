@@ -6,6 +6,11 @@ import {
   type CanonicalManifestPaper,
   type CanonicalManifestSubject,
 } from './schema';
+import {
+  getStorageHealth,
+  precacheQuestionImages,
+  requestPersistentStorage,
+} from './storageHealth';
 import type { ExamType, Question } from '@/types/exam';
 
 export const BUNDLED_MANIFEST_URL = '/pyq-static/2026-08-17/manifest.json';
@@ -193,13 +198,13 @@ async function persistManifestIndex(manifest: CanonicalManifest): Promise<void> 
 export async function syncSubjectPack(
   subjectPack: CanonicalManifestSubject,
   options?: { force?: boolean },
-): Promise<{ synced: boolean; count: number }> {
+): Promise<{ synced: boolean; count: number; imagesCached: number; imagesTotal: number }> {
   const packId = `subject:${subjectPack.id}`;
   const existing = await db.packs.get(packId);
   if (!options?.force && existing && existing.sha256 === subjectPack.sha256) {
     const cachedCount = await db.questions.where('packId').equals(packId).count();
     if (cachedCount > 0) {
-      return { synced: false, count: cachedCount };
+      return { synced: false, count: cachedCount, imagesCached: 0, imagesTotal: 0 };
     }
   }
 
@@ -253,20 +258,34 @@ export async function syncSubjectPack(
     await db.packs.put(packRecord);
   });
 
+  void requestPersistentStorage();
+  const imgResult = await precacheQuestionImages(rows);
+
   window.dispatchEvent(new CustomEvent('squadprep:packs-updated'));
-  return { synced: true, count: rows.length };
+  return {
+    synced: true,
+    count: rows.length,
+    imagesCached: imgResult.cached,
+    imagesTotal: imgResult.total,
+  };
 }
 
 export async function syncPaperPack(
   paper: CanonicalManifestPaper,
   options?: { force?: boolean },
-): Promise<{ synced: boolean; count: number; questions: StoredQuestion[] }> {
+): Promise<{
+  synced: boolean;
+  count: number;
+  questions: StoredQuestion[];
+  imagesCached: number;
+  imagesTotal: number;
+}> {
   const packId = `paper:${paper.id}`;
   const existing = await db.packs.get(packId);
   if (!options?.force && existing && existing.sha256 === paper.sha256) {
     const cached = await db.questions.where('paperId').equals(paper.id).toArray();
     if (cached.length > 0) {
-      return { synced: false, count: cached.length, questions: cached };
+      return { synced: false, count: cached.length, questions: cached, imagesCached: 0, imagesTotal: 0 };
     }
   }
 
@@ -326,14 +345,23 @@ export async function syncPaperPack(
     }
   });
 
+  void requestPersistentStorage();
+  const imgResult = await precacheQuestionImages(rows);
+
   window.dispatchEvent(new CustomEvent('squadprep:packs-updated'));
-  return { synced: true, count: rows.length, questions: rows };
+  return {
+    synced: true,
+    count: rows.length,
+    questions: rows,
+    imagesCached: imgResult.cached,
+    imagesTotal: imgResult.total,
+  };
 }
 
 export async function syncAllSubjectPacks(
   examFilter?: ExamType,
   onProgress?: (done: number, total: number, label: string) => void,
-): Promise<{ syncedPacks: number; totalQuestions: number }> {
+): Promise<{ syncedPacks: number; totalQuestions: number; imagesCached: number }> {
   const manifest = await fetchManifest(true);
   const subjects = examFilter
     ? manifest.subjects.filter((s) => s.exam === examFilter)
@@ -341,15 +369,17 @@ export async function syncAllSubjectPacks(
 
   let syncedPacks = 0;
   let totalQuestions = 0;
+  let imagesCached = 0;
   for (let i = 0; i < subjects.length; i += 1) {
     const s = subjects[i];
     onProgress?.(i, subjects.length, `${s.exam} · ${s.subject}`);
     const res = await syncSubjectPack(s);
     if (res.synced) syncedPacks += 1;
     totalQuestions += res.count;
+    imagesCached += res.imagesCached;
   }
   onProgress?.(subjects.length, subjects.length, 'Complete');
-  return { syncedPacks, totalQuestions };
+  return { syncedPacks, totalQuestions, imagesCached };
 }
 
 export async function deleteCachedPack(packId: string): Promise<void> {
@@ -441,24 +471,29 @@ export async function getStorageSummary(): Promise<{
   bookmarksCount: number;
   draftsCount: number;
   estimatedBytes?: number;
+  quotaBytes?: number;
+  usagePercent?: number;
+  persisted?: boolean | null;
 }> {
-  const [cachedPacks, cachedQuestions, attemptsCount, bookmarksCount, draftsCount] = await Promise.all([
-    db.packs.count(),
-    db.questions.count(),
-    db.attempts.count(),
-    db.bookmarks.count(),
-    db.drafts.count(),
-  ]);
+  const [cachedPacks, cachedQuestions, attemptsCount, bookmarksCount, draftsCount, storageHealth] =
+    await Promise.all([
+      db.packs.count(),
+      db.questions.count(),
+      db.attempts.count(),
+      db.bookmarks.count(),
+      db.drafts.count(),
+      getStorageHealth(),
+    ]);
 
-  let estimatedBytes: number | undefined;
-  try {
-    if (navigator.storage?.estimate) {
-      const est = await navigator.storage.estimate();
-      estimatedBytes = est.usage;
-    }
-  } catch {
-    // ignore
-  }
-
-  return { cachedPacks, cachedQuestions, attemptsCount, bookmarksCount, draftsCount, estimatedBytes };
+  return {
+    cachedPacks,
+    cachedQuestions,
+    attemptsCount,
+    bookmarksCount,
+    draftsCount,
+    estimatedBytes: storageHealth.supported ? storageHealth.usageBytes : undefined,
+    quotaBytes: storageHealth.supported ? storageHealth.quotaBytes : undefined,
+    usagePercent: storageHealth.supported ? storageHealth.usagePercent : undefined,
+    persisted: storageHealth.persisted,
+  };
 }

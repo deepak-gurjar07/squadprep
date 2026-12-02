@@ -41,7 +41,7 @@ export default function HomePage() {
           </p>
 
           <p className="text-muted-foreground text-sm mb-10 max-w-lg mx-auto">
-            Free, no ads. Practice without signing up — sign in only to keep your scores tracked.
+            100% free, no ads, no login needed. Your scores, bookmarks, and analytics stay saved privately on your device — even offline.
           </p>
 
           <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
@@ -57,7 +57,7 @@ export default function HomePage() {
                 </Button>
               ) : (
                 <Button asChild variant="outline" size="xl" className="w-full sm:w-auto">
-                  <Link to="/login?mode=signup">Create free account</Link>
+                  <Link to="/offline-exams">Offline library</Link>
                 </Button>
               )
             )}

@@ -12,6 +12,7 @@ import {
   Flame,
   HardDrive,
   FileEdit,
+  AlertCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTheme } from '@/context/ThemeContext';
@@ -103,6 +104,12 @@ function AccountMenu({ user, showStreak = false }: AccountMenuProps) {
           <Link to="/bookmarks">
             <Bookmark className="w-4 h-4 mr-2" />
             Bookmarks
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
+          <Link to="/mistakes">
+            <AlertCircle className="w-4 h-4 mr-2" />
+            Mistake Vault
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
@@ -378,6 +385,12 @@ export default function Header() {
                 className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/dashboard' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
               >
                 <Link to="/dashboard">Dashboard</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                asChild
+                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/mistakes' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
+              >
+                <Link to="/mistakes">Mistake Vault</Link>
               </DropdownMenuItem>
               <DropdownMenuItem
                 asChild

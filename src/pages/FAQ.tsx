@@ -9,35 +9,35 @@ interface Faq {
 const FAQS: Faq[] = [
   {
     q: "Is SquadPrep really free? What's the catch?",
-    a: "Yes, it's 100% free and open source. There are no ads, no paywalled questions, no premium tier, and no cloud backend required. Question banks sync as static JSON from GitHub directly into your browser's local database (IndexedDB), so you can practice completely offline.",
+    a: "Yes, it's 100% free and open source. There are no ads, no paywalled questions, no premium tier, and no login required. Question packs save directly onto your device so you can practice completely offline.",
   },
   {
     q: 'Do I need to create an account to take a quiz or use the dashboard?',
-    a: 'No. Everything works immediately with zero signup — full-paper PYQs, topic-wise drills, Dashboard Analytics, History, Bookmarks, Streaks, and Recall all save locally on your device.',
+    a: 'No. Everything works immediately with zero signup — full-paper PYQs, topic-wise drills, Dashboard Analytics, History, Bookmarks, Streaks, and Recall all save privately on your device.',
   },
   {
     q: 'How do I move my progress to another device without an account?',
-    a: 'Open Profile or Offline Library and click Export Local Database to download a checksummed JSON backup. Import that file on your other device using Smart Merge to combine attempts, bookmarks, Recall cards, streaks, and drafts without duplicates.',
+    a: 'Open Profile or Offline Library and tap Save Backup File to download your progress. On your other phone or laptop, open Profile and use Restore / Merge Backup to combine your attempts, bookmarks, Recall cards, streaks, and drafts without losing anything.',
   },
   {
     q: 'Are these real previous-year questions?',
     a: 'Yes. PYQs are sourced from publicly available official papers released by UPSC, the Indian Air Force, and other examination authorities. They are reproduced here for educational practice. Mock-test items are written or curated separately to match the exam pattern.',
   },
   {
-    q: 'Will you add CAPF and CGCAT?',
-    a: "That's the plan. CDS, NDA and AFCAT are live now. CAPF and CGCAT will follow once I have enough question coverage to make them genuinely useful — half-built sections are worse than no section.",
+    q: 'Will you add more CAPF and other defence exam papers?',
+    a: 'Yes. CDS, NDA, AFCAT, and CAPF packs are supported, and anyone can contribute missing papers directly from the Contribute page — even from a phone.',
   },
   {
     q: 'Can I use SquadPrep on my phone?',
-    a: 'Yes. The site is mobile-friendly, and you can install it as an app from the "Install app" button in the footer. On Android Chrome / desktop Chrome, this gives you a one-tap install. On iOS Safari, it opens instructions to add to your home screen.',
+    a: 'Yes. The site is mobile-friendly, and you can install it as an app from the "Install app" button in the footer. On Android Chrome or desktop Chrome, this gives you a one-tap install. On iOS Safari, it shows quick instructions to add SquadPrep to your home screen.',
   },
   {
     q: 'I found a wrong question or explanation. What do I do?',
-    a: 'Use the report button on the question itself, or send a note via the feedback form. Both reach me directly. I read every report and fix what I can — usually within a few days.',
+    a: 'Use the Report button on the question itself, or send a note via the feedback form. Both reach me directly without needing an account. I read every report and fix issues as quickly as possible.',
   },
   {
     q: 'The site was called Defence Mock before. Why the rebrand?',
-    a: 'Same site, same database, same accounts — just a clearer name. "SquadPrep" reads more naturally for the audience and scales to other defence exams I plan to add (CAPF, CGCAT) without sounding mock-test-only. Existing accounts and bookmarks carry over without any action from you.',
+    a: 'Same creator, clearer name. "SquadPrep" reads more naturally for defence aspirants and scales cleanly across CDS, NDA, AFCAT, and CAPF without sounding mock-test-only. If you used the older Defence Mock version, you can export your progress file and import it on the Profile page anytime.',
   },
 ];
 

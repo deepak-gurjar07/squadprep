@@ -38,6 +38,12 @@ export const NOTIFICATION_CATEGORIES: Record<NotificationType, NotificationCateg
     railClass: 'border-l-teal-500',
     pillClass: 'bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300',
   },
+  backup_reminder: {
+    label: 'Backup reminder',
+    description: 'Reminders to save a copy of your local progress',
+    railClass: 'border-l-amber-500',
+    pillClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
+  },
 };
 
 export const NOTIFICATION_TYPE_ORDER = Object.keys(

@@ -1,10 +1,6 @@
 # AI training / scraping crawlers.
-# Every /questions/:code hit runs a live database query per PYQ table, and these
-# crawlers send no traffic back — the questions are mine to serve to aspirants,
-# not to feed model training. Search engines are allowed below; this block is
-# only for bots that take without indexing.
-# Listed before the wildcard group for readability; matching is by user-agent,
-# not file order, so each group applies to its own bot regardless of position.
+# Search engines are allowed below; this block is only for bots that scrape
+# without sending search traffic back.
 User-agent: GPTBot
 Disallow: /
 
@@ -44,14 +40,11 @@ Disallow: /
 User-agent: Google-Extended
 Disallow: /
 
-# Everyone else, including Googlebot and Bingbot. Crawl-delay is honoured by
-# Bing and Yandex (Google ignores it; use Search Console to set its crawl rate).
+# Search engines (Googlebot, Bingbot, etc.)
 User-agent: *
 Allow: /
-Crawl-delay: 10
-# Public question pages are temporarily paused to protect database capacity.
+Disallow: /api/
 Disallow: /questions/
-Disallow: /api/question
 Disallow: /questions-sitemap.xml
 Disallow: /dashboard
 Disallow: /profile

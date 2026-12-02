@@ -1,4 +1,4 @@
-import { BadgeCheck, Dumbbell, Flame, Newspaper, Target } from 'lucide-react';
+import { BadgeCheck, Dumbbell, Flame, HardDriveDownload, Newspaper, Target } from 'lucide-react';
 import type { NotificationType } from '@/hooks/useNotifications';
 
 const iconStyles: Record<NotificationType, string> = {
@@ -7,6 +7,7 @@ const iconStyles: Record<NotificationType, string> = {
   mock: 'bg-purple-100 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300',
   streak: 'bg-orange-100 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300',
   report_resolved: 'bg-teal-100 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300',
+  backup_reminder: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
 };
 
 interface NotificationIconProps {
@@ -25,7 +26,9 @@ export default function NotificationIcon({ type, size = 'sm' }: NotificationIcon
         ? Flame
         : type === 'report_resolved'
           ? BadgeCheck
-          : Target;
+          : type === 'backup_reminder'
+            ? HardDriveDownload
+            : Target;
 
   return (
     <span

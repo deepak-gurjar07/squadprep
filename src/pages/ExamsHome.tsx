@@ -57,14 +57,14 @@ export default function ExamsHomePage() {
         ])}
       />
       <div className="container mx-auto px-4 max-w-4xl">
-        {/* Welcome banner — shown once after signup */}
+        {/* Welcome banner */}
         {showWelcome && (
           <div className="mb-6 flex items-start gap-3 rounded-xl border border-primary/30 bg-primary/5 px-5 py-4 relative">
             <PartyPopper className="w-5 h-5 text-primary shrink-0 mt-0.5" />
             <div className="flex-1">
               <p className="text-sm font-semibold text-foreground">Welcome to SquadPrep! 🎯</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Your email is confirmed and your account is ready! Pick your target exam below to take your first mock test or practice quiz.
+                You&apos;re all set — no signup needed! Pick your target exam below to take your first mock test or practice quiz.
               </p>
             </div>
             <button

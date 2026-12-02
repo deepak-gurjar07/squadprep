@@ -163,13 +163,14 @@ function parseArrayRows(body: string): ArrayRow[] {
   return rows;
 }
 
-function parseContent(content: string): ContentNode[] {
+function parseContent(content: string | null | undefined): ContentNode[] {
+  const safe = typeof content === 'string' ? content : '';
   const nodes: ContentNode[] = [];
   let cursor = 0;
   ARRAY_RE.lastIndex = 0;
 
-  for (let match = ARRAY_RE.exec(content); match; match = ARRAY_RE.exec(content)) {
-    if (match.index > cursor) nodes.push({ type: 'rich', value: content.slice(cursor, match.index) });
+  for (let match = ARRAY_RE.exec(safe); match; match = ARRAY_RE.exec(safe)) {
+    if (match.index > cursor) nodes.push({ type: 'rich', value: safe.slice(cursor, match.index) });
     const rows = parseArrayRows(match[1]);
     if (rows.length > 0) {
       nodes.push({ type: 'table', rows });
@@ -179,8 +180,8 @@ function parseContent(content: string): ContentNode[] {
     cursor = match.index + match[0].length;
   }
 
-  if (cursor < content.length) nodes.push({ type: 'rich', value: content.slice(cursor) });
-  if (nodes.length === 0) nodes.push({ type: 'rich', value: content });
+  if (cursor < safe.length) nodes.push({ type: 'rich', value: safe.slice(cursor) });
+  if (nodes.length === 0) nodes.push({ type: 'rich', value: safe });
   return nodes;
 }
 
@@ -358,7 +359,8 @@ function MatchListTable({ rows }: { rows: ArrayRow[] }) {
 }
 
 export default function LatexRenderer({ content, className = '', as: Component = 'div' }: LatexRendererProps) {
-  const nodes = useMemo(() => parseContent(content), [content]);
+  const safeContent = typeof content === 'string' ? content : '';
+  const nodes = useMemo(() => parseContent(safeContent), [safeContent]);
 
   return (
     <Component className={`prose-content whitespace-pre-wrap ${className}`}>

@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { db } from '@/lib/offline/db';
+import { getBackupHealth } from '@/lib/offline/storageHealth';
 import { compareNotificationsByStatusAndTime } from '@/lib/notification-display';
 
-export type NotificationType = 'ca_digest' | 'pyq' | 'mock' | 'streak' | 'report_resolved';
+export type NotificationType =
+  | 'ca_digest'
+  | 'pyq'
+  | 'mock'
+  | 'streak'
+  | 'report_resolved'
+  | 'backup_reminder';
 
 export interface AppNotification {
   id: string;
@@ -40,7 +48,7 @@ export function useNotificationStore() {
   const { user } = useAuth();
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
-  const rebuildLocalNotifications = useCallback(() => {
+  const rebuildLocalNotifications = useCallback(async () => {
     if (!user) {
       setNotifications([]);
       return;
@@ -52,6 +60,29 @@ export function useNotificationStore() {
     const today = new Date();
     const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
+    // 1. Smart Backup Reminder (triggers when user has unsaved tests or overdue backup)
+    try {
+      const totalAttempts = await db.attempts.count();
+      const backupHealth = getBackupHealth(totalAttempts);
+      if (backupHealth.shouldNudge && backupHealth.nudgeReason) {
+        const lastKey = backupHealth.lastBackupAt ? backupHealth.lastBackupAt.slice(0, 10) : 'never';
+        const bucket = Math.floor(totalAttempts / 5);
+        const notifId = `backup_reminder_${lastKey}_${bucket}`;
+        localNotifs.push({
+          id: notifId,
+          type: 'backup_reminder',
+          title: 'Time to back up your progress',
+          subtitle: `${backupHealth.nudgeReason} Save a quick backup file so you never lose your scores.`,
+          href: '/profile',
+          createdAt: new Date().toISOString(),
+          isRead: readIds.has(notifId),
+        });
+      }
+    } catch {
+      // ignore IndexedDB errors
+    }
+
+    // 2. Daily Study Streak Reminder
     try {
       const raw = localStorage.getItem(`sp_streak_${user.id}`);
       if (raw) {
@@ -72,11 +103,12 @@ export function useNotificationStore() {
       // ignore
     }
 
+    // 3. Offline Library Welcome Info
     localNotifs.push({
       id: 'offline_ready_info',
       type: 'pyq',
       title: 'Offline Question Library Ready',
-      subtitle: 'Sync GitHub JSON packs or export a backup from Offline Library & Profile.',
+      subtitle: 'Download question packs for offline practice or save a backup anytime from Profile.',
       href: '/offline-exams',
       createdAt: '2026-08-17T00:00:00.000Z',
       isRead: readIds.has('offline_ready_info'),
@@ -86,7 +118,20 @@ export function useNotificationStore() {
   }, [user]);
 
   useEffect(() => {
-    rebuildLocalNotifications();
+    void rebuildLocalNotifications();
+    const onRefresh = () => void rebuildLocalNotifications();
+    window.addEventListener('squadprep:backup-updated', onRefresh);
+    window.addEventListener('squadprep:data-restored', onRefresh);
+    window.addEventListener('squadprep:streak-updated', onRefresh);
+    window.addEventListener('squadprep:attempt-saved', onRefresh);
+    window.addEventListener('focus', onRefresh);
+    return () => {
+      window.removeEventListener('squadprep:backup-updated', onRefresh);
+      window.removeEventListener('squadprep:data-restored', onRefresh);
+      window.removeEventListener('squadprep:streak-updated', onRefresh);
+      window.removeEventListener('squadprep:attempt-saved', onRefresh);
+      window.removeEventListener('focus', onRefresh);
+    };
   }, [rebuildLocalNotifications]);
 
   const markRead = useCallback(

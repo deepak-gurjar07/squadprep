@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Download,
   Upload,
@@ -9,6 +9,9 @@ import {
   Loader2,
   GitMerge,
   RefreshCw,
+  HardDrive,
+  Lock,
+  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,12 +23,22 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { toast } from 'sonner';
+import { db } from '@/lib/offline/db';
 import {
   applyBackupImport,
   downloadLocalDatabaseBackup,
   previewBackupImport,
   type BackupImportPreview,
 } from '@/lib/offline/backup';
+import {
+  formatRelativeBackupTime,
+  formatStorageSize,
+  getBackupHealth,
+  getStorageHealth,
+  requestPersistentStorage,
+  type BackupHealth,
+  type StorageHealth,
+} from '@/lib/offline/storageHealth';
 
 interface DataBackupPanelProps {
   onRestored?: () => void;
@@ -39,6 +52,48 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
   const [selectedFileName, setSelectedFileName] = useState('');
   const [restoreMode, setRestoreMode] = useState<'merge' | 'replace'>('merge');
   const [modalOpen, setModalOpen] = useState(false);
+  const [storageHealth, setStorageHealth] = useState<StorageHealth | null>(null);
+  const [backupHealth, setBackupHealth] = useState<BackupHealth | null>(null);
+  const [protectingStorage, setProtectingStorage] = useState(false);
+
+  const refreshHealth = useCallback(async () => {
+    const [storage, attemptCount] = await Promise.all([
+      getStorageHealth(),
+      db.attempts.count().catch(() => 0),
+    ]);
+    setStorageHealth(storage);
+    setBackupHealth(getBackupHealth(attemptCount));
+  }, []);
+
+  useEffect(() => {
+    void refreshHealth();
+    const onUpdate = () => void refreshHealth();
+    window.addEventListener('squadprep:backup-updated', onUpdate);
+    window.addEventListener('squadprep:storage-updated', onUpdate);
+    window.addEventListener('squadprep:packs-updated', onUpdate);
+    window.addEventListener('squadprep:data-restored', onUpdate);
+    return () => {
+      window.removeEventListener('squadprep:backup-updated', onUpdate);
+      window.removeEventListener('squadprep:storage-updated', onUpdate);
+      window.removeEventListener('squadprep:packs-updated', onUpdate);
+      window.removeEventListener('squadprep:data-restored', onUpdate);
+    };
+  }, [refreshHealth]);
+
+  const handleProtectStorage = async () => {
+    setProtectingStorage(true);
+    try {
+      const granted = await requestPersistentStorage(true);
+      await refreshHealth();
+      if (granted) {
+        toast.success('Device storage protected! Your browser will keep your study data safe.');
+      } else {
+        toast.info('Your browser manages storage automatically. Installing SquadPrep as an app also helps keep data protected.');
+      }
+    } finally {
+      setProtectingStorage(false);
+    }
+  };
 
   const handleExport = async () => {
     setExporting(true);
@@ -136,6 +191,72 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
         <ShieldCheck className="w-3.5 h-3.5 text-success shrink-0" />
         Backups are automatically verified for safety. Merging combines your devices without duplicating tests or bookmarks.
       </p>
+
+      {/* Device Storage & Backup Health Strip */}
+      <div className="mt-4 pt-4 border-t border-border/60 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+        <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Clock className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Last Backup</p>
+              <p className="font-semibold text-foreground truncate">
+                {formatRelativeBackupTime(backupHealth?.lastBackupAt ?? null)}
+              </p>
+            </div>
+          </div>
+          {backupHealth && backupHealth.newAttemptsSinceBackup > 0 && backupHealth.lastBackupAt && (
+            <span className="text-[11px] text-muted-foreground shrink-0">
+              +{backupHealth.newAttemptsSinceBackup} new
+            </span>
+          )}
+        </div>
+
+        <div className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <HardDrive className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] text-muted-foreground">Device Storage</p>
+                <p className="font-semibold text-foreground truncate">
+                  {storageHealth?.supported
+                    ? `${formatStorageSize(storageHealth.usageBytes)} used`
+                    : 'Saved in browser'}
+                </p>
+              </div>
+            </div>
+            {storageHealth?.persisted === true ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success shrink-0">
+                <Lock className="w-3 h-3" />
+                Protected
+              </span>
+            ) : storageHealth?.persisted === false ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleProtectStorage}
+                disabled={protectingStorage}
+                className="h-6 px-2 text-[11px] gap-1 shrink-0"
+              >
+                {protectingStorage ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <Lock className="w-3 h-3" />
+                )}
+                Protect
+              </Button>
+            ) : null}
+          </div>
+          {storageHealth?.supported && storageHealth.quotaBytes > 0 && (
+            <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+              <div
+                className="h-full bg-primary transition-all"
+                style={{ width: `${Math.max(2, Math.min(100, storageHealth.usagePercent))}%` }}
+              />
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Preview & Merge Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

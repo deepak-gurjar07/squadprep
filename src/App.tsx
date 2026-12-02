@@ -20,6 +20,7 @@ import Solutions from "./pages/Solutions";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Bookmarks from "./pages/Bookmarks";
+import Mistakes from "./pages/Mistakes";
 import NotFound from "./pages/NotFound";
 import About from "./pages/About";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -112,14 +113,20 @@ export default function App() {
                         <Route path="/results/:resultId" element={<Result />} />
                         <Route path="/share/result" element={<ShareResult />} />
 
-                        {/* Legacy auth routes redirect cleanly to local Profile */}
+                        {/* Legacy exam hub & auth routes redirect cleanly */}
+                        <Route path="/cds" element={<Navigate to="/exams/cds" replace />} />
+                        <Route path="/nda" element={<Navigate to="/exams/nda" replace />} />
+                        <Route path="/afcat" element={<Navigate to="/exams/afcat" replace />} />
+                        <Route path="/capf" element={<Navigate to="/exams/capf" replace />} />
                         <Route path="/login" element={<Navigate to="/profile" replace />} />
                         <Route path="/forgot-password" element={<Navigate to="/profile" replace />} />
                         <Route path="/update-password" element={<Navigate to="/profile" replace />} />
 
                         <Route path="/about" element={<About />} />
-                        <Route path="/privacy" element={<PrivacyPolicy />} />
-                        <Route path="/terms" element={<TermsOfService />} />
+                        <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+                        <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+                        <Route path="/terms-of-service" element={<TermsOfService />} />
+                        <Route path="/terms" element={<Navigate to="/terms-of-service" replace />} />
                         <Route path="/contact" element={<Contact />} />
                         <Route path="/faq" element={<FAQ />} />
                         <Route path="/support" element={<Support />} />
@@ -145,6 +152,14 @@ export default function App() {
                           element={
                             <ProtectedRoute>
                               <Bookmarks />
+                            </ProtectedRoute>
+                          }
+                        />
+                        <Route
+                          path="/mistakes"
+                          element={
+                            <ProtectedRoute>
+                              <Mistakes />
                             </ProtectedRoute>
                           }
                         />

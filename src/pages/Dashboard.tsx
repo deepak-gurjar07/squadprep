@@ -27,6 +27,7 @@ import { useAttemptHistory } from '@/hooks/useAttemptHistory';
 import TimeEfficiency from '@/components/dashboard/TimeEfficiency';
 import ImprovementHotspots from '@/components/dashboard/ImprovementHotspots';
 import SmartInsights from '@/components/dashboard/SmartInsights';
+import BackupNudgeBanner from '@/components/BackupNudgeBanner';
 
 // ─────────────────────────────────────────────────────────
 // Performance badge
@@ -223,13 +224,24 @@ function ActiveDashboardPage() {
             </div>
           </div>
         </div>
-        <p className="text-muted-foreground text-sm mb-8">
-          {(() => {
-            const examLabel = examFilter === 'ALL' ? 'all exams' : examFilter;
-            const modeLabel = modeFilter === 'ALL' ? '' : modeFilter === 'PYQ' ? ' · PYQs only' : ' · Mocks only';
-            return `Showing stats for ${examLabel}${modeLabel}.`;
-          })()}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <p className="text-muted-foreground text-sm">
+            {(() => {
+              const examLabel = examFilter === 'ALL' ? 'all exams' : examFilter;
+              const modeLabel = modeFilter === 'ALL' ? '' : modeFilter === 'PYQ' ? ' · PYQs only' : ' · Mocks only';
+              return `Showing stats for ${examLabel}${modeLabel}.`;
+            })()}
+          </p>
+          <Button asChild variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
+            <Link to="/mistakes">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              Mistake &amp; Speed Vault
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </Button>
+        </div>
+
+        <BackupNudgeBanner className="mb-6" />
 
         {stats.totalQuizzes === 0 ? (
           <div className="border border-border rounded-md p-8 text-center">

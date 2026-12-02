@@ -1,98 +1,109 @@
+import { Link } from 'react-router-dom';
 import SEO from '@/components/SEO';
 
-const LAST_UPDATED = 'August 2026';
+const LAST_UPDATED = 'November 2026';
 
 const PrivacyPolicy = () => {
   return (
     <div className="container mx-auto px-4 py-12 max-w-3xl">
       <SEO
         title="Privacy Policy"
-        description="How SquadPrep handles your data: what's collected, who can see it, third-party services, and how to request deletion."
+        description="How SquadPrep protects your privacy: 100% offline device storage, zero required accounts, no ads, and full control over your local backups."
       />
       <h1 className="text-3xl font-bold mb-2 text-foreground">Privacy Policy</h1>
       <p className="text-sm text-muted-foreground mb-8">Last updated: {LAST_UPDATED}</p>
 
       <div className="space-y-8 text-muted-foreground leading-relaxed">
         <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">1. What I collect</h2>
-          <p className="mb-3">When you use SquadPrep, I collect:</p>
-          <ul className="list-disc pl-6 space-y-2">
-            <li><strong className="text-foreground">Account details</strong> — name and email address you provide at signup, plus an authentication token managed by my auth provider.</li>
-            <li><strong className="text-foreground">Practice activity</strong> — the quizzes you attempt, your answers, scores, time taken, and any questions you bookmark. This is what powers your dashboard and progress tracking.</li>
-            <li><strong className="text-foreground">Feedback you send</strong> — anything you submit through the feedback form, plus an email address if you choose to provide one.</li>
-            <li><strong className="text-foreground">Basic usage analytics</strong> — Vercel Analytics records page views and traffic sources to help me understand what's used. It does <em>not</em> use cookies or build a personal profile.</li>
-          </ul>
-          <p className="mt-3">I don't ask for, store, or process your phone number, address, payment details, or any government ID.</p>
-        </section>
-
-        <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">2. How your data is stored</h2>
-          <ul className="list-disc pl-6 space-y-2">
-            <li>All quiz attempts, scores, bookmarks, folders, FSRS Recall decks, streaks, and draft questions are stored strictly on your own device using IndexedDB and browser local storage.</li>
-            <li>No login, email address, or cloud account is required to use any feature.</li>
-            <li>You can export your complete local database as a JSON file at any time and import or smart-merge it on another device.</li>
-          </ul>
-          <p className="mt-3">There are no ads, no trackers, no analytics beacons, and no personal data sent to external servers.</p>
-        </section>
-
-        <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">3. External requests</h2>
-          <p className="mb-3">SquadPrep runs entirely in your browser. The only optional network requests are:</p>
-          <ul className="list-disc pl-6 space-y-2">
-            <li><strong className="text-foreground">GitHub / jsDelivr (Read-Only)</strong> — when you manually sync updated question packs from a configured GitHub repository.</li>
-          </ul>
-          <p className="mt-3">Once question packs are synced, SquadPrep works 100% offline as an installable PWA.</p>
-        </section>
-
-        <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">4. Local storage &amp; backups</h2>
-          <p>
-            The site uses IndexedDB (Dexie.js) and browser local storage to persist your local profile, exam history, bookmarks, Recall schedule, and cached question packs. There are no advertising cookies or third-party tracking pixels.
+          <h2 className="text-xl font-semibold mb-3 text-foreground">1. Stored privately on your device</h2>
+          <p className="mb-3">
+            SquadPrep is built as an offline-first app. No login, email address, password, or cloud account is required to use any feature.
           </p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li>
+              <strong className="text-foreground">Your study data stays local</strong> — all quiz attempts, scores, timing stats, bookmarks, folders, Recall review schedules, streaks, and draft questions are stored strictly inside your own browser using IndexedDB and local storage.
+            </li>
+            <li>
+              <strong className="text-foreground">No sensitive personal details</strong> — we never ask for, collect, or store your phone number, home address, payment card details, or government ID.
+            </li>
+          </ul>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">5. Your rights</h2>
-          <p className="mb-3">You can:</p>
+          <h2 className="text-xl font-semibold mb-3 text-foreground">2. When information is sent to us</h2>
+          <p className="mb-3">
+            Nothing leaves your device automatically. Information is only sent when you explicitly choose to reach out:
+          </p>
           <ul className="list-disc pl-6 space-y-2">
-            <li>See and edit your account details from the <a href="/profile" className="text-primary hover:underline">Profile</a> page.</li>
-            <li>See your full attempt history on your <a href="/dashboard" className="text-primary hover:underline">Dashboard</a>.</li>
-            <li>Request a copy of all data I hold about you.</li>
-            <li>Request deletion of your account and associated data.</li>
+            <li>
+              <strong className="text-foreground">Contact, Feedback, Support &amp; Question Reports</strong> — when you submit a message or report an error on a question, the details you type (and any optional name or email you provide) are emailed directly to the SquadPrep maintainer so we can reply or fix the question.
+            </li>
+            <li>
+              <strong className="text-foreground">Community question contributions</strong> — if you choose to submit a new question or paper pack via GitHub, that submission is hosted publicly under GitHub&apos;s privacy policy.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold mb-3 text-foreground">3. External requests &amp; offline mode</h2>
+          <p className="mb-3">The only other optional network requests the app makes are:</p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li>
+              <strong className="text-foreground">GitHub / jsDelivr (Read-Only)</strong> — when you download or update question packs in the Offline Library.
+            </li>
+            <li>
+              <strong className="text-foreground">Basic aggregate traffic metrics</strong> — if enabled, privacy-friendly page view counts help understand which exam sections are most useful without advertising cookies or personal tracking profiles.
+            </li>
           </ul>
           <p className="mt-3">
-            A self-service delete button isn't built yet. Until it is, email me at{' '}
-            <a href="mailto:squadprep.in@gmail.com" className="text-primary hover:underline">squadprep.in@gmail.com</a>{' '}
-            and I'll process the request manually within a reasonable time.
+            Once question packs are saved on your device, SquadPrep works 100% offline as an installable app with zero ads and zero ad trackers.
           </p>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">6. Data retention</h2>
+          <h2 className="text-xl font-semibold mb-3 text-foreground">4. Backups &amp; full control over your data</h2>
+          <p className="mb-3">Because your progress lives on your device, you have complete control over it at all times:</p>
+          <ul className="list-disc pl-6 space-y-2">
+            <li>
+              Edit your local display name or target exam anytime on the{' '}
+              <Link to="/profile" className="text-primary hover:underline">Profile</Link> page.
+            </li>
+            <li>
+              Review your full attempt history and analytics on your{' '}
+              <Link to="/dashboard" className="text-primary hover:underline">Dashboard</Link>.
+            </li>
+            <li>
+              Export a complete backup file (`.json`) from{' '}
+              <Link to="/profile" className="text-primary hover:underline">Profile</Link> to save or transfer your progress to another phone or laptop using Smart Merge.
+            </li>
+            <li>
+              Delete all local data instantly at any time by clearing site storage in your browser settings.
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 className="text-xl font-semibold mb-3 text-foreground">5. Aspirants under 18</h2>
           <p>
-            Account and practice data is kept for as long as your account exists. If you ask for deletion, your data is removed from the database. Backups may take a short additional time to expire.
+            SquadPrep is designed for defence exam aspirants (such as NDA, CDS, AFCAT, and CAPF candidates). If you&apos;re under 18, please use the site with a parent or guardian&apos;s awareness.
           </p>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">7. Children</h2>
+          <h2 className="text-xl font-semibold mb-3 text-foreground">6. Changes to this policy</h2>
           <p>
-            The site is meant for defence exam aspirants, who are typically 17 and older. If you're under 18, please use the site with a parent or guardian's awareness.
+            If how SquadPrep handles data ever changes, we&apos;ll update this page and the &ldquo;Last updated&rdquo; date above.
           </p>
         </section>
 
         <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">8. Changes to this policy</h2>
+          <h2 className="text-xl font-semibold mb-3 text-foreground">7. Contact</h2>
           <p>
-            If I change how data is handled, I'll update this page and the "Last updated" date above. Significant changes will also be mentioned in-app or via email if I have your address.
-          </p>
-        </section>
-
-        <section>
-          <h2 className="text-xl font-semibold mb-3 text-foreground">9. Contact</h2>
-          <p>
-            Privacy questions, data access requests, or deletion requests:{' '}
-            <a href="mailto:squadprep.in@gmail.com" className="text-primary hover:underline">squadprep.in@gmail.com</a>.
+            Privacy questions or requests to delete a previous email/feedback message:{' '}
+            <a href="mailto:squadprep.in@gmail.com" className="text-primary hover:underline">
+              squadprep.in@gmail.com
+            </a>
+            .
           </p>
         </section>
       </div>

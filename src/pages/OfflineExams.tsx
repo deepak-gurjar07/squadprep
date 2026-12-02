@@ -25,6 +25,7 @@ import {
   syncPaperPack,
   syncSubjectPack,
 } from '@/lib/offline/githubSync';
+import { requestPersistentStorage } from '@/lib/offline/storageHealth';
 import type {
   CanonicalManifest,
   CanonicalManifestPaper,
@@ -45,6 +46,7 @@ import {
   Check,
   AlertCircle,
   FileEdit,
+  Lock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -61,14 +63,7 @@ export default function OfflineExamsPage() {
   // Manifest & Pack Sync state
   const [manifest, setManifest] = useState<CanonicalManifest | null>(null);
   const [cachedPacks, setCachedPacks] = useState<Map<string, StoredPack>>(new Map());
-  const [summary, setSummary] = useState<{
-    cachedPacks: number;
-    cachedQuestions: number;
-    attemptsCount: number;
-    bookmarksCount: number;
-    draftsCount: number;
-    estimatedBytes?: number;
-  } | null>(null);
+  const [summary, setSummary] = useState<Awaited<ReturnType<typeof getStorageSummary>> | null>(null);
 
   // Sync Source Config
   const [syncConfig, setSyncConfig] = useState<GitHubSyncConfig>(DEFAULT_SYNC_CONFIG);
@@ -119,9 +114,11 @@ export default function OfflineExamsPage() {
     const onPacksUpdated = () => void loadLocalState(false);
     window.addEventListener('squadprep:packs-updated', onPacksUpdated);
     window.addEventListener('squadprep:data-restored', onPacksUpdated);
+    window.addEventListener('squadprep:storage-updated', onPacksUpdated);
     return () => {
       window.removeEventListener('squadprep:packs-updated', onPacksUpdated);
       window.removeEventListener('squadprep:data-restored', onPacksUpdated);
+      window.removeEventListener('squadprep:storage-updated', onPacksUpdated);
     };
   }, [loadLocalState]);
 
@@ -162,8 +159,10 @@ export default function OfflineExamsPage() {
       const res = await syncAllSubjectPacks(targetExam, (done, total, label) => {
         setBulkProgress({ done, total, label });
       });
+      const diagramSuffix =
+        res.imagesCached > 0 ? ` + ${res.imagesCached} diagrams cached` : '';
       toast.success(
-        `Saved ${res.syncedPacks} question pack${res.syncedPacks === 1 ? '' : 's'} (${res.totalQuestions.toLocaleString()} questions ready offline).`,
+        `Saved ${res.syncedPacks} question pack${res.syncedPacks === 1 ? '' : 's'} (${res.totalQuestions.toLocaleString()} questions${diagramSuffix} ready offline).`,
       );
       await loadLocalState(false);
     } catch (err) {
@@ -179,7 +178,9 @@ export default function OfflineExamsPage() {
     setSyncingPackId(id);
     try {
       const res = await syncSubjectPack(subj, { force: true });
-      toast.success(`Saved ${subj.exam} · ${subj.subject} (${res.count} Qs) on your device.`);
+      const diagramSuffix =
+        res.imagesCached > 0 ? ` + ${res.imagesCached} diagrams` : '';
+      toast.success(`Saved ${subj.exam} · ${subj.subject} (${res.count} Qs${diagramSuffix}) on your device.`);
       await loadLocalState(false);
     } catch (err) {
       console.error(err);
@@ -194,13 +195,25 @@ export default function OfflineExamsPage() {
     setSyncingPackId(id);
     try {
       const res = await syncPaperPack(paper, { force: true });
-      toast.success(`Saved ${paper.id} (${res.count} Qs) for offline practice.`);
+      const diagramSuffix =
+        res.imagesCached > 0 ? ` + ${res.imagesCached} diagrams` : '';
+      toast.success(`Saved ${paper.id} (${res.count} Qs${diagramSuffix}) for offline practice.`);
       await loadLocalState(false);
     } catch (err) {
       console.error(err);
       toast.error(`Failed to download ${paper.id}.`);
     } finally {
       setSyncingPackId(null);
+    }
+  };
+
+  const handleProtectStorage = async () => {
+    const granted = await requestPersistentStorage(true);
+    await loadLocalState(false);
+    if (granted) {
+      toast.success('Device storage protected! Your browser will keep your downloaded packs safe.');
+    } else {
+      toast.info('Your browser manages storage automatically. Installing SquadPrep as an app also helps keep packs protected.');
     }
   };
 
@@ -338,11 +351,46 @@ export default function OfflineExamsPage() {
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Storage Used</p>
+            <div className="flex items-center justify-between gap-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Storage Used</p>
+              {summary?.persisted === true ? (
+                <span
+                  className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-success"
+                  title="Browser persistent storage is enabled"
+                >
+                  <Lock className="w-2.5 h-2.5" />
+                  Protected
+                </span>
+              ) : summary?.persisted === false ? (
+                <button
+                  type="button"
+                  onClick={handleProtectStorage}
+                  className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-primary hover:underline"
+                  title="Ask your browser not to auto-clear your offline question packs"
+                >
+                  <Lock className="w-2.5 h-2.5" />
+                  Protect
+                </button>
+              ) : null}
+            </div>
             <p className="text-2xl font-bold text-foreground mt-1">{formatBytes(summary?.estimatedBytes)}</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
-              Pack version {manifest?.snapshotVersion ?? '—'}
-            </p>
+            {summary?.quotaBytes && summary.quotaBytes > 0 ? (
+              <div className="mt-1.5 space-y-1">
+                <div className="w-full h-1 rounded-full bg-muted overflow-hidden">
+                  <div
+                    className="h-full bg-primary transition-all"
+                    style={{ width: `${Math.max(2, Math.min(100, summary.usagePercent ?? 0))}%` }}
+                  />
+                </div>
+                <p className="text-[10px] text-muted-foreground">
+                  Pack v{manifest?.snapshotVersion ?? '—'}
+                </p>
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Pack version {manifest?.snapshotVersion ?? '—'}
+              </p>
+            )}
           </div>
         </div>
 

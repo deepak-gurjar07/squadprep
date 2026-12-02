@@ -11,6 +11,7 @@ import {
   type StoredBookmarkFolder,
 } from './db';
 import { computeSha256Hex } from './schema';
+import { markBackupCompleted } from './storageHealth';
 import { loadRecallState, persistRecallState } from '@/lib/recall/store';
 import { smartMerge as smartMergeRecall } from '@/lib/recall/merge';
 import type { RecallData } from '@/lib/recall/types';
@@ -115,6 +116,7 @@ export async function downloadLocalDatabaseBackup(): Promise<{ filename: string;
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+  markBackupCompleted(backup.payload.attempts.length);
   return { filename, bytes: blob.size };
 }
 

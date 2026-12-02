@@ -53,10 +53,10 @@ const Footer = () => {
             <Link to="/about" className="hover:text-primary transition-colors">
               About
             </Link>
-            <Link to="/privacy" className="hover:text-primary transition-colors">
+            <Link to="/privacy-policy" className="hover:text-primary transition-colors">
               Privacy Policy
             </Link>
-            <Link to="/terms" className="hover:text-primary transition-colors">
+            <Link to="/terms-of-service" className="hover:text-primary transition-colors">
               Terms of Service
             </Link>
             <Link to="/contact" className="hover:text-primary transition-colors">

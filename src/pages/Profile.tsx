@@ -24,6 +24,7 @@ import {
 import { toast } from 'sonner';
 import SEO from '@/components/SEO';
 import DataBackupPanel from '@/components/DataBackupPanel';
+import ByokSettingsCard from '@/components/ai/ByokSettingsCard';
 import { db, getMeta, setMeta } from '@/lib/offline/db';
 import type { ExamType } from '@/types/exam';
 
@@ -259,6 +260,9 @@ export default function ProfilePage() {
         <div className="max-w-2xl mx-auto space-y-6">
           {/* ─── Backup & Transfer Progress ────── */}
           <DataBackupPanel onRestored={refreshStats} />
+
+          {/* ─── Optional Local AI Key (BYOK) ──── */}
+          <ByokSettingsCard />
 
           {/* ─── Personal Information ─────────────────────────── */}
           <div className="border border-border rounded-xl p-6 bg-card shadow-sm">

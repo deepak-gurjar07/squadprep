@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { Brain, Check } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import type { QuizResult } from '@/types/exam';
 import { buildRecallExport, type BuildRecallOptions } from '@/lib/recall-export';
+import MistakesToRecallDialog from '@/components/recall/MistakesToRecallDialog';
 
 interface ExportToRecallButtonProps {
   result: QuizResult;
@@ -11,51 +12,36 @@ interface ExportToRecallButtonProps {
 }
 
 export default function ExportToRecallButton({ result, options }: ExportToRecallButtonProps) {
-  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const handleExport = async () => {
-    const { json, count } = buildRecallExport(result, options);
+  const summary = useMemo(() => buildRecallExport(result, options), [result, options]);
 
-    if (!count) {
-      toast.info('No mistakes to copy — clean attempt.');
+  const handleClick = () => {
+    if (summary.wrongCount + summary.skippedCount === 0) {
+      toast.info('No wrong or skipped questions — clean attempt!');
       return;
     }
-
-    // Prefer clipboard — straight JSON of the missed questions.
-    try {
-      await navigator.clipboard.writeText(json);
-      setCopied(true);
-      toast.success(`${count} question${count === 1 ? '' : 's'} copied as JSON`);
-      setTimeout(() => setCopied(false), 2000);
-      return;
-    } catch {
-      // Clipboard blocked — fall back to a downloadable .json.
-    }
-
-    try {
-      const blob = new Blob([json], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'mistakes.json';
-      a.click();
-      URL.revokeObjectURL(a.href);
-      toast.success(`${count} questions saved to mistakes.json`);
-    } catch {
-      toast.error('Could not export the questions. Try again.');
-    }
+    setOpen(true);
   };
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={handleExport}
-      className="gap-2"
-      aria-label="Copy wrong and unattempted questions as JSON"
-    >
-      {copied ? <Check className="w-4 h-4" /> : <Brain className="w-4 h-4" />}
-      {copied ? 'Copied' : 'Copy mistakes'}
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={handleClick}
+        className="gap-1.5"
+        aria-label="Turn wrong and skipped questions into Recall flashcards"
+      >
+        <Sparkles className="w-4 h-4 text-primary" />
+        <span>
+          Turn into Recall Cards
+          {summary.count > 0 ? ` (${summary.count})` : ''}
+        </span>
+      </Button>
+
+      <MistakesToRecallDialog open={open} onOpenChange={setOpen} result={result} />
+    </>
   );
 }

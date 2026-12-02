@@ -21,6 +21,8 @@ import { QUIZ_FONT_SIZES, MAX_QUIZ_FONT_IDX, loadQuizFontIdx, saveQuizFontIdx } 
 import { deleteSession, getSessionKey, loadSession, saveSession } from '@/lib/quiz-session';
 import SEO from '@/components/SEO';
 import { getOfflineQuiz } from '@/lib/offline-storage';
+import { db } from '@/lib/offline/db';
+import { requestPersistentStorage } from '@/lib/offline/storageHealth';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -59,15 +61,28 @@ export default function QuizPage() {
   const { theme, setTheme } = useTheme();
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
-  const stateConfig = (location.state as { config?: QuizConfig } | null)?.config;
+  const navState = location.state as {
+    config?: QuizConfig;
+    customQuestions?: Question[];
+    customTitle?: string;
+    returnTo?: string;
+  } | null;
+  const stateConfig = navState?.config;
+  const stateCustomQuestions = navState?.customQuestions;
+  const stateCustomTitle = navState?.customTitle;
+  const stateReturnTo = navState?.returnTo;
   const configParam = searchParams.get('c');
   const config = useMemo(() => stateConfig ?? decodeQuizConfig(configParam), [stateConfig, configParam]);
   const isLearnMode = config?.isTimed === false;
 
-  const fallbackPath = examSlug && sectionSlug ? `/exams/${examSlug}/${sectionSlug}` : '/exams';
-  const returnDestination = isExamSectionSlug(sectionSlug)
-    ? getExamSectionLabel(sectionSlug)
-    : 'Exams';
+  const fallbackPath = stateReturnTo || (examSlug && sectionSlug ? `/exams/${examSlug}/${sectionSlug}` : '/exams');
+  const returnDestination = stateReturnTo === '/mistakes' || stateReturnTo?.startsWith('/mistakes')
+    ? 'Mistake Vault'
+    : stateReturnTo === '/dashboard'
+      ? 'Dashboard'
+      : isExamSectionSlug(sectionSlug)
+        ? getExamSectionLabel(sectionSlug)
+        : 'Exams';
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const bookmarkQuestionIds = useMemo(() => questions.map(question => question.id), [questions]);
@@ -215,15 +230,48 @@ export default function QuizPage() {
       setLoading(true);
       deleteSession(getSessionKey(config!));
 
-      // Try loading from offline storage first
-      const offlineQuiz = await getOfflineQuiz(config!);
+      // Custom question set (e.g. from Mistake & Speed Vault or Weak-Topic Drill)
       let qs: Question[] = [];
-      
-      if (offlineQuiz) {
-        qs = offlineQuiz.questions;
-        toast.success('Loaded test from offline download.');
+      if (stateCustomQuestions && stateCustomQuestions.length > 0) {
+        const missingIds = stateCustomQuestions
+          .filter((item) => !item.question || !Array.isArray(item.options) || item.options.length === 0)
+          .map((item) => item.id);
+        let hydratedMap = new Map<string, Question>();
+        if (missingIds.length > 0) {
+          const rows = await db.questions.bulkGet(missingIds);
+          rows.forEach((row) => {
+            if (row) hydratedMap.set(row.id, row);
+          });
+        }
+        qs = stateCustomQuestions
+          .map((item) => {
+            const live = hydratedMap.get(item.id);
+            return live
+              ? {
+                  ...item,
+                  question: live.question ?? item.question,
+                  options: Array.isArray(live.options) && live.options.length > 0 ? live.options : item.options,
+                  explanation: live.explanation ?? item.explanation,
+                  passage: live.passage ?? item.passage,
+                  image_url: live.image_url ?? item.image_url,
+                  question_image_urls: live.question_image_urls ?? item.question_image_urls,
+                  option_image_urls: live.option_image_urls ?? item.option_image_urls,
+                }
+              : item;
+          })
+          .filter((item) => typeof item.question === 'string' && Array.isArray(item.options) && item.options.length > 0);
+        if (qs.length === 0) {
+          toast.error('Could not load full question options for this practice set.');
+        }
       } else {
-        qs = await generateQuiz(config!);
+        // Try loading from offline storage first
+        const offlineQuiz = await getOfflineQuiz(config!);
+        if (offlineQuiz) {
+          qs = offlineQuiz.questions;
+          toast.success('Loaded test from offline download.');
+        } else {
+          qs = await generateQuiz(config!);
+        }
       }
 
       if (qs.length === 0) { 
@@ -562,13 +610,15 @@ export default function QuizPage() {
     const result = calculateResult(questions, finalAnswers, elapsed, config);
     if (!isLearnMode) result.proctorViolations = violations;
     const outcome = await saveResult(result, user?.id);
+    window.dispatchEvent(new CustomEvent('squadprep:attempt-saved'));
+    void requestPersistentStorage();
     // Never block the results screen on a failed save — after a full-length
     // sitting that would be the worst possible moment to trap the candidate.
     // The attempt is queued and retried in the background; just be honest that
     // it hasn't landed yet.
     if (outcome?.saved === 'pending') {
-      toast.warning("Couldn't save to your account yet", {
-        description: 'Your attempt is stored on this device and will sync automatically. Keep this browser open.',
+      toast.warning("Couldn't save this attempt to your device", {
+        description: 'Your browser storage may be full or restricted (such as Private/Incognito mode). You can still review your results now.',
         duration: 10000,
       });
     }
@@ -687,7 +737,7 @@ export default function QuizPage() {
   };
 
   const sectionLabel = `${config?.exam ?? 'CDS'} ${config?.mode === 'pyq' ? 'PYQ' : 'Mock'}`;
-  const testTitle = getQuizDisplayTitle(config, q.topic);
+  const testTitle = stateCustomTitle || getQuizDisplayTitle(config, q.topic);
 
   const isFullMode =
     config?.mode === 'full-length' ||
@@ -987,7 +1037,7 @@ export default function QuizPage() {
 
             {/* Options — radio-button rows like the real console */}
             <div className="mt-5 space-y-1" style={{ fontSize: fontSizeRem }}>
-              {q.options.map((opt, i) => {
+              {(Array.isArray(q.options) ? q.options : []).map((opt, i) => {
                 const optImg = getOptionImageUrl(q, i);
                 const selected = a.selectedAnswer === i;
                 const correctOption = isCurrentChecked && i === q.correctAnswer;

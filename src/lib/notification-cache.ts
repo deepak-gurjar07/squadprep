@@ -11,6 +11,7 @@ const VALID_TYPES = new Set<NotificationType>([
   'mock',
   'streak',
   'report_resolved',
+  'backup_reminder',
 ]);
 
 interface NotificationCachePayload {

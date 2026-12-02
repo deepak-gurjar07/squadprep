@@ -1,0 +1,89 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/cds",
+      "destination": "/exams/cds",
+      "statusCode": 301
+    },
+    {
+      "source": "/cds/:path*",
+      "destination": "/exams/cds/:path*",
+      "statusCode": 301
+    },
+    {
+      "source": "/nda",
+      "destination": "/exams/nda",
+      "statusCode": 301
+    },
+    {
+      "source": "/nda/:path*",
+      "destination": "/exams/nda/:path*",
+      "statusCode": 301
+    },
+    {
+      "source": "/afcat",
+      "destination": "/exams/afcat",
+      "statusCode": 301
+    },
+    {
+      "source": "/afcat/:path*",
+      "destination": "/exams/afcat/:path*",
+      "statusCode": 301
+    },
+    {
+      "source": "/capf",
+      "destination": "/exams/capf",
+      "statusCode": 301
+    },
+    {
+      "source": "/capf/:path*",
+      "destination": "/exams/capf/:path*",
+      "statusCode": 301
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy-policy",
+      "statusCode": 301
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms-of-service",
+      "statusCode": 301
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|pyq-static/|brand/|robots\\.txt|sitemap\\.xml|favicon|apple-touch-icon|pwa-|manifest\\.webmanifest).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/sitemap.xml",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/xml; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=3600"
+        }
+      ]
+    },
+    {
+      "source": "/robots.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600, s-maxage=3600"
+        }
+      ]
+    }
+  ]
+}

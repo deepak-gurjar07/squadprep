@@ -482,9 +482,8 @@ export default function ContributePage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8 bg-background">
       <SEO
-        title="Add or Fix a Question — SquadPrep"
-        description="Type a new question or fix a mistake right from your phone or laptop. Preview math formatting live and send it to us in one tap — no coding needed."
-        noIndex
+        title="Add or Fix a Question"
+        description="Type a new question, fix a mistake, or convert an entire CDS, NDA, AFCAT, or CAPF exam PDF into a verified question pack — right from your phone or laptop."
       />
 
       <div className="container mx-auto px-4 max-w-6xl">

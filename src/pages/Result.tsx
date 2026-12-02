@@ -12,6 +12,7 @@ import { GAT_SUBJECT_LABEL } from '@/lib/nda-utils';
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import SEO from '@/components/SEO';
+import BackupNudgeBanner from '@/components/BackupNudgeBanner';
 import { examTypeToSlug, quizConfigToSectionPath } from '@/lib/exam-routing';
 import { encodeQuizConfig } from '@/lib/quiz-url-state';
 
@@ -352,7 +353,9 @@ export default function ResultPage() {
         {/* ── OVERVIEW TAB ── */}
         {tab === 'overview' && (
         <>
-        {/* Per-quiz focus panel for authenticated users; sign-up CTA for anonymous */}
+        <BackupNudgeBanner className="mb-6" />
+
+        {/* Per-quiz focus panel or offline backup reminder */}
         {user ? (
           <div className="mb-8">
             <QuizFocusPanel
@@ -370,17 +373,17 @@ export default function ResultPage() {
               <Sparkles className="w-5 h-5" />
             </div>
             <div className="flex-1">
-              <p className="text-sm font-semibold text-foreground">Save your progress and unlock analytics</p>
+              <p className="text-sm font-semibold text-foreground">Your progress stays saved privately on this device</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Sign up free to keep this attempt, track accuracy over time, see topic-wise weak areas, and bookmark questions for later review.
+                No account required. Download a quick backup file anytime from Profile or save question packs for 100% offline practice.
               </p>
             </div>
             <div className="flex gap-2 shrink-0 w-full sm:w-auto">
               <Button asChild variant="outline" size="sm" className="flex-1 sm:flex-none">
-                <Link to="/login">Sign In</Link>
+                <Link to="/offline-exams">Offline Library</Link>
               </Button>
               <Button asChild size="sm" className="flex-1 sm:flex-none">
-                <Link to="/login?mode=signup">Sign Up Free</Link>
+                <Link to="/profile">Back Up Progress</Link>
               </Button>
             </div>
           </div>
