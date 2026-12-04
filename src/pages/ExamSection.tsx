@@ -23,7 +23,8 @@ import FullMocksSection from '@/components/practice/sections/FullMocksSection';
 import PyqYearWiseSection from '@/components/practice/sections/PyqYearWiseSection';
 import TopicWiseMocksSection from '@/components/practice/sections/TopicWiseMocksSection';
 import PyqTopicWiseSection from '@/components/practice/sections/PyqTopicWiseSection';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { fetchManifest } from '@/lib/offline/githubSync';
 import { db } from '@/lib/offline/db';
 
@@ -69,6 +70,53 @@ export default function ExamSectionPage() {
 
   if (!exam || !isExamSectionSlug(sectionSlug)) {
     return <Navigate to="/exams" replace />;
+  }
+
+  if (exam === 'CAPF') {
+    const copy = SECTION_COPY[sectionSlug];
+    return (
+      <div className="min-h-[calc(100vh-3.5rem)] py-8">
+        <SEO
+          title={`CAPF ${copy.title} — Coming Soon`}
+          description="CAPF (AC) Paper I previous year questions and mock tests are coming soon on SquadPrep."
+          noIndex
+        />
+        <div className="container mx-auto px-4 max-w-3xl">
+          <Link
+            to="/exams/capf"
+            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground mb-6"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            Back to CAPF Hub
+          </Link>
+          <div className="border border-border rounded-xl bg-card p-6 sm:p-8">
+            <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-4">
+              <Clock className="w-5 h-5" />
+            </div>
+            <p className="text-xs font-medium text-muted-foreground mb-1">
+              CAPF (AC) · Coming soon
+            </p>
+            <h1 className="text-2xl font-bold text-heading mb-2">
+              {copy.title} are on the way
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed mb-6">
+              Verified UPSC CAPF Paper I question packs aren&apos;t live yet, so we&apos;ve paused this section instead of showing an empty screen. You can check historical CAPF cutoffs and eligibility on the CAPF Hub, or practice CDS General Knowledge for UPSC-level GS prep.
+            </p>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button asChild size="sm">
+                <Link to="/exams/capf">Open CAPF Guide &amp; Cutoffs</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/exams/cds">Practice CDS</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link to="/contribute">Contribute CAPF Papers</Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return <ExamSectionContent exam={exam} sectionSlug={sectionSlug} />;

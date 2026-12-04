@@ -10,16 +10,25 @@ const EXAMS = [
     slug: 'cds',
     title: 'CDS',
     subtitle: 'Combined Defence Services',
+    comingSoon: false,
   },
   {
     slug: 'nda',
     title: 'NDA',
     subtitle: 'National Defence Academy',
+    comingSoon: false,
   },
   {
     slug: 'afcat',
     title: 'AFCAT',
     subtitle: 'Air Force Common Admission Test',
+    comingSoon: false,
+  },
+  {
+    slug: 'capf',
+    title: 'CAPF (AC)',
+    subtitle: 'Central Armed Police Forces',
+    comingSoon: true,
   },
 ];
 
@@ -45,9 +54,9 @@ export default function ExamsHomePage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8">
       <SEO
-        title="Defence Exam Practice — CDS, NDA, AFCAT"
+        title="Defence Exam Practice — CDS, NDA, AFCAT, CAPF"
         description="Free practice hub for Indian defence exams. Pick CDS, NDA or AFCAT to access full-length mock tests, topic-wise practice and previous year questions."
-        keywords="defence exam preparation, CDS NDA AFCAT, defence mock tests, defence PYQ, defence exam practice"
+        keywords="defence exam preparation, CDS NDA AFCAT CAPF, defence mock tests, defence PYQ, defence exam practice"
       />
       <JsonLd
         id="breadcrumb-exams"
@@ -84,13 +93,28 @@ export default function ExamsHomePage() {
           </p>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {visibleExams.map((exam) => (
-            <div key={exam.slug} className="border border-border rounded-lg p-5 bg-card">
-              <h2 className="text-xl font-semibold text-foreground mb-1">{exam.title.toUpperCase()}</h2>
-              <p className="text-sm text-muted-foreground mb-4">{exam.subtitle}</p>
-              <Button asChild className="w-full">
-                <Link to={`/exams/${exam.slug}`}>Open {exam.title.toUpperCase()} Hub</Link>
+            <div key={exam.slug} className="border border-border rounded-lg p-5 bg-card flex flex-col justify-between">
+              <div>
+                <div className="flex items-baseline justify-between gap-2 mb-1">
+                  <h2 className="text-xl font-semibold text-foreground">{exam.title}</h2>
+                  {exam.comingSoon && (
+                    <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+                      Practice coming soon
+                    </span>
+                  )}
+                </div>
+                <p className="text-sm text-muted-foreground mb-4">
+                  {exam.comingSoon
+                    ? `${exam.subtitle} · Exam guide & historical cutoffs live now.`
+                    : exam.subtitle}
+                </p>
+              </div>
+              <Button asChild variant={exam.comingSoon ? 'outline' : 'default'} className="w-full">
+                <Link to={`/exams/${exam.slug}`}>
+                  {exam.comingSoon ? 'View CAPF Guide & Cutoffs' : `Open ${exam.title} Hub`}
+                </Link>
               </Button>
             </div>
           ))}

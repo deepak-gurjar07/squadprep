@@ -39,8 +39,6 @@ import FormulaSheet from "./pages/FormulaSheet";
 import ExamSection from "./pages/ExamSection";
 import QuestionDetail from "./pages/QuestionDetail";
 import ShareResult from "./pages/ShareResult";
-import CurrentAffairs from "./pages/CurrentAffairs";
-import CurrentAffairsWeek from "./pages/CurrentAffairsWeek";
 import Footer from "@/components/Footer";
 import { NotificationProvider } from "@/context/NotificationProvider";
 
@@ -104,8 +102,6 @@ export default function App() {
                         <Route path="/exams/:examSlug/formulas" element={<FormulaSheet />} />
                         <Route path="/exams/:examSlug/:sectionSlug" element={<ExamSection />} />
                         <Route path="/questions/:questionCode" element={<QuestionDetail />} />
-                        <Route path="/current-affairs" element={<CurrentAffairs />} />
-                        <Route path="/current-affairs/:weekSlug" element={<CurrentAffairsWeek />} />
 
                         <Route path="/recall" element={<Recall />} />
                         <Route path="/recall/index.html" element={<Navigate to="/recall" replace />} />

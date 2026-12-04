@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { useExam } from '@/context/ExamContext';
 import { examSlugToType, examTypeToSlug, quizConfigToSectionSlug } from '@/lib/exam-routing';
@@ -9,9 +9,10 @@ import { encodeQuizConfig } from '@/lib/quiz-url-state';
 import SEO from '@/components/SEO';
 import JsonLd, { buildBreadcrumbJsonLd } from '@/components/JsonLd';
 import ExamInfoSection from '@/components/ExamInfoSection';
+import HistoricalCutoffSection, { type CutoffPrefillState } from '@/components/exams/HistoricalCutoffSection';
 import { getFormulaSheet } from '@/data/formulas';
 import { listOfflineQuizzes, deleteOfflineQuiz, type OfflineQuiz } from '@/lib/offline-storage';
-import { CheckCircle2, Trash2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 const SECTION_GROUPS = [
@@ -34,10 +35,13 @@ const SECTION_GROUPS = [
 export default function ExamHubPage() {
   const { examSlug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { selectedExam, setSelectedExam } = useExam();
   const { user, loading: authLoading } = useAuth();
   const [lastAttempt, setLastAttempt] = useState<Awaited<ReturnType<typeof fetchLatestResult>>>(null);
   const [offlineQuizzes, setOfflineQuizzes] = useState<OfflineQuiz[]>([]);
+  const cutoffPrefill = (location.state as { cutoffPrefill?: CutoffPrefillState } | null)?.cutoffPrefill ?? null;
+  const scrollToCutoffs = location.hash === '#cutoffs';
 
   const resolvedExam = useMemo(() => examSlugToType(examSlug) ?? selectedExam, [examSlug, selectedExam]);
   const canonicalSlug = examTypeToSlug(resolvedExam);
@@ -189,27 +193,59 @@ export default function ExamHubPage() {
           </div>
         )}
 
-        <div className="space-y-8">
-          {SECTION_GROUPS.map((group) => (
-            <section key={group.title}>
-              <h2 className="text-xl font-semibold text-heading mb-3">{group.title}</h2>
-              <div className="grid gap-4 md:grid-cols-2">
-                {group.items.map((item) => {
-                    return (
-                  <Link
-                    key={item.slug}
-                    to={`/exams/${canonicalSlug}/${item.slug}`}
-                    className="border border-border rounded-lg p-5 bg-card hover:border-primary/50 transition-colors"
-                  >
-                    <h3 className="text-base font-semibold text-heading mb-1">{item.title}</h3>
-                    <p className="text-sm text-muted-foreground">{item.desc}</p>
-                  </Link>
-                    );
-                })}
+        {resolvedExam === 'CAPF' ? (
+          <section className="border border-border rounded-xl bg-card p-6 sm:p-7">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+                <Clock className="w-5 h-5" />
               </div>
-            </section>
-          ))}
-        </div>
+              <div className="space-y-2 flex-1">
+                <p className="text-xs font-medium text-muted-foreground">
+                  Coming soon · CAPF (AC) Paper I Question Bank
+                </p>
+                <h2 className="text-xl font-semibold text-heading">
+                  CAPF PYQ Papers &amp; Mock Tests are on the way
+                </h2>
+                <p className="text-sm text-muted-foreground leading-relaxed max-w-2xl">
+                  We&apos;re curating verified UPSC CAPF (Assistant Commandants) Paper I previous year papers and topic-wise drills so you never land on empty sections. In the meantime, use the interactive Paper I cutoff checker and exam guide below—or practice UPSC-level GS with CDS General Knowledge.
+                </p>
+                <div className="pt-2 flex flex-wrap items-center gap-2.5">
+                  <Button asChild size="sm" className="gap-1.5">
+                    <Link to="/exams/cds">
+                      Practice CDS GK &amp; English
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="/contribute">Contribute CAPF Questions</Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : (
+          <div className="space-y-8">
+            {SECTION_GROUPS.map((group) => (
+              <section key={group.title}>
+                <h2 className="text-xl font-semibold text-heading mb-3">{group.title}</h2>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {group.items.map((item) => {
+                      return (
+                    <Link
+                      key={item.slug}
+                      to={`/exams/${canonicalSlug}/${item.slug}`}
+                      className="border border-border rounded-lg p-5 bg-card hover:border-primary/50 transition-colors"
+                    >
+                      <h3 className="text-base font-semibold text-heading mb-1">{item.title}</h3>
+                      <p className="text-sm text-muted-foreground">{item.desc}</p>
+                    </Link>
+                      );
+                  })}
+                </div>
+              </section>
+            ))}
+          </div>
+        )}
 
         {formulaSheet && (
           <section className="mt-8">
@@ -227,6 +263,12 @@ export default function ExamHubPage() {
             </div>
           </section>
         )}
+
+        <HistoricalCutoffSection
+          exam={resolvedExam}
+          prefill={cutoffPrefill}
+          scrollOnMount={scrollToCutoffs}
+        />
 
         <ExamInfoSection exam={resolvedExam} />
       </div>

@@ -3,7 +3,6 @@ import { Target, BarChart3, ChevronRight, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import SEO from '@/components/SEO';
-import HomeCurrentAffairs from '@/components/HomeCurrentAffairs';
 
 const EXAMS = [
   { slug: 'cds', title: 'CDS', subtitle: 'Combined Defence Services' },
@@ -104,9 +103,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* 📰 This Week in Current Affairs — renders only when a week is published */}
-      <HomeCurrentAffairs />
 
       {/* 🧭 Exams Section */}
       <section className="py-16 border-t border-border/50">

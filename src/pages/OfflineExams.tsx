@@ -611,9 +611,29 @@ export default function OfflineExamsPage() {
                 <Loader2 className="w-7 h-7 animate-spin text-primary" />
               </div>
             ) : filteredSubjects.length === 0 ? (
-              <div className="border border-dashed border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
-                No question packs available for {examFilter}.
-              </div>
+              examFilter === 'CAPF' ? (
+                <div className="border border-border rounded-xl bg-card p-8 text-center space-y-2.5">
+                  <p className="text-xs font-medium text-muted-foreground">CAPF (AC) · Coming soon</p>
+                  <p className="text-base font-semibold text-foreground">
+                    CAPF offline question packs are being prepared
+                  </p>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    Verified Paper I packs aren&apos;t published yet. You can check CAPF historical cutoffs and exam details now, or help add CAPF papers.
+                  </p>
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/exams/capf">CAPF Guide &amp; Cutoffs</Link>
+                    </Button>
+                    <Button asChild size="sm">
+                      <Link to="/contribute">Contribute CAPF Papers</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border border-dashed border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
+                  No question packs available for {examFilter}.
+                </div>
+              )
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {filteredSubjects.map((subj) => {
@@ -712,9 +732,29 @@ export default function OfflineExamsPage() {
               className="w-full px-3 py-2 text-sm border border-border rounded-md bg-card"
             />
             {filteredPapers.length === 0 ? (
-              <div className="border border-dashed border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
-                No matching papers found.
-              </div>
+              examFilter === 'CAPF' ? (
+                <div className="border border-border rounded-xl bg-card p-8 text-center space-y-2.5">
+                  <p className="text-xs font-medium text-muted-foreground">CAPF (AC) · Coming soon</p>
+                  <p className="text-base font-semibold text-foreground">
+                    CAPF full year-wise papers are coming soon
+                  </p>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    Once Paper I PYQ sets are verified, you&apos;ll be able to download them for offline practice right here.
+                  </p>
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/exams/capf">CAPF Guide &amp; Cutoffs</Link>
+                    </Button>
+                    <Button asChild size="sm">
+                      <Link to="/contribute">Contribute CAPF Papers</Link>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="border border-dashed border-border rounded-xl p-10 text-center text-sm text-muted-foreground">
+                  No matching papers found.
+                </div>
+              )
             ) : (
               <div className="space-y-2">
                 {filteredPapers.map((paper) => {

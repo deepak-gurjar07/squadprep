@@ -1,6 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BarChart3,
   User,
   Menu,
   X,
@@ -14,6 +13,7 @@ import {
   FileEdit,
   AlertCircle,
   CalendarClock,
+  Brain,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTheme } from '@/context/ThemeContext';
@@ -22,7 +22,6 @@ import { useExam } from '@/context/ExamContext';
 import type { ExamType } from '@/types/exam';
 import { examTypeToSlug } from '@/lib/exam-routing';
 import NotificationBell from '@/components/NotificationBell';
-import InstallPWAButton from '@/components/InstallPWAButton';
 import { useStreak } from '@/hooks/useStreak';
 import { useRecallDueCount } from '@/hooks/useRecallDue';
 import {
@@ -35,10 +34,11 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
-const EXAMS: { value: ExamType; label: string }[] = [
+const EXAMS: { value: ExamType; label: string; soon?: boolean }[] = [
   { value: 'CDS', label: 'CDS' },
   { value: 'NDA', label: 'NDA' },
   { value: 'AFCAT', label: 'AFCAT' },
+  { value: 'CAPF', label: 'CAPF', soon: true },
 ];
 
 function userInitials(user: LocalAuthUser): string {
@@ -49,18 +49,13 @@ function userInitials(user: LocalAuthUser): string {
   return 'AS';
 }
 
-interface AccountMenuProps {
-  user: LocalAuthUser;
-  showStreak?: boolean;
-}
-
-function AccountMenu({ user, showStreak = false }: AccountMenuProps) {
+function AccountMenu({ user }: { user: LocalAuthUser }) {
   const { currentStreak } = useStreak();
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
-          aria-label="Local profile menu"
+          aria-label="Profile and settings menu"
           className="rounded-full transition-shadow hover:ring-2 hover:ring-border focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Avatar className="h-8 w-8">
@@ -70,86 +65,42 @@ function AccountMenu({ user, showStreak = false }: AccountMenuProps) {
           </Avatar>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel className="font-normal">
-          <div className="text-[15px] font-semibold text-foreground truncate">
-            {user.user_metadata?.full_name || 'Aspirant'}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-foreground truncate">
+              {user.user_metadata?.full_name || 'Aspirant'}
+            </span>
+            {currentStreak > 0 && (
+              <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-orange-600 dark:text-orange-400 shrink-0">
+                <Flame className="w-3.5 h-3.5 fill-current" />
+                {currentStreak}d
+              </span>
+            )}
           </div>
-          <div className="text-[12px] text-muted-foreground truncate">Local Offline Profile</div>
+          <div className="text-xs text-muted-foreground mt-0.5">Saved locally on device</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {showStreak && currentStreak > 0 && (
-          <DropdownMenuItem
-            asChild
-            className="cursor-pointer text-[15px] py-2 text-orange-600 dark:text-orange-500 focus:text-orange-600 dark:focus:text-orange-500 focus:bg-orange-500/10"
-          >
-            <Link to="/dashboard">
-              <Flame className="w-4 h-4 mr-2 fill-orange-500 text-orange-500" />
-              {currentStreak}-day streak
-            </Link>
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
+        <DropdownMenuItem asChild className="cursor-pointer py-2 text-sm">
           <Link to="/profile">
-            <User className="w-4 h-4 mr-2" />
+            <User className="w-4 h-4 mr-2 text-muted-foreground" />
             Profile &amp; Backup
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
-          <Link to="/dashboard">
-            <BarChart3 className="w-4 h-4 mr-2" />
-            Dashboard
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
-          <Link to="/bookmarks">
-            <Bookmark className="w-4 h-4 mr-2" />
-            Bookmarks
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
-          <Link to="/mistakes">
-            <AlertCircle className="w-4 h-4 mr-2" />
-            Mistake Vault
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
-          <Link to="/goals">
-            <CalendarClock className="w-4 h-4 mr-2" />
-            Goals &amp; Countdown
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
+        <DropdownMenuItem asChild className="cursor-pointer py-2 text-sm">
           <Link to="/offline-exams">
-            <HardDrive className="w-4 h-4 mr-2" />
-            Offline Library &amp; Sync
+            <HardDrive className="w-4 h-4 mr-2 text-muted-foreground" />
+            Offline Library
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild className="cursor-pointer text-[15px] py-2">
+        <DropdownMenuItem asChild className="cursor-pointer py-2 text-sm">
           <Link to="/contribute">
-            <FileEdit className="w-4 h-4 mr-2" />
-            Question Editor (PR)
+            <FileEdit className="w-4 h-4 mr-2 text-muted-foreground" />
+            Contribute Questions
           </Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function StreakBadge() {
-  const { currentStreak } = useStreak();
-  if (currentStreak <= 0) return null;
-
-  return (
-    <Link
-      to="/dashboard"
-      title={`Active streak: ${currentStreak} day${currentStreak > 1 ? 's' : ''}! Keep it up!`}
-      className="flex items-center gap-0.5 px-2 py-1 rounded-md text-orange-600 dark:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/20 transition-colors text-sm font-semibold shrink-0"
-    >
-      <Flame className="w-4 h-4 fill-orange-500 text-orange-500 animate-pulse" />
-      <span>{currentStreak}</span>
-    </Link>
   );
 }
 
@@ -160,33 +111,36 @@ export default function Header() {
   const { user, loading } = useAuth();
   const { theme, setTheme } = useTheme();
   const { selectedExam, setSelectedExam } = useExam();
-  const [isMockHovered, setIsMockHovered] = useState(false);
+  const [isExamHovered, setIsExamHovered] = useState(false);
+  const [isToolsHovered, setIsToolsHovered] = useState(false);
   const recallDue = useRecallDueCount();
-  const recallDueBadge =
-    recallDue > 0 ? (
-      <span
-        title={`${recallDue} card${recallDue === 1 ? '' : 's'} due for review`}
-        className="ml-1.5 inline-flex items-center justify-center rounded-full bg-cta/10 px-1.5 py-0.5 text-[10px] font-bold leading-none text-cta"
-      >
-        {recallDue > 99 ? '99+' : recallDue}
-      </span>
-    ) : null;
 
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
 
+  const isToolsActive = ['/mistakes', '/goals', '/bookmarks', '/offline-exams', '/contribute'].includes(
+    location.pathname,
+  );
+
+  const navLinkClass = (active: boolean) =>
+    `px-3 py-1.5 text-sm font-medium transition-colors rounded-md ${
+      active
+        ? 'text-foreground font-semibold'
+        : 'text-muted-foreground hover:text-foreground'
+    }`;
+
   return (
-    <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-border bg-background/80 backdrop-blur-md transition-all">
+    <header className="fixed inset-x-0 top-0 z-50 w-full border-b border-border/80 bg-background/85 backdrop-blur-md">
       <div className="container mx-auto px-4 h-14 flex items-center justify-between gap-4">
+        {/* Left: Back + Brand */}
         <div className="flex items-center gap-2 shrink-0">
           {location.pathname !== '/' && (
             <button
               onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/'))}
               title="Back"
               aria-label="Go back"
-              className="hidden sm:flex items-center gap-1 px-2 py-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              className="hidden sm:flex items-center gap-0.5 px-1.5 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Back</span>
             </button>
           )}
           <Link
@@ -199,164 +153,172 @@ export default function Header() {
           </Link>
         </div>
 
-        {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center gap-1">
-          <Link
-            to="/"
-            className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-              location.pathname === '/'
-                ? 'bg-brand-mark/10 text-brand-mark'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            Home
-          </Link>
-
-          {/* Mock Test Dropdown */}
-          <div onMouseEnter={() => setIsMockHovered(true)} onMouseLeave={() => setIsMockHovered(false)}>
-            <DropdownMenu modal={false} open={isMockHovered} onOpenChange={setIsMockHovered}>
+        {/* Desktop Nav — 4 clean primary items */}
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
+          {/* 1. Exams */}
+          <div onMouseEnter={() => setIsExamHovered(true)} onMouseLeave={() => setIsExamHovered(false)}>
+            <DropdownMenu modal={false} open={isExamHovered} onOpenChange={setIsExamHovered}>
               <DropdownMenuTrigger asChild>
                 <button
                   onClick={() => {
-                    setIsMockHovered(false);
+                    setIsExamHovered(false);
                     navigate('/exams');
                   }}
-                  className={`flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-                    location.pathname.startsWith('/exams')
-                      ? 'bg-brand-mark/10 text-brand-mark'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                  }`}
+                  className={`flex items-center gap-1 ${navLinkClass(location.pathname.startsWith('/exams'))}`}
                 >
-                  Select Exam
-                  <ChevronDown className="w-4 h-4" />
+                  Exams
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="start" className="w-44">
+                <DropdownMenuItem
+                  onClick={() => {
+                    setIsExamHovered(false);
+                    navigate('/exams');
+                  }}
+                  className="cursor-pointer font-medium text-primary"
+                >
+                  All Exams Overview
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 {EXAMS.map((e) => (
                   <DropdownMenuItem
                     key={e.value}
                     onClick={() => {
                       setSelectedExam(e.value);
-                      setIsMockHovered(false);
+                      setIsExamHovered(false);
                       navigate(`/exams/${examTypeToSlug(e.value)}`);
                     }}
-                    className="cursor-pointer transition-colors hover:bg-muted"
+                    className="cursor-pointer flex items-center justify-between gap-2"
                   >
-                    {e.label}
+                    <span>{e.label}</span>
+                    {e.soon && (
+                      <span className="text-[11px] text-muted-foreground font-normal">Soon</span>
+                    )}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
-          <Link
-            to="/offline-exams"
-            className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-              location.pathname === '/offline-exams'
-                ? 'bg-brand-mark/10 text-brand-mark'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            Offline Library
-          </Link>
-
-          <Link
-            to="/dashboard"
-            className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-              location.pathname === '/dashboard'
-                ? 'bg-brand-mark/10 text-brand-mark'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
+          {/* 2. Dashboard */}
+          <Link to="/dashboard" className={navLinkClass(location.pathname === '/dashboard')}>
             Dashboard
           </Link>
 
+          {/* 3. Recall */}
           <Link
             to="/recall"
-            className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-              location.pathname === '/recall'
-                ? 'bg-brand-mark/10 text-brand-mark'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
+            className={`inline-flex items-center gap-1.5 ${navLinkClass(location.pathname === '/recall')}`}
           >
             Recall
-            {recallDueBadge}
+            {recallDue > 0 && (
+              <span
+                title={`${recallDue} card${recallDue === 1 ? '' : 's'} due`}
+                className="text-[11px] font-semibold tabular-nums text-cta"
+              >
+                ({recallDue > 99 ? '99+' : recallDue})
+              </span>
+            )}
           </Link>
 
-          <Link
-            to="/contribute"
-            className={`px-3 py-2 text-sm font-medium rounded-md transition-colors ${
-              location.pathname === '/contribute'
-                ? 'bg-brand-mark/10 text-brand-mark'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-            }`}
-          >
-            Contribute
-          </Link>
+          {/* 4. Study Tools Dropdown */}
+          <div onMouseEnter={() => setIsToolsHovered(true)} onMouseLeave={() => setIsToolsHovered(false)}>
+            <DropdownMenu modal={false} open={isToolsHovered} onOpenChange={setIsToolsHovered}>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex items-center gap-1 ${navLinkClass(isToolsActive)}`}
+                >
+                  Study Tools
+                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem asChild className="cursor-pointer py-2">
+                  <Link to="/mistakes" onClick={() => setIsToolsHovered(false)}>
+                    <AlertCircle className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Mistake &amp; Speed Vault
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="cursor-pointer py-2">
+                  <Link to="/goals" onClick={() => setIsToolsHovered(false)}>
+                    <CalendarClock className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Goals &amp; Countdown
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="cursor-pointer py-2">
+                  <Link to="/bookmarks" onClick={() => setIsToolsHovered(false)}>
+                    <Bookmark className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Bookmarks
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild className="cursor-pointer py-2">
+                  <Link to="/offline-exams" onClick={() => setIsToolsHovered(false)}>
+                    <HardDrive className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Offline Library
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className="cursor-pointer py-2">
+                  <Link to="/contribute" onClick={() => setIsToolsHovered(false)}>
+                    <FileEdit className="w-4 h-4 mr-2 text-muted-foreground" />
+                    Contribute Questions
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </nav>
 
-          <InstallPWAButton variant="button" className="ml-1 h-8 text-xs" />
-
-          {/* Dark/Light toggle */}
+        {/* Right Controls — Desktop */}
+        <div className="hidden lg:flex items-center gap-1.5 shrink-0">
           <button
             id="theme-toggle"
             onClick={toggleTheme}
             title="Toggle theme"
-            className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-label="Toggle color theme"
+            className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
           >
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
 
-          {user && (
-            <div className="flex items-center gap-1 shrink-0">
-              <StreakBadge />
-              <NotificationBell />
-            </div>
-          )}
+          {user && <NotificationBell />}
 
           {!loading && user && (
-            <div className="flex items-center ml-1 pl-2 border-l border-border">
+            <div className="ml-1 pl-2 border-l border-border/80 flex items-center">
               <AccountMenu user={user} />
             </div>
           )}
-        </nav>
+        </div>
 
-        {/* Mobile / tablet icon bar */}
+        {/* Mobile / Tablet Icon Bar */}
         <div className="flex lg:hidden items-center gap-1">
           <button
             id="theme-toggle-mobile"
             onClick={toggleTheme}
             title="Toggle theme"
-            className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            aria-label="Toggle color theme"
+            className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
           >
             {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
-          {user && (
-            <div className="shrink-0">
-              <NotificationBell />
-            </div>
-          )}
+          {user && <NotificationBell />}
           <DropdownMenu modal={false} open={open} onOpenChange={setOpen}>
             <DropdownMenuTrigger asChild>
               <button
-                className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                className="p-2 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 transition-colors"
                 aria-label={open ? 'Close menu' : 'Open menu'}
               >
                 {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-60">
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
-                <Link to="/">Home</Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs font-semibold uppercase text-muted-foreground">
-                Select Exam
+              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Practice Exams
               </DropdownMenuLabel>
               <DropdownMenuItem
-                className={`cursor-pointer pl-6 text-[15px] py-2 font-medium text-primary ${location.pathname === '/exams' ? 'bg-primary/10' : ''}`}
+                className={`cursor-pointer text-sm py-2 font-medium text-primary ${location.pathname === '/exams' ? 'bg-primary/10' : ''}`}
                 onClick={() => {
                   setOpen(false);
                   navigate('/exams');
@@ -364,67 +326,88 @@ export default function Header() {
               >
                 All Exams Overview →
               </DropdownMenuItem>
-              {EXAMS.map((e) => (
-                <DropdownMenuItem
-                  key={e.value}
-                  className={`cursor-pointer pl-6 text-[15px] py-2 ${
-                    location.pathname.startsWith('/exams') && selectedExam === e.value
-                      ? 'bg-brand-mark/10 text-brand-mark'
-                      : ''
-                  }`}
-                  onClick={() => {
-                    setSelectedExam(e.value);
-                    navigate(`/exams/${examTypeToSlug(e.value)}`);
-                  }}
-                >
-                  {e.label}
-                </DropdownMenuItem>
-              ))}
+              <div className="grid grid-cols-2 gap-1 px-2 py-1">
+                {EXAMS.map((e) => (
+                  <button
+                    key={e.value}
+                    type="button"
+                    onClick={() => {
+                      setSelectedExam(e.value);
+                      setOpen(false);
+                      navigate(`/exams/${examTypeToSlug(e.value)}`);
+                    }}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-medium text-left flex items-center justify-between gap-1 transition-colors ${
+                      location.pathname.startsWith('/exams') && selectedExam === e.value
+                        ? 'bg-primary/10 text-primary'
+                        : 'text-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <span>{e.label}</span>
+                    {e.soon && (
+                      <span className="text-[10px] text-muted-foreground font-normal">Soon</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/offline-exams' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
-                <Link to="/offline-exams">Offline Library</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/dashboard' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
+              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Study &amp; Revision
+              </DropdownMenuLabel>
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
                 <Link to="/dashboard">Dashboard</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/mistakes' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
-                <Link to="/mistakes">Mistake Vault</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/goals' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
-                <Link to="/goals">Goals &amp; Countdown</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/recall' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
-                <Link to="/recall">
-                  Recall
-                  {recallDueBadge}
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
+                <Link to="/recall" className="flex items-center justify-between w-full">
+                  <span className="inline-flex items-center gap-2">
+                    <Brain className="w-4 h-4 text-muted-foreground" />
+                    Recall
+                  </span>
+                  {recallDue > 0 && (
+                    <span className="text-xs font-semibold text-cta">{recallDue} due</span>
+                  )}
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem
-                asChild
-                className={`cursor-pointer text-[15px] py-2 ${location.pathname === '/contribute' ? 'bg-brand-mark/10 text-brand-mark' : ''}`}
-              >
-                <Link to="/contribute">Contribute (PR Editor)</Link>
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
+                <Link to="/mistakes">
+                  <AlertCircle className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Mistake &amp; Speed Vault
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
+                <Link to="/goals">
+                  <CalendarClock className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Goals &amp; Countdown
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
+                <Link to="/bookmarks">
+                  <Bookmark className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Bookmarks
+                </Link>
+              </DropdownMenuItem>
+
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Library &amp; Settings
+              </DropdownMenuLabel>
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
+                <Link to="/offline-exams">
+                  <HardDrive className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Offline Library
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
+                <Link to="/contribute">
+                  <FileEdit className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Contribute Questions
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           {!loading && user && (
             <div className="ml-0.5 shrink-0">
-              <AccountMenu user={user} showStreak />
+              <AccountMenu user={user} />
             </div>
           )}
         </div>

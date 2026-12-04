@@ -27,8 +27,8 @@ import { useAttemptHistory } from '@/hooks/useAttemptHistory';
 import TimeEfficiency from '@/components/dashboard/TimeEfficiency';
 import ImprovementHotspots from '@/components/dashboard/ImprovementHotspots';
 import SmartInsights from '@/components/dashboard/SmartInsights';
-import BackupNudgeBanner from '@/components/BackupNudgeBanner';
 import DashboardGoalsStrip from '@/components/goals/DashboardGoalsStrip';
+import WeakTopicDrillFooter from '@/components/dashboard/WeakTopicDrillFooter';
 
 // ─────────────────────────────────────────────────────────
 // Performance badge
@@ -225,25 +225,15 @@ function ActiveDashboardPage() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
-          <p className="text-muted-foreground text-sm">
-            {(() => {
-              const examLabel = examFilter === 'ALL' ? 'all exams' : examFilter;
-              const modeLabel = modeFilter === 'ALL' ? '' : modeFilter === 'PYQ' ? ' · PYQs only' : ' · Mocks only';
-              return `Showing stats for ${examLabel}${modeLabel}.`;
-            })()}
-          </p>
-          <Button asChild variant="outline" size="sm" className="gap-1.5 h-8 text-xs">
-            <Link to="/mistakes">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-              Mistake &amp; Speed Vault
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </Button>
-        </div>
+        <p className="text-muted-foreground text-sm mb-4">
+          {(() => {
+            const examLabel = examFilter === 'ALL' ? 'all exams' : examFilter;
+            const modeLabel = modeFilter === 'ALL' ? '' : modeFilter === 'PYQ' ? ' · PYQs only' : ' · Mocks only';
+            return `Showing stats for ${examLabel}${modeLabel}.`;
+          })()}
+        </p>
 
-        <BackupNudgeBanner className="mb-4" />
-        <DashboardGoalsStrip className="mb-6" />
+        <DashboardGoalsStrip className="mb-5" />
 
         {stats.totalQuizzes === 0 ? (
           <div className="border border-border rounded-md p-8 text-center">
@@ -531,6 +521,13 @@ function ActiveDashboardPage() {
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
+                <WeakTopicDrillFooter
+                  exam={examFilter === 'ALL' ? undefined : examFilter}
+                  fallbackExam={selectedExam}
+                  subjectFilter={subjectFilter}
+                  weakTopics={chartStats!.weakest5Topics}
+                  results={allResults}
+                />
               </div>
             )}
 

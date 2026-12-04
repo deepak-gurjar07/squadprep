@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, Link, useParams, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Question, QuizResult } from '@/types/exam';
-import { CheckCircle, XCircle, ArrowRight, Sparkles, Loader2, AlertTriangle, ChevronRight, Brain, BarChart3, ListChecks, Trophy, PlaySquare, Heart, RotateCcw } from 'lucide-react';
+import { CheckCircle, XCircle, ArrowRight, Sparkles, Loader2, AlertTriangle, ChevronRight, BarChart3, ListChecks, Trophy, PlaySquare, Heart, RotateCcw } from 'lucide-react';
 import QuizFocusPanel from '@/components/result/QuizFocusPanel';
 import ShareScoreButton from '@/components/result/ShareScoreButton';
 import ExportToRecallButton from '@/components/result/ExportToRecallButton';
@@ -12,9 +12,9 @@ import { GAT_SUBJECT_LABEL } from '@/lib/nda-utils';
 import { useAuth } from '@/context/AuthContext';
 import { useFeatureFlags } from '@/hooks/useFeatureFlags';
 import SEO from '@/components/SEO';
-import BackupNudgeBanner from '@/components/BackupNudgeBanner';
 import { examTypeToSlug, quizConfigToSectionPath } from '@/lib/exam-routing';
 import { encodeQuizConfig } from '@/lib/quiz-url-state';
+import { evaluateSingleAttemptForResult } from '@/lib/cutoffs/historicalCutoffs';
 
 function formatSubjectLabel(subject: string): string {
   return subject === 'GAT' ? GAT_SUBJECT_LABEL : subject;
@@ -238,12 +238,6 @@ export default function ResultPage() {
               />
             )}
             <ExportToRecallButton result={result} />
-            <Button asChild variant="outline" size="sm" className="gap-2">
-              <Link to="/recall" aria-label="Open the Recall flashcard tool">
-                <Brain className="w-4 h-4" />
-                Open Recall
-              </Link>
-            </Button>
           </div>
         </div>
 
@@ -287,6 +281,50 @@ export default function ResultPage() {
                   <p className="text-xs font-medium opacity-80 mt-1 uppercase tracking-wider">{item.label}</p>
                 </div>
               ))}
+            </div>
+          );
+        })()}
+
+        {/* Quiet one-line historical cutoff reference for timed full-length & PYQ papers */}
+        {(() => {
+          const cutoffSummary = evaluateSingleAttemptForResult(result);
+          if (!cutoffSummary) return null;
+          const statusCls =
+            cutoffSummary.status === 'safe'
+              ? 'text-success'
+              : cutoffSummary.status === 'borderline'
+                ? 'text-warning'
+                : 'text-destructive';
+          const Icon =
+            cutoffSummary.status === 'safe'
+              ? CheckCircle
+              : cutoffSummary.status === 'borderline'
+                ? AlertTriangle
+                : XCircle;
+          return (
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2.5 text-xs">
+              <div className="flex items-start sm:items-center gap-2 min-w-0">
+                <Icon className={`w-3.5 h-3.5 mt-0.5 sm:mt-0 shrink-0 ${statusCls}`} />
+                <p className="text-muted-foreground leading-snug tabular-nums">
+                  <span className={`font-semibold ${statusCls}`}>{cutoffSummary.headline}</span>
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span>{cutoffSummary.detail}</span>
+                </p>
+              </div>
+              <Link
+                to={`/exams/${cutoffSummary.examSlug}#cutoffs`}
+                state={{
+                  cutoffPrefill: {
+                    paperKey: cutoffSummary.prefillPaperKey,
+                    score: cutoffSummary.prefillScore,
+                    targetKey: cutoffSummary.prefillTargetKey,
+                  },
+                }}
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline whitespace-nowrap shrink-0 self-end sm:self-auto"
+              >
+                Cutoff checker
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
           );
         })()}
@@ -353,9 +391,7 @@ export default function ResultPage() {
         {/* ── OVERVIEW TAB ── */}
         {tab === 'overview' && (
         <>
-        <BackupNudgeBanner className="mb-6" />
-
-        {/* Per-quiz focus panel or offline backup reminder */}
+        {/* Per-quiz focus panel */}
         {user ? (
           <div className="mb-8">
             <QuizFocusPanel

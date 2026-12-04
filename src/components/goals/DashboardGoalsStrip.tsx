@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarClock, CheckCircle2 } from 'lucide-react';
+import { CalendarClock, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useAttemptHistory } from '@/hooks/useAttemptHistory';
 import { loadRecallState } from '@/lib/recall/store';
@@ -17,8 +17,9 @@ interface DashboardGoalsStripProps {
 }
 
 /**
- * Slim 1-line exam countdown & daily target summary bar for the Dashboard
- * that links straight to the dedicated /goals page without adding clutter.
+ * Calm 1-line Dashboard study strip: combines exam countdown, today's live
+ * progress, and quiet inline links to Goals & Mistake Vault without stacking
+ * multiple banners above the charts.
  */
 export default function DashboardGoalsStrip({ className = '' }: DashboardGoalsStripProps) {
   const { profile } = useAuth();
@@ -66,20 +67,19 @@ export default function DashboardGoalsStrip({ className = '' }: DashboardGoalsSt
       : snap.primaryDaysLeft > 0
         ? `${snap.primaryDaysLeft}d to ${goals.primaryExam.label}`
         : snap.primaryDaysLeft === 0
-          ? `${goals.primaryExam.label} is today!`
-          : `${goals.primaryExam.label} (update date)`;
+          ? `${goals.primaryExam.label} is today`
+          : `${goals.primaryExam.label}`;
 
   return (
-    <Link
-      to="/goals"
-      className={`group flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-xs transition-colors hover:border-primary/40 hover:bg-muted/30 ${className}`}
+    <div
+      className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border/80 bg-muted/25 px-3.5 py-2.5 text-xs ${className}`}
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
         <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-          <CalendarClock className="w-4 h-4 text-primary shrink-0" />
+          <CalendarClock className="w-3.5 h-3.5 text-primary shrink-0" />
           {countdownLabel}
         </span>
-        <span className="text-muted-foreground hidden sm:inline">·</span>
+        <span className="text-muted-foreground/60" aria-hidden="true">·</span>
         <span className="text-muted-foreground">
           Today:{' '}
           <strong className={snap.questionsRemaining === 0 ? 'text-success' : 'text-foreground'}>
@@ -87,8 +87,7 @@ export default function DashboardGoalsStrip({ className = '' }: DashboardGoalsSt
           </strong>
           {goals.dailyRecallTarget > 0 && recallState.cards.length > 0 && (
             <>
-              {' '}
-              ·{' '}
+              {' · '}
               <strong className={snap.recallRemaining === 0 ? 'text-success' : 'text-foreground'}>
                 {snap.todayRecall}/{goals.dailyRecallTarget} Recall
               </strong>
@@ -96,17 +95,22 @@ export default function DashboardGoalsStrip({ className = '' }: DashboardGoalsSt
           )}
         </span>
         {snap.allDailyTargetsMet && (
-          <span className="inline-flex items-center gap-1 text-success font-semibold">
+          <span className="inline-flex items-center gap-1 text-success font-medium">
             <CheckCircle2 className="w-3.5 h-3.5" />
-            Target met
+            Done
           </span>
         )}
       </div>
 
-      <span className="inline-flex items-center gap-1 font-semibold text-primary group-hover:translate-x-0.5 transition-transform shrink-0">
-        Goals &amp; Countdown
-        <ArrowRight className="w-3.5 h-3.5" />
-      </span>
-    </Link>
+      <div className="flex items-center gap-2.5 text-xs font-medium shrink-0">
+        <Link to="/goals" className="text-primary hover:underline">
+          Goals
+        </Link>
+        <span className="text-muted-foreground/50" aria-hidden="true">·</span>
+        <Link to="/mistakes" className="text-primary hover:underline">
+          Mistake Vault
+        </Link>
+      </div>
+    </div>
   );
 }

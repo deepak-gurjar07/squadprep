@@ -274,21 +274,11 @@ export default function MistakesPage() {
       />
       <div className="container mx-auto px-4 max-w-4xl">
         {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Mistake &amp; Speed Vault</h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Every wrong, skipped, and time-consuming question from your local tests—filtered for rapid revision.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button asChild variant="outline" size="sm">
-              <Link to="/dashboard">Dashboard</Link>
-            </Button>
-            <Button asChild variant="outline" size="sm">
-              <Link to="/recall">Open Recall</Link>
-            </Button>
-          </div>
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-foreground">Mistake &amp; Speed Vault</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Every wrong, skipped, and time-consuming question from your local tests—filtered for rapid revision.
+          </p>
         </div>
 
         {results.length === 0 ? (
@@ -395,7 +385,7 @@ export default function MistakesPage() {
                     Exam:
                   </span>
                   <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
-                    {(['ALL', 'CDS', 'NDA', 'AFCAT', 'CAPF'] as const).map((ex) => (
+                    {(['ALL', 'CDS', 'NDA', 'AFCAT'] as const).map((ex) => (
                       <button
                         key={ex}
                         type="button"
@@ -715,49 +705,44 @@ function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: Vault
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
       <div className="p-4 space-y-2.5">
-        {/* Top Metadata + Badges */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        {/* Top Metadata + Quiet Status Indicators */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
             <span className="font-semibold text-foreground">{q.exam}</span>
-            <span className="text-muted-foreground">·</span>
-            <span className="text-muted-foreground">{q.subject}</span>
+            <span aria-hidden="true">·</span>
+            <span>{q.subject}</span>
             {q.topic && (
               <>
-                <span className="text-muted-foreground">·</span>
-                <span className="text-muted-foreground">{q.topic}</span>
+                <span aria-hidden="true">·</span>
+                <span>{q.topic}</span>
               </>
             )}
             {q.pyqYear && (
-              <span className="text-[11px] font-mono text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                PYQ {q.pyqYear}
-              </span>
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono text-[11px]">PYQ {q.pyqYear}</span>
+              </>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2.5 text-[11px] font-semibold">
             {item.wrongCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">
-                <XCircle className="w-3 h-3" />
+              <span className="text-destructive">
                 Wrong{item.wrongCount > 1 ? ` ×${item.wrongCount}` : ''}
               </span>
             )}
             {item.skippedCount > 0 && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                <HelpCircle className="w-3 h-3" />
+              <span className="text-muted-foreground">
                 Skipped{item.skippedCount > 1 ? ` ×${item.skippedCount}` : ''}
               </span>
             )}
             {isSlow && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                <Clock className="w-3 h-3" />
-                Slow · {formatDurationShort(item.maxTimeTaken)}
+              <span className="text-amber-600 dark:text-amber-400">
+                Slow ({formatDurationShort(item.maxTimeTaken)})
               </span>
             )}
             {item.hasRecovered && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-success/30 bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success">
-                <CheckCircle2 className="w-3 h-3" />
-                Fixed later
-              </span>
+              <span className="text-success">Fixed later</span>
             )}
           </div>
         </div>

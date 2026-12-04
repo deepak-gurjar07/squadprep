@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +19,7 @@ import {
   RotateCcw,
   ShieldAlert,
   Trash2,
-  HardDrive,
-  FileEdit,
+  CalendarClock,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import SEO from '@/components/SEO';
@@ -39,6 +39,9 @@ interface LocalGoalPrefs {
   target_academy?: string;
   commission_type?: string;
 }
+
+const PROFILE_TABS = ['backup', 'profile', 'ai'] as const;
+type ProfileTab = (typeof PROFILE_TABS)[number];
 
 function getAcademyDetails(exam: string, service: string, manualAcademy: string): AcademyDetails {
   if (!exam || !service) return { academy: '', commission: '', path: 'Select exam and service above.' };
@@ -71,7 +74,19 @@ export default function ProfilePage() {
     updateLocalProfile,
     setTargetExamPreference,
   } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [stats, setStats] = useState<ProfileStats | null>(null);
+
+  const rawTab = searchParams.get('tab');
+  const activeTab: ProfileTab = (PROFILE_TABS as readonly string[]).includes(rawTab ?? '')
+    ? (rawTab as ProfileTab)
+    : 'backup';
+
+  const setActiveTab = (next: string) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('tab', next);
+    setSearchParams(params, { replace: true });
+  };
 
   const [fullName, setFullName] = useState('');
   const [targetExam, setTargetExam] = useState('');
@@ -154,7 +169,7 @@ export default function ProfilePage() {
         commission_type: details.commission,
       });
       setTargetExamPreference(validExam);
-      setGoalsMessage('Goals saved locally.');
+      setGoalsMessage('Preferences saved locally.');
       setTimeout(() => setGoalsMessage(''), 3000);
     } catch (err) {
       console.error(err);
@@ -223,336 +238,283 @@ export default function ProfilePage() {
     .slice(0, 2) || 'AS';
 
   if (loadingProfile) {
-    return <div className="min-h-screen flex items-center justify-center font-medium">Loading your profile...</div>;
+    return <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">Loading your profile…</div>;
   }
 
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8">
       <SEO
         title="Profile & Backup"
-        description="Manage your display name, target defence exams, and progress backups on SquadPrep."
+        description="Manage your display name, target defence exams, optional AI key, and progress backups on SquadPrep."
         noIndex
       />
-      <div className="container mx-auto px-4 max-w-4xl">
-        <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Profile &amp; Backup</h1>
-            <p className="text-xs text-muted-foreground mt-1">
-              Your profile and study progress are saved privately on your device — no account needed.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link to="/offline-exams">
-                <HardDrive className="w-4 h-4" />
-                Offline Library
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link to="/contribute">
-                <FileEdit className="w-4 h-4" />
-                Add or Fix a Question
-              </Link>
-            </Button>
-          </div>
+      <div className="container mx-auto px-4 max-w-2xl">
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-foreground">Profile &amp; Settings</h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Everything stays private on this device—no account or cloud login needed.
+          </p>
         </div>
 
-        <div className="max-w-2xl mx-auto space-y-6">
-          {/* ─── Backup & Transfer Progress ────── */}
-          <DataBackupPanel onRestored={refreshStats} />
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-3 mb-6">
+            <TabsTrigger value="backup" className="text-xs sm:text-sm">Backup &amp; Data</TabsTrigger>
+            <TabsTrigger value="profile" className="text-xs sm:text-sm">Profile &amp; Exam</TabsTrigger>
+            <TabsTrigger value="ai" className="text-xs sm:text-sm">AI Key (Optional)</TabsTrigger>
+          </TabsList>
 
-          {/* ─── Optional Local AI Key (BYOK) ──── */}
-          <ByokSettingsCard />
+          {/* ─── TAB 1: BACKUP & DATA ───────────────────────────────────────── */}
+          <TabsContent value="backup" className="space-y-6 mt-0">
+            <DataBackupPanel onRestored={refreshStats} />
 
-          {/* ─── Personal Information ─────────────────────────── */}
-          <div className="border border-border rounded-xl p-6 bg-card shadow-sm">
-            <h2 className="text-lg font-semibold border-b border-border/50 pb-3 mb-6">Your Profile</h2>
+            <div className="border border-destructive/30 bg-destructive/5 rounded-xl p-5">
+              <div className="flex items-center gap-2.5 mb-3">
+                <ShieldAlert className="w-4 h-4 text-destructive shrink-0" />
+                <div>
+                  <h2 className="text-sm font-semibold text-foreground">Clear Saved Progress</h2>
+                  <p className="text-xs text-muted-foreground">
+                    Export a backup above first—downloaded question packs stay intact.
+                  </p>
+                </div>
+              </div>
 
-            <div className="flex flex-col sm:flex-row gap-6 items-start">
-              <div className="flex justify-center sm:justify-start w-full sm:w-auto shrink-0">
-                <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center text-3xl font-bold text-primary border-4 border-muted shadow-sm select-none">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <p className="text-xs text-muted-foreground">
+                  Deletes test history, bookmarks, folders, and streak from this device.
+                </p>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10 shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1.5" />
+                      Clear Progress
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Clear all local progress?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This permanently removes your attempts, bookmarks, and streak from this device unless you have exported a backup JSON file.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={clearLocalProgress}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                      >
+                        Clear Progress
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* ─── TAB 2: PROFILE & EXAM ──────────────────────────────────────── */}
+          <TabsContent value="profile" className="space-y-6 mt-0">
+            {/* Personal Info & Compact Snapshot */}
+            <div className="border border-border rounded-xl p-6 bg-card shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row gap-5 items-start sm:items-center">
+                <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-xl font-bold text-primary border-2 border-muted shrink-0 select-none">
                   {initials}
                 </div>
-              </div>
-
-              <div className="flex-1 space-y-4 w-full min-w-0">
-                <div>
-                  <label className="block text-sm font-medium mb-1 text-foreground">Display Name</label>
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Aspirant"
-                    className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium mb-1 text-muted-foreground">Where Your Data Lives</label>
-                  <input
-                    type="text"
-                    readOnly
-                    value="Saved privately on your device (No cloud account needed)"
-                    className="w-full px-3 py-2 text-sm border border-border rounded-md bg-muted text-muted-foreground cursor-not-allowed opacity-80"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Performance Snapshot row */}
-            <div className="mt-6 bg-background border border-border rounded-lg p-5">
-              <h3 className="text-base font-semibold text-foreground mb-4">Performance Snapshot</h3>
-
-              {!stats ? (
-                <div className="py-4 text-center">
-                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                  <p className="text-xs text-muted-foreground animate-pulse">Loading stats...</p>
-                </div>
-              ) : stats.totalQuizzes === 0 ? (
-                <div className="text-center py-4">
-                  <p className="text-muted-foreground text-sm mb-3">You haven&apos;t taken any tests yet.</p>
-                  <Button asChild size="sm">
-                    <Link to="/exams">Take a Test</Link>
-                  </Button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex justify-between items-center bg-muted/30 p-3 rounded-md">
-                    <span className="text-sm font-medium text-muted-foreground">Total Tests Taken</span>
-                    <span className="text-lg font-bold text-foreground">{stats.totalQuizzes}</span>
-                  </div>
-
-                  <div className="flex justify-between items-center bg-muted/30 p-3 rounded-md">
-                    <span className="text-sm font-medium text-muted-foreground">Overall Accuracy</span>
-                    <span
-                      className={`text-lg font-bold ${
-                        stats.accuracy < 50
-                          ? 'text-destructive'
-                          : stats.accuracy < 70
-                            ? 'text-warning'
-                            : stats.accuracy < 80
-                              ? 'text-blue-500'
-                              : 'text-success'
-                      }`}
-                    >
-                      {stats.accuracy}%
-                    </span>
-                  </div>
-
-                  <div className="sm:col-span-2">
-                    <Button asChild variant="outline" className="w-full">
-                      <Link to="/dashboard">View Full Dashboard</Link>
+                <div className="flex-1 w-full min-w-0 space-y-2">
+                  <label htmlFor="profile-display-name" className="block text-xs font-medium text-muted-foreground">
+                    Display Name
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      id="profile-display-name"
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Aspirant"
+                      className="flex-1 px-3 py-2 text-sm border border-border rounded-md bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+                    />
+                    <Button onClick={savePersonalInfo} disabled={isSavingProfile} size="sm" className="shrink-0">
+                      {isSavingProfile ? 'Saving…' : 'Save'}
                     </Button>
                   </div>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 mt-6 pt-4 border-t border-border/50">
-              <Button onClick={savePersonalInfo} disabled={isSavingProfile} className="min-w-[140px]">
-                {isSavingProfile ? 'Saving...' : 'Save Profile'}
-              </Button>
-              {profileMessage && (
-                <span className={`text-sm font-medium ${profileMessage.includes('Failed') ? 'text-destructive' : 'text-success'}`}>
-                  {profileMessage}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* ─── Goal Tracking & Service Selection ────────────── */}
-          <div className="border border-border rounded-xl p-6 bg-card shadow-sm">
-            <h2 className="text-lg font-semibold border-b pb-3 mb-4 flex justify-between items-center">
-              <span>Goal Tracking &amp; Service Selection</span>
-            </h2>
-
-            <div className="space-y-5">
-              <div>
-                <label className="block text-sm font-medium mb-1">Target Exam</label>
-                <select
-                  value={targetExam}
-                  onChange={(e) => handleExamChange(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                >
-                  <option value="">Select Target Exam...</option>
-                  <option value="CDS">CDS</option>
-                  <option value="NDA">NDA</option>
-                  <option value="AFCAT">AFCAT</option>
-                  <option value="CAPF">CAPF</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium mb-1">Target Service</label>
-                <select
-                  value={targetService}
-                  onChange={(e) => setTargetService(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background focus:ring-2 focus:ring-primary/20 outline-none transition-all"
-                >
-                  <option value="">Select Target Service...</option>
-                  {targetExam === 'NDA' && (
-                    <>
-                      <option value="Army">Army</option>
-                      <option value="Navy">Navy / NA</option>
-                      <option value="Air Force">Air Force</option>
-                    </>
-                  )}
-                  {targetExam === 'CDS' && (
-                    <>
-                      <option value="Army">Army</option>
-                      <option value="Navy">Navy</option>
-                      <option value="Air Force">Air Force</option>
-                    </>
-                  )}
-                  {targetExam === 'AFCAT' && <option value="Air Force">Air Force</option>}
-                  {targetExam === 'CAPF' && <option value="CAPF">CAPF (AC)</option>}
-                </select>
-              </div>
-
-              {targetExam === 'CDS' && targetService === 'Army' && (
-                <div className="pt-2">
-                  <label className="block text-sm font-medium mb-2">Target Academy</label>
-                  <div className="flex gap-6 items-center">
-                    <label className="flex items-center gap-2 text-sm cursor-pointer group">
-                      <input
-                        type="radio"
-                        name="academyChoice"
-                        value="IMA"
-                        checked={selectedAcademyChoice === 'IMA'}
-                        onChange={(e) => setSelectedAcademyChoice(e.target.value)}
-                        className="accent-primary w-4 h-4"
-                      />
-                      <span className="group-hover:text-primary transition-colors">IMA (Indian Military Academy)</span>
-                    </label>
-                    <label className="flex items-center gap-2 text-sm cursor-pointer group">
-                      <input
-                        type="radio"
-                        name="academyChoice"
-                        value="OTA"
-                        checked={selectedAcademyChoice === 'OTA'}
-                        onChange={(e) => setSelectedAcademyChoice(e.target.value)}
-                        className="accent-primary w-4 h-4"
-                      />
-                      <span className="group-hover:text-primary transition-colors">OTA (Officers Training Academy)</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              {details.academy && (
-                <div className="mt-4 grid grid-cols-2 gap-4">
-                  <div className="border border-green-500/20 bg-green-500/5 rounded-md p-3">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-green-600 mb-1 block">
-                      Assigned Academy
-                    </span>
-                    <p className="text-sm font-semibold text-foreground/90">{details.academy}</p>
-                  </div>
-                  <div className="border border-blue-500/20 bg-blue-500/5 rounded-md p-3">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-1 block">
-                      Commission Type
-                    </span>
-                    <p className="text-sm font-semibold text-foreground/90">
-                      {details.commission === 'PC' ? 'Permanent Commission (PC)' : 'Short Service Commission (SSC)'}
+                  {profileMessage && (
+                    <p className={`text-xs font-medium ${profileMessage.includes('Failed') ? 'text-destructive' : 'text-success'}`}>
+                      {profileMessage}
                     </p>
+                  )}
+                </div>
+              </div>
+
+              {stats && (
+                <div className="pt-4 border-t border-border/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div className="flex items-center gap-4">
+                    <span className="text-muted-foreground">
+                      Tests Taken: <strong className="text-foreground">{stats.totalQuizzes}</strong>
+                    </span>
+                    <span className="text-muted-foreground/50">·</span>
+                    <span className="text-muted-foreground">
+                      Overall Accuracy:{' '}
+                      <strong className="text-foreground">
+                        {stats.totalQuizzes > 0 ? `${stats.accuracy}%` : '—'}
+                      </strong>
+                    </span>
                   </div>
+                  <Link to="/dashboard" className="font-medium text-primary hover:underline">
+                    View Dashboard →
+                  </Link>
                 </div>
               )}
-
-              <div className="border-l-4 border-primary bg-primary/5 rounded-r-md p-4 flex flex-col justify-center min-h-[60px]">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-primary/80 mb-1">
-                  Expected Training Path
-                </span>
-                <p className="text-sm font-semibold text-foreground/90">{details.path}</p>
-              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 mt-6 pt-4 border-t border-border/50">
-              <Button onClick={saveGoals} disabled={isSavingGoals || isResetting} className="min-w-[140px]">
-                {isSavingGoals ? 'Saving...' : 'Save Goals'}
-              </Button>
-
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    disabled={isSavingGoals || isResetting}
-                    className="text-muted-foreground hover:text-destructive hover:border-destructive/30"
-                  >
-                    <RotateCcw className="w-4 h-4 mr-2" />
-                    {isResetting ? 'Resetting...' : 'Reset Preferences'}
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Reset exam preferences?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This will clear your target exam, service, and academy. Your test history and bookmarks are not affected.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={resetPreferences}>Reset</AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-
-              {goalsMessage && (
-                <span className={`text-sm font-medium ${goalsMessage.includes('Failed') ? 'text-destructive' : 'text-success'}`}>
-                  {goalsMessage}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* ─── Danger Zone ─────────────────────────────────── */}
-          <div className="border border-destructive/40 bg-destructive/5 rounded-xl p-6 shadow-sm">
-            <div className="flex items-center gap-3 mb-4">
-              <ShieldAlert className="w-5 h-5 text-destructive shrink-0" />
-              <div>
-                <h2 className="text-lg font-semibold text-foreground">Danger Zone</h2>
-                <p className="text-xs text-muted-foreground">
-                  Export a backup above before clearing local progress.
-                </p>
+            {/* Service & Academy Preferences */}
+            <div className="border border-border rounded-xl p-6 bg-card shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/60">
+                <h2 className="text-base font-semibold text-foreground">Target Service &amp; Academy</h2>
+                <Link
+                  to="/goals"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                >
+                  <CalendarClock className="w-3.5 h-3.5" />
+                  Exam Countdown &amp; Daily Goals →
+                </Link>
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-lg bg-background border border-border">
-              <div>
-                <p className="text-sm font-medium text-foreground">Clear saved progress</p>
-                <p className="text-xs text-muted-foreground">
-                  Deletes test history, bookmarks, folders, and streak from this device (downloaded question packs stay intact).
-                </p>
-              </div>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10"
-                  >
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Clear Progress
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>Clear all local progress?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      This permanently removes your attempts, bookmarks, and streak from this device unless you have exported a backup JSON file.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction
-                      onClick={clearLocalProgress}
-                      className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1">Target Exam</label>
+                    <select
+                      value={targetExam}
+                      onChange={(e) => handleExamChange(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background focus:ring-2 focus:ring-primary/20 outline-none"
                     >
-                      Clear Progress
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
+                      <option value="">Select Target Exam…</option>
+                      <option value="CDS">CDS</option>
+                      <option value="NDA">NDA</option>
+                      <option value="AFCAT">AFCAT</option>
+                      <option value="CAPF">CAPF</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1">Target Service</label>
+                    <select
+                      value={targetService}
+                      onChange={(e) => setTargetService(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background focus:ring-2 focus:ring-primary/20 outline-none"
+                    >
+                      <option value="">Select Target Service…</option>
+                      {targetExam === 'NDA' && (
+                        <>
+                          <option value="Army">Army</option>
+                          <option value="Navy">Navy / NA</option>
+                          <option value="Air Force">Air Force</option>
+                        </>
+                      )}
+                      {targetExam === 'CDS' && (
+                        <>
+                          <option value="Army">Army</option>
+                          <option value="Navy">Navy</option>
+                          <option value="Air Force">Air Force</option>
+                        </>
+                      )}
+                      {targetExam === 'AFCAT' && <option value="Air Force">Air Force</option>}
+                      {targetExam === 'CAPF' && <option value="CAPF">CAPF (AC)</option>}
+                    </select>
+                  </div>
+                </div>
+
+                {targetExam === 'CDS' && targetService === 'Army' && (
+                  <div className="pt-1">
+                    <label className="block text-xs font-medium text-muted-foreground mb-2">Target Academy</label>
+                    <div className="flex flex-wrap gap-5 items-center">
+                      <label className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                          type="radio"
+                          name="academyChoice"
+                          value="IMA"
+                          checked={selectedAcademyChoice === 'IMA'}
+                          onChange={(e) => setSelectedAcademyChoice(e.target.value)}
+                          className="accent-primary w-4 h-4"
+                        />
+                        <span>IMA (Indian Military Academy)</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-sm cursor-pointer">
+                        <input
+                          type="radio"
+                          name="academyChoice"
+                          value="OTA"
+                          checked={selectedAcademyChoice === 'OTA'}
+                          onChange={(e) => setSelectedAcademyChoice(e.target.value)}
+                          className="accent-primary w-4 h-4"
+                        />
+                        <span>OTA (Officers Training Academy)</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                {details.academy && (
+                  <div className="rounded-lg border border-border bg-muted/25 p-3.5 space-y-1 text-xs">
+                    <p className="font-semibold text-foreground">
+                      {details.academy}{' '}
+                      <span className="font-normal text-muted-foreground">
+                        · {details.commission === 'PC' ? 'Permanent Commission (PC)' : 'Short Service Commission (SSC)'}
+                      </span>
+                    </p>
+                    <p className="text-muted-foreground">{details.path}</p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-border/50">
+                <Button onClick={saveGoals} disabled={isSavingGoals || isResetting} size="sm">
+                  {isSavingGoals ? 'Saving…' : 'Save Preferences'}
+                </Button>
+
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={isSavingGoals || isResetting}
+                      className="text-muted-foreground hover:text-destructive"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+                      {isResetting ? 'Resetting…' : 'Reset'}
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Reset exam preferences?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        This clears your target exam, service, and academy. Your test history and bookmarks stay untouched.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogAction onClick={resetPreferences}>Reset</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+
+                {goalsMessage && (
+                  <span className={`text-xs font-medium ${goalsMessage.includes('Failed') ? 'text-destructive' : 'text-success'}`}>
+                    {goalsMessage}
+                  </span>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
+          </TabsContent>
+
+          {/* ─── TAB 3: OPTIONAL LOCAL AI KEY (BYOK) ────────────────────────── */}
+          <TabsContent value="ai" className="mt-0">
+            <ByokSettingsCard />
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );

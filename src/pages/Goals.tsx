@@ -274,9 +274,6 @@ export default function GoalsPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Button asChild variant="outline" size="sm">
-              <Link to="/dashboard">Dashboard</Link>
-            </Button>
             <Button asChild size="sm" className="bg-cta text-cta-foreground hover:bg-cta/90 gap-1.5">
               <Link to={primaryExamPath}>
                 Practice {goals.primaryExam.exam}
