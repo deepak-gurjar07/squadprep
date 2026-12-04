@@ -21,6 +21,7 @@ import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
 import Bookmarks from "./pages/Bookmarks";
 import Mistakes from "./pages/Mistakes";
+import Goals from "./pages/Goals";
 import NotFound from "./pages/NotFound";
 import About from "./pages/About";
 import PrivacyPolicy from "./pages/PrivacyPolicy";
@@ -160,6 +161,14 @@ export default function App() {
                           element={
                             <ProtectedRoute>
                               <Mistakes />
+                            </ProtectedRoute>
+                          }
+                        />
+                        <Route
+                          path="/goals"
+                          element={
+                            <ProtectedRoute>
+                              <Goals />
                             </ProtectedRoute>
                           }
                         />

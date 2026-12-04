@@ -44,6 +44,12 @@ export const NOTIFICATION_CATEGORIES: Record<NotificationType, NotificationCateg
     railClass: 'border-l-amber-500',
     pillClass: 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300',
   },
+  goal_reminder: {
+    label: 'Daily goal',
+    description: 'Daily study target and exam countdown nudges',
+    railClass: 'border-l-indigo-500',
+    pillClass: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300',
+  },
 };
 
 export const NOTIFICATION_TYPE_ORDER = Object.keys(

@@ -28,6 +28,7 @@ import TimeEfficiency from '@/components/dashboard/TimeEfficiency';
 import ImprovementHotspots from '@/components/dashboard/ImprovementHotspots';
 import SmartInsights from '@/components/dashboard/SmartInsights';
 import BackupNudgeBanner from '@/components/BackupNudgeBanner';
+import DashboardGoalsStrip from '@/components/goals/DashboardGoalsStrip';
 
 // ─────────────────────────────────────────────────────────
 // Performance badge
@@ -241,7 +242,8 @@ function ActiveDashboardPage() {
           </Button>
         </div>
 
-        <BackupNudgeBanner className="mb-6" />
+        <BackupNudgeBanner className="mb-4" />
+        <DashboardGoalsStrip className="mb-6" />
 
         {stats.totalQuizzes === 0 ? (
           <div className="border border-border rounded-md p-8 text-center">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { db } from '@/lib/offline/db';
 import { getBackupHealth } from '@/lib/offline/storageHealth';
+import { getGoalBellReminder, GOALS_UPDATED_EVENT } from '@/lib/goals/studyGoals';
 import { compareNotificationsByStatusAndTime } from '@/lib/notification-display';
 
 export type NotificationType =
@@ -10,7 +11,8 @@ export type NotificationType =
   | 'mock'
   | 'streak'
   | 'report_resolved'
-  | 'backup_reminder';
+  | 'backup_reminder'
+  | 'goal_reminder';
 
 export interface AppNotification {
   id: string;
@@ -82,7 +84,25 @@ export function useNotificationStore() {
       // ignore IndexedDB errors
     }
 
-    // 2. Daily Study Streak Reminder
+    // 2. Daily Study Goal Reminder (clears automatically once today's target is met)
+    try {
+      const goalReminder = await getGoalBellReminder(today);
+      if (goalReminder) {
+        localNotifs.push({
+          id: goalReminder.id,
+          type: 'goal_reminder',
+          title: goalReminder.title,
+          subtitle: goalReminder.subtitle,
+          href: goalReminder.href,
+          createdAt: new Date().toISOString(),
+          isRead: readIds.has(goalReminder.id),
+        });
+      }
+    } catch {
+      // ignore
+    }
+
+    // 3. Daily Study Streak Reminder
     try {
       const raw = localStorage.getItem(`sp_streak_${user.id}`);
       if (raw) {
@@ -124,12 +144,16 @@ export function useNotificationStore() {
     window.addEventListener('squadprep:data-restored', onRefresh);
     window.addEventListener('squadprep:streak-updated', onRefresh);
     window.addEventListener('squadprep:attempt-saved', onRefresh);
+    window.addEventListener(GOALS_UPDATED_EVENT, onRefresh);
+    window.addEventListener('recall:changed', onRefresh);
     window.addEventListener('focus', onRefresh);
     return () => {
       window.removeEventListener('squadprep:backup-updated', onRefresh);
       window.removeEventListener('squadprep:data-restored', onRefresh);
       window.removeEventListener('squadprep:streak-updated', onRefresh);
       window.removeEventListener('squadprep:attempt-saved', onRefresh);
+      window.removeEventListener(GOALS_UPDATED_EVENT, onRefresh);
+      window.removeEventListener('recall:changed', onRefresh);
       window.removeEventListener('focus', onRefresh);
     };
   }, [rebuildLocalNotifications]);

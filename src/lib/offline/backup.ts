@@ -15,6 +15,7 @@ import { markBackupCompleted } from './storageHealth';
 import { loadRecallState, persistRecallState } from '@/lib/recall/store';
 import { smartMerge as smartMergeRecall } from '@/lib/recall/merge';
 import type { RecallData } from '@/lib/recall/types';
+import { getStudyGoals, sanitizeStudyGoals, type StudyGoalsConfig } from '@/lib/goals/studyGoals';
 import type { QuizResult } from '@/types/exam';
 
 export const BACKUP_SCHEMA_VERSION = 1;
@@ -28,6 +29,7 @@ export interface SquadPrepBackupPayload {
   streakDates: string[];
   profile: LocalProfile;
   syncConfig?: GitHubSyncConfig;
+  studyGoals?: StudyGoalsConfig;
 }
 
 export interface SquadPrepBackupFile {
@@ -66,7 +68,7 @@ export interface BackupImportPreview {
 }
 
 export async function buildBackupObject(): Promise<SquadPrepBackupFile> {
-  const [attempts, bookmarks, bookmarkFolders, drafts, profile, streakDates, syncConfig] =
+  const [attempts, bookmarks, bookmarkFolders, drafts, profile, streakDates, syncConfig, studyGoals] =
     await Promise.all([
       db.attempts.toArray(),
       db.bookmarks.toArray(),
@@ -75,6 +77,7 @@ export async function buildBackupObject(): Promise<SquadPrepBackupFile> {
       getLocalProfile(),
       getMeta<string[]>('streakDates', []),
       getSyncConfig(),
+      getStudyGoals(),
     ]);
 
   const recall = loadRecallState();
@@ -88,6 +91,7 @@ export async function buildBackupObject(): Promise<SquadPrepBackupFile> {
     streakDates,
     profile,
     syncConfig,
+    studyGoals,
   };
 
   const payloadJson = JSON.stringify(payload);
@@ -302,6 +306,7 @@ export async function applyBackupImport(
         await setMeta('streakDates', Array.from(new Set(incomingStreak)).sort());
         if (payload.profile) await setMeta('localProfile', payload.profile);
         if (payload.syncConfig) await setMeta('syncConfig', payload.syncConfig);
+        if (payload.studyGoals) await setMeta('studyGoals', sanitizeStudyGoals(payload.studyGoals));
       } else {
         // Smart Merge
         const existingAttemptIds = new Set((await db.attempts.toArray()).map((a) => a.id));
@@ -351,6 +356,14 @@ export async function applyBackupImport(
         const localStreak = await getMeta<string[]>('streakDates', []);
         const mergedStreak = Array.from(new Set([...localStreak, ...incomingStreak])).sort();
         await setMeta('streakDates', mergedStreak);
+
+        if (payload.studyGoals) {
+          const localGoals = await getMeta<StudyGoalsConfig | null>('studyGoals', null);
+          const incomingGoals = sanitizeStudyGoals(payload.studyGoals);
+          if (!localGoals || (Date.parse(incomingGoals.updatedAt) || 0) > (Date.parse(localGoals.updatedAt) || 0)) {
+            await setMeta('studyGoals', incomingGoals);
+          }
+        }
       }
     },
   );
@@ -378,8 +391,12 @@ export async function applyBackupImport(
     // ignore quota
   }
 
+  // Refresh local goals cache so synchronous readers reflect restored goals
+  await getStudyGoals();
+
   window.dispatchEvent(new CustomEvent('squadprep:data-restored'));
   window.dispatchEvent(new CustomEvent('squadprep:streak-updated'));
+  window.dispatchEvent(new CustomEvent('squadprep:goals-updated'));
 
   return { attemptsAdded, bookmarksMerged, draftsMerged };
 }

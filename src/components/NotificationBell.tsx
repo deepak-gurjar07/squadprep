@@ -147,6 +147,35 @@ export default function NotificationBell() {
                           </button>
                         </div>
                       )}
+                      {notification.type === 'goal_reminder' && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              markRead(notification.id);
+                              setOpen(false);
+                              navigate('/exams');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                          >
+                            Start Practice
+                            <ArrowRight className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              markRead(notification.id);
+                              setOpen(false);
+                              navigate('/goals');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                          >
+                            View Goals
+                          </button>
+                        </div>
+                      )}
                       <div className="mt-1.5 flex items-center gap-2">
                         <p className="text-xs text-muted-foreground/60">
                           {relativeNotificationTime(notification.createdAt)}
