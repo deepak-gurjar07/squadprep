@@ -697,16 +697,6 @@ export function computeDashboardStats(
     })
     .sort((a, b) => a.subject.localeCompare(b.subject) || a.name.localeCompare(b.name));
 
-  let percentile = 'N/A';
-  if (totalAttempted >= 20) {
-    if (accuracy >= 85) percentile = 'Top 1%';
-    else if (accuracy >= 75) percentile = 'Top 5%';
-    else if (accuracy >= 65) percentile = 'Top 15%';
-    else if (accuracy >= 55) percentile = 'Top 30%';
-    else if (accuracy >= 40) percentile = 'Top 50%';
-    else percentile = 'Bottom 50%';
-  }
-
   return {
     totalAttempted,
     totalCorrect,
@@ -726,7 +716,6 @@ export function computeDashboardStats(
       name: diff,
       ...stats,
     })),
-    percentile,
     allQuizzes: results,
     deadTimeSeconds,
     deadTimeTimedQuizCount,

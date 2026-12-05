@@ -546,9 +546,9 @@ export default function SmartInsights({
       // CAPF AC Paper I is "General Ability & Intelligence".
       const SUBJECTS_FOR_EXAM: Record<string, string[]> = {
         CDS:   ['English', 'General Knowledge', 'Elementary Mathematics'],
-        NDA:   ['English', 'General Knowledge', 'Mathematics'],
-        AFCAT: ['English', 'General Knowledge'],
-        CAPF:  ['English', 'General Knowledge'],
+        NDA:   ['Mathematics', 'GAT'],
+        AFCAT: ['English', 'General Knowledge', 'Mathematics', 'Reasoning'],
+        CAPF:  ['General Ability & Intelligence'],
       };
       // Determine the user's primary exam: most-attempted exam in their history.
       const examCounts = new Map<string, number>();
@@ -726,9 +726,40 @@ export default function SmartInsights({
     );
   }
 
-  // No rule fired
+  // No high-threshold rule fired yet — keep the section visible with a clear baseline summary
   if (insights.length === 0) {
-    return null;
+    const lowestTopic = stats.weakTopic;
+    return (
+      <div className="bg-card text-card-foreground p-4 sm:p-6 rounded-xl shadow-sm border border-border">
+        <div className="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
+          <div className="flex items-baseline gap-2">
+            <Sparkles className="w-4 h-4 text-amber-500" />
+            <h2 className="text-lg font-semibold text-foreground">What to focus on</h2>
+          </div>
+          <span className="text-[11px] text-muted-foreground">
+            Based on {stats.totalAttempted.toLocaleString()} questions across {stats.totalQuizzes}{' '}
+            {stats.totalQuizzes === 1 ? 'quiz' : 'quizzes'}
+          </span>
+        </div>
+        <div className="flex items-start gap-3 p-3 rounded-md bg-muted/30 border-l-4 border-l-indigo-500">
+          <div className="shrink-0 w-8 h-8 rounded-md flex items-center justify-center bg-indigo-500/10">
+            <Lightbulb className="w-4 h-4 text-indigo-500" />
+          </div>
+          <p className="text-sm text-foreground leading-relaxed pt-1">
+            {lowestTopic ? (
+              <>
+                No major red flags yet — your early baseline is <strong>{stats.accuracy}%</strong>.{' '}
+                <strong>{splitName(lowestTopic.name).display}</strong> ({lowestTopic.accuracy}% over {lowestTopic.attempted} Qs) is your lowest topic so far; take a few more quizzes to unlock deeper trend and weakness insights.
+              </>
+            ) : (
+              <>
+                No major red flags yet — your baseline accuracy is <strong>{stats.accuracy}%</strong>. Complete a few more quizzes across topics to unlock deeper weakness, speed, and trend insights.
+              </>
+            )}
+          </p>
+        </div>
+      </div>
+    );
   }
 
   return (

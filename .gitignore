@@ -19,5 +19,6 @@ scripts/export-supabase.*
 
 # Editor & local agent metadata
 .aistudio/
+public/assets/aistudio/
 .antigravity/
 .vscode/

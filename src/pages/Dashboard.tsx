@@ -276,7 +276,7 @@ function ActiveDashboardPage() {
               </div>
             )}
         {/* ── Overall Stats Grid ── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 sm:gap-4 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
           {[
             { label: 'Questions Attempted', value: stats.totalAttempted, color: 'bg-primary/5 border-primary/20 text-primary' },
             {
@@ -289,7 +289,6 @@ function ActiveDashboardPage() {
               color: 'bg-accent/10 border-accent/20 text-foreground'
             },
             { label: 'Tests Taken', value: stats.totalQuizzes, color: 'bg-amber-500/5 border-amber-500/20 text-amber-600 dark:text-amber-400' },
-            { label: 'Percentile Rank', value: stats.percentile, color: 'bg-indigo-500/5 border-indigo-500/20 text-indigo-600 dark:text-indigo-400' },
             (() => {
               const avgSec = stats.deadTimeTimedQuizCount > 0
                 ? Math.round(stats.deadTimeSeconds / stats.deadTimeTimedQuizCount)
@@ -304,9 +303,6 @@ function ActiveDashboardPage() {
             <div key={i} className={`border rounded-xl p-4 text-center shadow-sm relative ${item.color}`}>
               <p className="text-2xl font-bold">{item.value}</p>
               <p className="text-xs font-medium opacity-80 mt-1 uppercase tracking-wider">{item.label}</p>
-              {item.label === 'Percentile Rank' && (
-                <p className="text-[9px] opacity-60 absolute bottom-1 w-full left-0 text-center">Based on registered users</p>
-              )}
               {item.label === 'Avg Dead Time' && (
                 <p className="text-[9px] opacity-60 absolute bottom-1 w-full left-0 text-center">
                   Total: {Math.floor(stats.deadTimeSeconds / 60)}m {stats.deadTimeSeconds % 60}s
