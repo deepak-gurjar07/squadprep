@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Plus,
@@ -13,11 +13,11 @@ import {
   FileEdit,
   Eye,
   Save,
-  MessageSquarePlus,
   ChevronDown,
   ExternalLink,
   ImagePlus,
   FileStack,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -43,6 +43,16 @@ import {
   validatePackPayload,
   validateQuestionPayload,
 } from '@/lib/offline/schema';
+import {
+  compressImageFileToDataUrl,
+  isEmbeddedDataImage,
+} from '@/lib/contribute/imageUpload';
+import {
+  getOptionImageUrl,
+  getStemImageUrls,
+  getTransformedImageUrl,
+  onTransformError,
+} from '@/lib/question-images';
 import type { Difficulty, ExamType, GatPart, Subject } from '@/types/exam';
 import { isGatSubject } from '@/lib/nda-utils';
 import { toast } from 'sonner';
@@ -58,7 +68,7 @@ const SUBJECTS_BY_EXAM: Record<ExamType, Subject[]> = {
 
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'exam-level'];
 const GITHUB_REPO_URL = 'https://github.com/deepak-gurjar07/squadprep';
-const GITHUB_NEW_ISSUE_URL = `${GITHUB_REPO_URL}/issues/new`;
+const GITHUB_UPLOAD_PR_URL = `${GITHUB_REPO_URL}/upload/main/public/pyq-static/2026-08-17/papers`;
 
 function createEmptyDraft(exam: ExamType = 'CDS'): LocalQuestionDraft {
   const now = new Date().toISOString();
@@ -86,6 +96,9 @@ function createEmptyDraft(exam: ExamType = 'CDS'): LocalQuestionDraft {
     options: ['', '', '', ''],
     correctAnswer: 0,
     explanation: '',
+    image_url: null,
+    question_image_urls: null,
+    option_image_urls: null,
     contributorNote: '',
     createdAt: now,
     updatedAt: now,
@@ -93,6 +106,10 @@ function createEmptyDraft(exam: ExamType = 'CDS'): LocalQuestionDraft {
 }
 
 function draftToCanonicalQuestion(draft: LocalQuestionDraft) {
+  const stemImages = getStemImageUrls(draft);
+  const hasOptionImages = Array.isArray(draft.option_image_urls)
+    ? draft.option_image_urls.some((u) => typeof u === 'string' && u.trim().length > 0)
+    : false;
   return {
     id: draft.sourceQuestionId || draft.draftId,
     questionCode: draft.questionCode.trim() || undefined,
@@ -104,6 +121,11 @@ function draftToCanonicalQuestion(draft: LocalQuestionDraft) {
     subtopic: draft.subtopic.trim() || null,
     difficulty: draft.difficulty,
     passage: draft.passage.trim() || null,
+    image_url: stemImages[0] ?? null,
+    question_image_urls: stemImages.length > 0 ? stemImages : null,
+    option_image_urls: hasOptionImages
+      ? draft.options.map((_, idx) => draft.option_image_urls?.[idx] ?? null)
+      : null,
     question: draft.question.trim(),
     options: draft.options.map((o) => o.trim()),
     correctAnswer: draft.correctAnswer,
@@ -157,9 +179,12 @@ export default function ContributePage() {
     sha256: string;
     count: number;
     manifestSnippet: string;
+    openedPrUpload: boolean;
   } | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const stemImageInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadDrafts = useCallback(async () => {
     const rows = await db.drafts.orderBy('updatedAt').reverse().toArray();
@@ -198,6 +223,8 @@ export default function ContributePage() {
       correctAnswer: q.correctAnswer ?? 0,
       explanation: q.explanation || '',
       image_url: q.image_url ?? null,
+      question_image_urls: q.question_image_urls ?? (q.image_url ? [q.image_url] : null),
+      option_image_urls: q.option_image_urls ?? null,
       contributorNote: '',
       sourceQuestionId: q.id,
       createdAt: now,
@@ -254,6 +281,91 @@ export default function ContributePage() {
       const next: [string, string, string, string] = [...prev.options] as [string, string, string, string];
       next[index] = value;
       return { ...prev, options: next, updatedAt: new Date().toISOString() };
+    });
+    setDirty(true);
+  };
+
+  const handleUploadStemImages = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploadingSlot('stem');
+    try {
+      const existing = getStemImageUrls(activeDraft);
+      const added: string[] = [];
+      let totalKb = 0;
+      for (const file of Array.from(files)) {
+        const res = await compressImageFileToDataUrl(file, 1200);
+        added.push(res.dataUrl);
+        totalKb += res.sizeKb;
+      }
+      const combined = [...existing, ...added];
+      setActiveDraft((prev) => ({
+        ...prev,
+        image_url: combined[0] ?? null,
+        question_image_urls: combined,
+        updatedAt: new Date().toISOString(),
+      }));
+      setDirty(true);
+      toast.success(`Attached ${added.length} diagram${added.length === 1 ? '' : 's'} (${totalKb} KB).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach image.');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveStemImage = (removeIdx: number) => {
+    setActiveDraft((prev) => {
+      const next = getStemImageUrls(prev).filter((_, i) => i !== removeIdx);
+      return {
+        ...prev,
+        image_url: next[0] ?? null,
+        question_image_urls: next.length > 0 ? next : null,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    setDirty(true);
+  };
+
+  const handleUploadOptionImage = async (optIdx: number, files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    setUploadingSlot(`opt-${optIdx}`);
+    try {
+      const res = await compressImageFileToDataUrl(file, 600);
+      setActiveDraft((prev) => {
+        const nextOptImgs: (string | null)[] = Array.from(
+          { length: prev.options.length },
+          (_, i) => prev.option_image_urls?.[i] ?? null,
+        );
+        nextOptImgs[optIdx] = res.dataUrl;
+        return {
+          ...prev,
+          option_image_urls: nextOptImgs,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      setDirty(true);
+      toast.success(`Attached Option ${String.fromCharCode(65 + optIdx)} image (${res.sizeKb} KB).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach option image.');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveOptionImage = (optIdx: number) => {
+    setActiveDraft((prev) => {
+      const nextOptImgs: (string | null)[] = Array.from(
+        { length: prev.options.length },
+        (_, i) => prev.option_image_urls?.[i] ?? null,
+      );
+      nextOptImgs[optIdx] = null;
+      const anyRemaining = nextOptImgs.some((u) => typeof u === 'string' && u.trim().length > 0);
+      return {
+        ...prev,
+        option_image_urls: anyRemaining ? nextOptImgs : null,
+        updatedAt: new Date().toISOString(),
+      };
     });
     setDirty(true);
   };
@@ -322,7 +434,7 @@ export default function ContributePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forkOpen]);
 
-  const handleExportPrJson = async () => {
+  const buildAndDownloadSinglePack = async (openPrUploadPage: boolean) => {
     // Save active draft first if dirty
     let workingDrafts = drafts;
     if (dirty) {
@@ -378,6 +490,16 @@ export default function ContributePage() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
+    if (openPrUploadPage) {
+      const link = document.createElement('a');
+      link.href = GITHUB_UPLOAD_PR_URL;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
     const subjectCounts: Record<string, number> = {};
     canonicalQuestions.forEach((q) => {
       subjectCounts[q.subject] = (subjectCounts[q.subject] || 0) + 1;
@@ -406,66 +528,21 @@ export default function ContributePage() {
       sha256,
       count: canonicalQuestions.length,
       manifestSnippet,
+      openedPrUpload: openPrUploadPage,
     });
-    toast.success(`Downloaded question file (${canonicalQuestions.length} question${canonicalQuestions.length === 1 ? '' : 's'}).`);
+    toast.success(
+      openPrUploadPage
+        ? 'Downloaded question file & opened GitHub PR upload — drop the .json file and tap Propose changes!'
+        : `Downloaded question file (${canonicalQuestions.length} question${canonicalQuestions.length === 1 ? '' : 's'}).`,
+    );
   };
 
-  const handleSubmitViaGithubIssue = () => {
-    const canonical = draftToCanonicalQuestion(activeDraft);
-    const check = validateQuestionPayload(canonical);
-    if (!check.valid) {
-      const first = check.issues[0];
-      toast.error(`Please finish the Quick Check first: ${formatFriendlyValidationIssue(first)}`);
-      return;
-    }
+  const handleExportPrJson = () => {
+    void buildAndDownloadSinglePack(false);
+  };
 
-    const code =
-      activeDraft.questionCode.trim() ||
-      activeDraft.sourceQuestionId ||
-      activeDraft.draftId;
-    const title = `[Question Contribution] ${activeDraft.exam} - ${activeDraft.subject}: ${code}`;
-
-    const bodyParts: string[] = [];
-    const note = activeDraft.contributorNote?.trim();
-    if (note) {
-      bodyParts.push('### Note from Contributor', '', note, '');
-    }
-    bodyParts.push(
-      '### Question Details',
-      '',
-      '```json',
-      JSON.stringify(canonical, null, 2),
-      '```',
-      '',
-      '---',
-      '_Need to attach a diagram or photo? Paste, drag, or upload the picture directly into this box before tapping Submit._',
-    );
-
-    const params = new URLSearchParams({
-      title,
-      body: bodyParts.join('\n'),
-    });
-    const issueUrl = `${GITHUB_NEW_ISSUE_URL}?${params.toString()}`;
-
-    const a = document.createElement('a');
-    a.href = issueUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-
-    if (dirty) {
-      const saved: LocalQuestionDraft = {
-        ...activeDraft,
-        updatedAt: new Date().toISOString(),
-      };
-      setActiveDraft(saved);
-      setDirty(false);
-      void db.drafts.put(saved).then(() => loadDrafts());
-    }
-
-    toast.success('Opened a pre-filled form on GitHub — just tap Submit!');
+  const handleUploadViaGithubPr = () => {
+    void buildAndDownloadSinglePack(true);
   };
 
   const toggleSelectDraft = (draftId: string) => {
@@ -537,18 +614,19 @@ export default function ContributePage() {
                   New Draft
                 </Button>
                 <Button type="button" variant="outline" size="sm" onClick={handleExportPrJson} className="gap-1.5">
-                  <GitPullRequest className="w-4 h-4" />
-                  Download Question File (.json)
+                  <Download className="w-4 h-4" />
+                  Download File (.json)
                   {selectedIds.size > 0 && ` (${selectedIds.size})`}
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={handleSubmitViaGithubIssue}
+                  onClick={handleUploadViaGithubPr}
                   className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
                 >
-                  <MessageSquarePlus className="w-4 h-4" />
-                  Send Question to Team (1-Tap)
+                  <GitPullRequest className="w-4 h-4" />
+                  Upload as Pull Request
+                  {selectedIds.size > 0 && ` (${selectedIds.size})`}
                 </Button>
               </div>
             </div>
@@ -563,10 +641,10 @@ export default function ContributePage() {
           >
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-semibold text-foreground">
-                📱 How to Send a Question from Your Phone (No Coding Needed)
+                How to Contribute a Question or Fix a Mistake (Direct PR — No Coding Needed)
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                No laptop or tech skills required — contribute a question or fix a mistake in under a minute.
+                Attach diagrams right here, then drop the single <span className="font-mono">.json</span> file onto GitHub to open a Pull Request.
               </p>
             </div>
             <ChevronDown
@@ -578,60 +656,29 @@ export default function ContributePage() {
 
           {guideOpen && (
             <div className="border-t border-border/60 px-4 sm:px-5 py-4 space-y-4 text-xs sm:text-sm text-foreground">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Option 1 */}
-                <div className="rounded-lg border border-cta/30 bg-cta/5 p-4 space-y-2">
-                  <p className="font-semibold text-foreground">
-                    Option 1 (Easiest — 1 Tap)
-                  </p>
-                  <ol className="list-decimal pl-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
-                    <li>
-                      Fill in the form below until <span className="font-medium text-foreground">Quick Check Before Sending</span> turns green.
-                    </li>
-                    <li>
-                      Tap <span className="font-semibold text-foreground">Send Question to Team (1-Tap)</span> at the top of the page.
-                    </li>
-                    <li>
-                      Sign in to a free GitHub account on your phone and tap <span className="font-semibold text-foreground">Submit new issue</span> — everything is already filled in, and we&apos;ll review and add it to the app for everyone.
-                    </li>
-                  </ol>
-                </div>
-
-                {/* Option 2 */}
-                <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-2">
-                  <p className="font-semibold text-foreground">
-                    Option 2 (Upload the File from Your Phone)
-                  </p>
-                  <ol className="list-decimal pl-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
-                    <li>
-                      Tap <span className="font-semibold text-foreground">Download Question File (.json)</span> to save the file on your phone.
-                    </li>
-                    <li>
-                      Open{' '}
-                      <a
-                        href={GITHUB_REPO_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
-                      >
-                        github.com/deepak-gurjar07/squadprep
-                        <ExternalLink className="w-3 h-3" />
-                      </a>{' '}
-                      in your phone&apos;s browser.
-                    </li>
-                    <li>
-                      Tap <span className="font-semibold text-foreground">Add file → Upload files</span>, choose the <span className="font-mono text-foreground">.json</span> file you saved, and tap <span className="font-semibold text-foreground">Propose changes</span> — we&apos;ll review and add it to the app for everyone.
-                    </li>
-                  </ol>
-                </div>
+              <div className="rounded-lg border border-cta/30 bg-cta/5 p-4 space-y-2">
+                <p className="font-semibold text-foreground">
+                  3 Quick Steps (Works on Phone &amp; Laptop)
+                </p>
+                <ol className="list-decimal pl-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+                  <li>
+                    Fill in the question below (or tap <span className="font-medium text-foreground">Edit an Existing Question</span> to fix a typo) until <span className="font-medium text-foreground">Ready to Send!</span> turns green.
+                  </li>
+                  <li>
+                    Tap <span className="font-semibold text-foreground">Upload as Pull Request</span> — this downloads your <span className="font-mono text-foreground">.json</span> file and opens GitHub&apos;s papers upload page directly.
+                  </li>
+                  <li>
+                    Drop that file into GitHub and tap <span className="font-semibold text-foreground">Propose changes → Create Pull Request</span>. Once merged, SquadPrep automatically extracts images, updates subject packs, and publishes live!
+                  </li>
+                </ol>
               </div>
 
               {/* Diagram / Image Attachment Tip */}
               <div className="rounded-lg border border-primary/20 bg-primary/5 p-3.5 flex items-start gap-2.5 text-xs text-muted-foreground leading-relaxed">
                 <ImagePlus className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                 <p>
-                  <span className="font-semibold text-foreground">Need to include a diagram or photo?</span>{' '}
-                  Use Option 1 (<span className="font-medium text-foreground">Send Question to Team (1-Tap)</span>). Once the pre-filled page opens, paste, drag, or tap the photo upload button inside the message box to attach a picture from your phone gallery — we&apos;ll add it to the question for you.
+                  <span className="font-semibold text-foreground">Diagrams &amp; Figure Options Built-In:</span>{' '}
+                  Use <span className="font-medium text-foreground">Upload Question Diagram</span> or the <span className="font-medium text-foreground">Image</span> button next to any option A–D below. Images are compressed into your <span className="font-mono">.json</span> file automatically and hosted cleanly when your PR is merged.
                 </p>
               </div>
             </div>
@@ -938,11 +985,37 @@ export default function ContributePage() {
               />
             </div>
 
-            {/* Question Text */}
+            {/* Question Text + Diagram Upload */}
             <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">
-                Question Text * (for math, wrap formulas in $...$, e.g. $x^2 + y^2 = r^2$)
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block text-xs font-medium text-muted-foreground">
+                  Question Text * (wrap math in $...$)
+                </label>
+                <div>
+                  <input
+                    ref={stemImageInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    multiple
+                    onChange={(e) => {
+                      void handleUploadStemImages(e.target.files);
+                      e.target.value = '';
+                    }}
+                    className="hidden"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={uploadingSlot !== null}
+                    onClick={() => stemImageInputRef.current?.click()}
+                    className="h-7 px-2 text-xs gap-1"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                    {uploadingSlot === 'stem' ? 'Compressing...' : 'Upload Question Diagram'}
+                  </Button>
+                </div>
+              </div>
               <textarea
                 rows={3}
                 value={activeDraft.question}
@@ -950,35 +1023,110 @@ export default function ContributePage() {
                 placeholder="Type the full question here..."
                 className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
               />
+              {getStemImageUrls(activeDraft).length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {getStemImageUrls(activeDraft).map((imgUrl, imgIdx) => (
+                    <div
+                      key={imgIdx}
+                      className="relative rounded-md border border-border bg-white p-1"
+                    >
+                      <img
+                        src={getTransformedImageUrl(imgUrl, 400)}
+                        onError={onTransformError}
+                        alt={`Question diagram ${imgIdx + 1}`}
+                        className="h-20 w-auto max-w-[180px] object-contain rounded"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveStemImage(imgIdx)}
+                        aria-label={`Remove diagram ${imgIdx + 1}`}
+                        className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:opacity-90"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Options */}
+            {/* Options + Per-Option Image Upload */}
             <div className="space-y-2">
               <label className="block text-xs font-medium text-muted-foreground">
-                Answer Options * (select the circle next to the correct answer)
+                Answer Options * (select correct answer — attach images for figure options)
               </label>
-              {activeDraft.options.map((opt, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="correctAnswer"
-                    checked={activeDraft.correctAnswer === idx}
-                    onChange={() => updateField('correctAnswer', idx)}
-                    className="accent-primary w-4 h-4 shrink-0"
-                    aria-label={`Mark option ${String.fromCharCode(65 + idx)} as correct`}
-                  />
-                  <span className="text-xs font-semibold text-muted-foreground w-5">
-                    {String.fromCharCode(65 + idx)}.
-                  </span>
-                  <input
-                    type="text"
-                    value={opt}
-                    onChange={(e) => updateOption(idx, e.target.value)}
-                    placeholder={`Option ${String.fromCharCode(65 + idx)}`}
-                    className="flex-1 px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
-                  />
-                </div>
-              ))}
+              {activeDraft.options.map((opt, idx) => {
+                const optImg = getOptionImageUrl(activeDraft, idx);
+                const optLetter = String.fromCharCode(65 + idx);
+                const optInputId = `single-opt-img-${idx}`;
+                return (
+                  <div key={idx} className="space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name="correctAnswer"
+                        checked={activeDraft.correctAnswer === idx}
+                        onChange={() => updateField('correctAnswer', idx)}
+                        className="accent-primary w-4 h-4 shrink-0"
+                        aria-label={`Mark option ${optLetter} as correct`}
+                      />
+                      <span className="text-xs font-semibold text-muted-foreground w-5">
+                        {optLetter}.
+                      </span>
+                      <input
+                        type="text"
+                        value={opt}
+                        onChange={(e) => updateOption(idx, e.target.value)}
+                        placeholder={optImg ? `Optional caption for Option ${optLetter}` : `Option ${optLetter}`}
+                        className="flex-1 px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
+                      />
+                      <input
+                        id={optInputId}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                        onChange={(e) => {
+                          void handleUploadOptionImage(idx, e.target.files);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                      <label
+                        htmlFor={optInputId}
+                        title={`Upload image for Option ${optLetter}`}
+                        className="inline-flex items-center justify-center h-8 px-2 rounded-md border border-border bg-background hover:bg-muted text-xs text-muted-foreground hover:text-foreground cursor-pointer shrink-0 gap-1"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                        <span className="hidden sm:inline">
+                          {uploadingSlot === `opt-${idx}` ? '...' : optImg ? 'Replace' : 'Image'}
+                        </span>
+                      </label>
+                    </div>
+                    {optImg && (
+                      <div className="pl-11 flex items-center gap-2">
+                        <div className="relative rounded border border-border bg-white p-1">
+                          <img
+                            src={getTransformedImageUrl(optImg, 300)}
+                            onError={onTransformError}
+                            alt={`Option ${optLetter} diagram`}
+                            className="h-14 w-auto max-w-[140px] object-contain rounded"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveOptionImage(idx)}
+                            aria-label={`Remove Option ${optLetter} image`}
+                            className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:opacity-90"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                        <span className="text-[11px] text-muted-foreground">
+                          {isEmbeddedDataImage(optImg) ? 'Embedded image (auto-hosted on merge)' : optImg}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Explanation */}
@@ -1032,7 +1180,7 @@ export default function ContributePage() {
               </div>
               {validation.valid ? (
                 <p className="text-xs text-muted-foreground">
-                  Everything looks complete. Tap <span className="font-semibold text-foreground">Send Question to Team (1-Tap)</span> above to share it with us.
+                  Everything looks complete. Tap <span className="font-semibold text-foreground">Upload as Pull Request</span> above to submit directly.
                 </p>
               ) : (
                 <ul className="space-y-1 text-xs text-amber-800 dark:text-amber-300 list-disc pl-4">
@@ -1065,29 +1213,56 @@ export default function ContributePage() {
               <div className="text-sm font-medium text-foreground leading-relaxed">
                 {activeDraft.question.trim() ? (
                   <LatexRenderer content={activeDraft.question} />
-                ) : (
+                ) : getStemImageUrls(activeDraft).length > 0 ? null : (
                   <span className="text-muted-foreground italic">
                     Type your question to see how it will look in an exam...
                   </span>
                 )}
               </div>
 
+              {getStemImageUrls(activeDraft).length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {getStemImageUrls(activeDraft).map((imgUrl, idx) => (
+                    <img
+                      key={idx}
+                      src={getTransformedImageUrl(imgUrl, 600)}
+                      onError={onTransformError}
+                      alt={`Question diagram ${idx + 1}`}
+                      className="max-h-40 max-w-full rounded border border-border bg-white p-1"
+                    />
+                  ))}
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 {activeDraft.options.map((opt, idx) => {
                   const isAns = idx === activeDraft.correctAnswer;
+                  const optImg = getOptionImageUrl(activeDraft, idx);
                   return (
                     <div
                       key={idx}
-                      className={`exam-text px-3 py-2 rounded-md border text-xs flex items-start gap-2 ${
+                      className={`exam-text px-3 py-2 rounded-md border text-xs flex flex-wrap items-center gap-2 ${
                         isAns
                           ? 'border-success bg-success/10 text-foreground font-medium'
                           : 'border-border bg-background text-muted-foreground'
                       }`}
                     >
                       <span className="font-semibold shrink-0">{String.fromCharCode(65 + idx)}.</span>
-                      <span className="flex-1">
-                        {opt.trim() ? <LatexRenderer content={opt} as="span" /> : <span className="italic opacity-60">Empty option</span>}
-                      </span>
+                      {optImg && (
+                        <img
+                          src={getTransformedImageUrl(optImg, 400)}
+                          onError={onTransformError}
+                          alt={`Option ${String.fromCharCode(65 + idx)}`}
+                          className="max-h-20 w-auto object-contain rounded border border-border bg-white p-0.5"
+                        />
+                      )}
+                      {opt.trim() ? (
+                        <span className="flex-1">
+                          <LatexRenderer content={opt} as="span" />
+                        </span>
+                      ) : !optImg ? (
+                        <span className="italic opacity-60">Empty option</span>
+                      ) : null}
                     </div>
                   );
                 })}
@@ -1175,8 +1350,10 @@ export default function ContributePage() {
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Download className="w-5 h-5 text-success" />
-              Question File Downloaded
+              <GitPullRequest className="w-5 h-5 text-success" />
+              {prExportModal?.openedPrUpload
+                ? 'Almost Done — Drop Your File to Open a PR'
+                : 'Question File Downloaded'}
             </DialogTitle>
             <DialogDescription>
               Saved <span className="font-mono text-foreground">{prExportModal?.filename}</span> ({prExportModal?.count} question{prExportModal?.count === 1 ? '' : 's'}) to your device.
@@ -1187,24 +1364,44 @@ export default function ContributePage() {
             <div className="space-y-4 text-xs">
               <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground leading-relaxed">
                 <li>
-                  Open{' '}
-                  <a
-                    href={GITHUB_REPO_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-primary hover:underline"
-                  >
-                    github.com/deepak-gurjar07/squadprep
-                  </a>{' '}
-                  and sign in to a free GitHub account.
+                  {prExportModal.openedPrUpload ? (
+                    <>In the GitHub upload tab that just opened, sign in if prompted.</>
+                  ) : (
+                    <>
+                      Open the{' '}
+                      <a
+                        href={GITHUB_UPLOAD_PR_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary hover:underline inline-flex items-center gap-0.5"
+                      >
+                        GitHub Papers Upload Page
+                        <ExternalLink className="w-3 h-3" />
+                      </a>{' '}
+                      and sign in if prompted.
+                    </>
+                  )}
                 </li>
                 <li>
-                  Tap <span className="font-semibold text-foreground">Add file → Upload files</span> and pick <span className="font-mono text-foreground">{prExportModal.filename}</span> from your device.
+                  Drag &amp; drop <span className="font-mono text-foreground">{prExportModal.filename}</span> into the upload box (any uploaded diagrams are already packed inside).
                 </li>
                 <li>
-                  Tap <span className="font-semibold text-foreground">Propose changes</span> — we&apos;ll review and add it to the app for everyone.
+                  Choose <span className="font-semibold text-foreground">Create a new branch / Propose changes</span> → tap <span className="font-semibold text-foreground">Create Pull Request</span>. Once merged, it publishes automatically!
                 </li>
               </ol>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={GITHUB_UPLOAD_PR_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-cta text-cta-foreground font-medium hover:bg-cta/90 transition-colors"
+                >
+                  <GitPullRequest className="w-3.5 h-3.5" />
+                  Open GitHub PR Upload Page
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
 
               <details className="rounded-lg border border-border bg-muted/20 p-3">
                 <summary className="cursor-pointer font-semibold text-foreground">

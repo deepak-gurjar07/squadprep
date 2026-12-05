@@ -89,6 +89,8 @@ export interface LocalQuestionDraft {
   correctAnswer: number;
   explanation: string;
   image_url?: string | null;
+  question_image_urls?: string[] | null;
+  option_image_urls?: (string | null)[] | null;
   contributorNote?: string;
   sourceQuestionId?: string;
   createdAt: string;

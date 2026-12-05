@@ -65,7 +65,26 @@ function resolvePackPath(fileField) {
   return candidatePublic;
 }
 
-function validateQuestion(q, idx, label) {
+const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml);base64,([A-Za-z0-9+/=\s]+)$/i;
+const MAX_INLINE_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB per embedded diagram
+
+function validateImageField(value, fieldName, prefix) {
+  if (typeof value !== 'string' || value.trim().length === 0) return;
+  const trimmed = value.trim();
+  if (trimmed.startsWith('data:')) {
+    const match = trimmed.match(DATA_IMAGE_RE);
+    if (!match) {
+      fail(`${prefix}: invalid data URI in '${fieldName}' (only png/jpg/webp/gif/svg images are allowed)`);
+      return;
+    }
+    const approxBytes = Math.floor((match[2].replace(/\s+/g, '').length * 3) / 4);
+    if (approxBytes > MAX_INLINE_IMAGE_BYTES) {
+      fail(`${prefix}: '${fieldName}' image exceeds 2 MB limit (${Math.round(approxBytes / 1024)} KB)`);
+    }
+  }
+}
+
+function validateQuestion(q, idx, label, isPendingPr = false) {
   const prefix = `${label} -> questions[${idx}]`;
   if (!q || typeof q !== 'object') {
     fail(`${prefix}: must be an object`);
@@ -86,12 +105,39 @@ function validateQuestion(q, idx, label) {
   if (q.difficulty != null && !VALID_DIFFICULTIES.has(q.difficulty)) {
     fail(`${prefix}: invalid difficulty '${q.difficulty}'`);
   }
-  if (typeof q.question !== 'string' || q.question.trim().length < 2) {
-    fail(`${prefix}: missing or too-short 'question' stem`);
+
+  const hasStemImage = Boolean(
+    (typeof q.image_url === 'string' && q.image_url.trim().length > 0) ||
+      (Array.isArray(q.question_image_urls) &&
+        q.question_image_urls.some((u) => typeof u === 'string' && u.trim().length > 0)),
+  );
+  if ((typeof q.question !== 'string' || q.question.trim().length < 2) && !hasStemImage) {
+    fail(`${prefix}: missing or too-short 'question' stem (and no diagram image provided)`);
   }
+
+  validateImageField(q.image_url, 'image_url', prefix);
+  validateImageField(q.passage_image_url, 'passage_image_url', prefix);
+  validateImageField(q.explanation_image_url, 'explanation_image_url', prefix);
+  if (Array.isArray(q.question_image_urls)) {
+    q.question_image_urls.forEach((u, i) => validateImageField(u, `question_image_urls[${i}]`, prefix));
+  }
+  if (Array.isArray(q.option_image_urls)) {
+    q.option_image_urls.forEach((u, i) => validateImageField(u, `option_image_urls[${i}]`, prefix));
+  }
+
   if (!Array.isArray(q.options) || q.options.length < 2 || q.options.length > 6) {
     fail(`${prefix}: 'options' must be an array of 2–6 items`);
   } else {
+    if (isPendingPr) {
+      q.options.forEach((opt, optIdx) => {
+        const hasText = typeof opt === 'string' && opt.trim().length > 0;
+        const optImg = Array.isArray(q.option_image_urls) ? q.option_image_urls[optIdx] : null;
+        const hasOptImg = typeof optImg === 'string' && optImg.trim().length > 0;
+        if (!hasText && !hasOptImg && !hasStemImage) {
+          fail(`${prefix}: option[${optIdx}] is empty (needs text or option_image_urls[${optIdx}])`);
+        }
+      });
+    }
     if (
       typeof q.correctAnswer !== 'number' ||
       !Number.isInteger(q.correctAnswer) ||
@@ -144,7 +190,7 @@ function validatePackEntry(entry, kind) {
 
   const seenIds = new Set();
   parsed.questions.forEach((q, idx) => {
-    validateQuestion(q, idx, label);
+    validateQuestion(q, idx, label, false);
     if (q?.id) {
       if (seenIds.has(q.id)) {
         fail(`${label}: duplicate question id '${q.id}'`);
@@ -154,6 +200,41 @@ function validatePackEntry(entry, kind) {
   });
 
   return parsed.questions.length;
+}
+
+function validatePendingPaperFile(filePath, filename) {
+  const label = `pending-pr:${filename}`;
+  let parsed;
+  try {
+    parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch (err) {
+    fail(`${label}: invalid JSON (${err.message})`);
+    return 0;
+  }
+
+  const questions = Array.isArray(parsed)
+    ? parsed
+    : Array.isArray(parsed?.questions)
+      ? parsed.questions
+      : null;
+
+  if (!questions || questions.length === 0) {
+    fail(`${label}: must contain a non-empty 'questions' array`);
+    return 0;
+  }
+
+  const seenIds = new Set();
+  questions.forEach((q, idx) => {
+    validateQuestion(q, idx, label, true);
+    if (q?.id) {
+      if (seenIds.has(q.id)) {
+        fail(`${label}: duplicate question id '${q.id}'`);
+      }
+      seenIds.add(q.id);
+    }
+  });
+
+  return questions.length;
 }
 
 if (!fs.existsSync(manifestPath)) {
@@ -176,14 +257,32 @@ if (!manifest.schemaVersion || !manifest.snapshotVersion) {
 const papers = Array.isArray(manifest.papers) ? manifest.papers : [];
 const subjects = Array.isArray(manifest.subjects) ? manifest.subjects : [];
 
+const manifestPaperPaths = new Set();
 let paperQuestions = 0;
 for (const p of papers) {
+  const resolved = resolvePackPath(p.file);
+  if (resolved) manifestPaperPaths.add(resolved);
   paperQuestions += validatePackEntry(p, 'paper');
 }
 
 let subjectQuestions = 0;
 for (const s of subjects) {
   subjectQuestions += validatePackEntry(s, 'subject');
+}
+
+// Validate any newly uploaded PR paper packs not yet indexed in manifest.json
+const papersDir = path.join(path.dirname(manifestPath), 'papers');
+let pendingPackCount = 0;
+let pendingQuestionCount = 0;
+if (fs.existsSync(papersDir)) {
+  const filesOnDisk = fs.readdirSync(papersDir).filter((f) => f.endsWith('.json')).sort();
+  for (const filename of filesOnDisk) {
+    const fullPath = path.join(papersDir, filename);
+    if (!manifestPaperPaths.has(fullPath)) {
+      pendingPackCount += 1;
+      pendingQuestionCount += validatePendingPaperFile(fullPath, filename);
+    }
+  }
 }
 
 if (errors.length > 0) {
@@ -198,3 +297,8 @@ if (errors.length > 0) {
 console.log(
   `✅ Validated manifest (${manifest.snapshotVersion}): ${papers.length} paper packs (${paperQuestions} Qs) + ${subjects.length} subject packs (${subjectQuestions} Qs) — all SHA-256 digests and schemas valid.`,
 );
+if (pendingPackCount > 0) {
+  console.log(
+    `📦 Validated ${pendingPackCount} newly uploaded PR paper pack(s) (${pendingQuestionCount} Qs) — ready to auto-rebuild & publish on merge.`,
+  );
+}

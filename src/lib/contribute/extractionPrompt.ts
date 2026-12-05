@@ -214,9 +214,10 @@ ${examSpecificNotes.join('\n')}
 
 DIAGRAM & IMAGE-OPTION RULES:
 - If a question has a figure/diagram in the stem:
-  Set "image_url": "${imageFolder}/${codePrefix}-Q###_q0.png" and "question_image_urls": ["${imageFolder}/${codePrefix}-Q###_q0.png"] (replace ### with the 3-digit question number).
+  Keep all stem text in "question" and set "image_url": null, "question_image_urls": null (you can upload the cropped diagram directly inside SquadPrep's Question Editor after pasting!).
 - If the 4 options themselves are figures/diagrams (common in Non-Verbal Reasoning / Venn Diagrams):
-  Set "options": ["", "", "", ""] and "option_image_urls": ["${imageFolder}/${codePrefix}-Q###_o0.png", "${imageFolder}/${codePrefix}-Q###_o1.png", "${imageFolder}/${codePrefix}-Q###_o2.png", "${imageFolder}/${codePrefix}-Q###_o3.png"].
+  Set "options": ["", "", "", ""] and "option_image_urls": null — SquadPrep's checker will automatically highlight that question so you can upload Option A–D images right inside the editor.
+- If you already have hosted/repo paths, you may set "image_url": "${imageFolder}/<file>.png" or "option_image_urls": ["${imageFolder}/<file>_a.png", ...].
 - For text-only questions, leave all 5 image fields as null.
 
 KATEX MATH FORMATTING RULES:

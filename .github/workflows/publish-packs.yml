@@ -1,0 +1,50 @@
+name: Auto-Rebuild & Publish Question Packs
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'public/pyq-static/**'
+      - 'scripts/rebuild-packs.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-packs-main
+  cancel-in-progress: false
+
+jobs:
+  rebuild-and-publish:
+    name: Extract Diagrams, Rebuild Subject Packs & Update Manifest
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Rebuild packs, extract embedded images & update manifest
+        run: npm run rebuild:packs
+
+      - name: Validate rebuilt packs & SHA-256 manifest
+        run: npm run validate:packs
+
+      - name: Commit & push rebuilt packs if changed
+        run: |
+          if [ -n "$(git status --porcelain public/pyq-static public/question-images)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/pyq-static public/question-images
+            git commit -m "chore(packs): extract diagrams, rebuild subject packs & manifest"
+            git push origin HEAD:main
+          else
+            echo "All packs and manifest are already up to date."
+          fi

@@ -10,13 +10,15 @@ import {
   Eye,
   FileJson,
   FileUp,
+  GitPullRequest,
+  ImagePlus,
   ListChecks,
-  MessageSquarePlus,
   Pencil,
   Plus,
   Sparkles,
   Trash2,
   Wand2,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,6 +37,10 @@ import {
   extractTaxonomyFromManifest,
   type ExamTaxonomyMap,
 } from '@/lib/contribute/extractionPrompt';
+import {
+  compressImageFileToDataUrl,
+  isEmbeddedDataImage,
+} from '@/lib/contribute/imageUpload';
 import {
   getOptionImageUrl,
   getStemImageUrls,
@@ -68,7 +74,7 @@ const ALL_VALID_SUBJECTS = new Set<string>([
 const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'exam-level'];
 const MAX_PACK_QUESTIONS = 150;
 const GITHUB_REPO_URL = 'https://github.com/deepak-gurjar07/squadprep';
-const GITHUB_NEW_ISSUE_URL = `${GITHUB_REPO_URL}/issues/new`;
+const GITHUB_UPLOAD_PR_URL = `${GITHUB_REPO_URL}/upload/main/public/pyq-static/2026-08-17/papers`;
 
 export interface BulkPackMeta {
   exam: ExamType;
@@ -526,20 +532,10 @@ export function PdfToPackGuide({ meta }: { meta: BulkPackMeta }) {
             <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-bold shrink-0">
               3
             </span>
-            <h3 className="text-xs sm:text-sm font-semibold text-foreground">Check, Download &amp; Send</h3>
+            <h3 className="text-xs sm:text-sm font-semibold text-foreground">Attach Diagrams &amp; Open PR</h3>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Paste each batch (or drop your <span className="font-mono text-foreground">.json</span> file) in the validator, fix any flagged questions, then tap <span className="font-semibold text-foreground">Send Pack to Team (1-Tap)</span> or upload directly at{' '}
-            <a
-              href={GITHUB_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
-            >
-              github.com/deepak-gurjar07/squadprep
-              <ExternalLink className="w-3 h-3" />
-            </a>{' '}
-            (<span className="font-medium text-foreground">Add file → Upload files</span>).
+            Paste each batch in the validator, tap <span className="font-semibold text-foreground">Fix</span> on any diagram question to upload stem or option A–D screenshots directly, then tap <span className="font-semibold text-foreground">Upload as Pull Request</span>. Drop the downloaded <span className="font-mono text-foreground">.json</span> file on GitHub and tap <span className="font-semibold text-foreground">Propose changes</span> — once merged, images and subject packs publish automatically!
           </p>
         </div>
       </div>
@@ -596,11 +592,13 @@ export function BulkPaperValidator({
   // Quick-Fix / Preview modal for a single question in the pack
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<NormalizedQuestion | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const stemImageInputRef = useRef<HTMLInputElement | null>(null);
 
   // Checklist filter
   const [showAllQuestions, setShowAllQuestions] = useState(false);
 
-  // Precomputed SHA-256 digest so "Send Pack to Team" stays synchronous for mobile popups
+  // Precomputed SHA-256 digest so "Upload as Pull Request" stays synchronous for mobile popups
   const [packDigest, setPackDigest] = useState<string>('');
 
   // Export success modal
@@ -609,7 +607,7 @@ export function BulkPaperValidator({
     sha256: string;
     count: number;
     manifestSnippet: string;
-    openedIssue: boolean;
+    openedPrUpload: boolean;
   } | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
@@ -845,6 +843,11 @@ export function BulkPaperValidator({
     const withWarningsOnly = checkedQuestions.filter((q) => q.errors.length === 0 && q.warnings.length > 0);
     const fullyValid = checkedQuestions.filter((q) => q.errors.length === 0 && q.warnings.length === 0);
     const letterAnswerCount = checkedQuestions.filter((q) => q.hasLetterAnswer).length;
+    const embeddedImageCount = checkedQuestions.reduce((acc, q) => {
+      const stemCount = getStemImageUrls(q.normalized).filter((u) => isEmbeddedDataImage(u)).length;
+      const optCount = (q.normalized.option_image_urls ?? []).filter((u) => isEmbeddedDataImage(u)).length;
+      return acc + stemCount + optCount;
+    }, 0);
     const subjectCounts: Record<string, number> = {};
     checkedQuestions.forEach((q) => {
       subjectCounts[q.normalized.subject] = (subjectCounts[q.normalized.subject] || 0) + 1;
@@ -868,6 +871,7 @@ export function BulkPaperValidator({
       withWarningsOnly,
       fullyValid,
       letterAnswerCount,
+      embeddedImageCount,
       subjectCounts,
       tooMany,
       invalidYear,
@@ -1013,8 +1017,92 @@ export function BulkPaperValidator({
     setEditForm({ ...target.normalized, options: opts });
   };
 
+  const handleUploadStemImages = async (files: FileList | null) => {
+    if (!files || files.length === 0 || !editForm) return;
+    setUploadingSlot('stem');
+    try {
+      const existing = getStemImageUrls(editForm);
+      const added: string[] = [];
+      let totalKb = 0;
+      for (const file of Array.from(files)) {
+        const res = await compressImageFileToDataUrl(file, 1200);
+        added.push(res.dataUrl);
+        totalKb += res.sizeKb;
+      }
+      const combined = [...existing, ...added];
+      setEditForm((prev) =>
+        prev
+          ? {
+              ...prev,
+              image_url: combined[0] ?? null,
+              question_image_urls: combined,
+            }
+          : prev,
+      );
+      toast.success(
+        `Attached ${added.length} diagram${added.length === 1 ? '' : 's'} (${totalKb} KB).`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach image.');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveStemImage = (removeIdx: number) => {
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      const next = getStemImageUrls(prev).filter((_, i) => i !== removeIdx);
+      return {
+        ...prev,
+        image_url: next[0] ?? null,
+        question_image_urls: next.length > 0 ? next : null,
+      };
+    });
+  };
+
+  const handleUploadOptionImage = async (optIdx: number, files: FileList | null) => {
+    const file = files?.[0];
+    if (!file || !editForm) return;
+    setUploadingSlot(`opt-${optIdx}`);
+    try {
+      const res = await compressImageFileToDataUrl(file, 600);
+      setEditForm((prev) => {
+        if (!prev) return prev;
+        const nextOptImgs: (string | null)[] = Array.from(
+          { length: prev.options.length },
+          (_, i) => prev.option_image_urls?.[i] ?? null,
+        );
+        nextOptImgs[optIdx] = res.dataUrl;
+        return { ...prev, option_image_urls: nextOptImgs };
+      });
+      toast.success(`Attached Option ${String.fromCharCode(65 + optIdx)} image (${res.sizeKb} KB).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach option image.');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveOptionImage = (optIdx: number) => {
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      const nextOptImgs: (string | null)[] = Array.from(
+        { length: prev.options.length },
+        (_, i) => prev.option_image_urls?.[i] ?? null,
+      );
+      nextOptImgs[optIdx] = null;
+      const anyRemaining = nextOptImgs.some((u) => typeof u === 'string' && u.trim().length > 0);
+      return { ...prev, option_image_urls: anyRemaining ? nextOptImgs : null };
+    });
+  };
+
   const handleSaveQuickFix = () => {
     if (editingIndex === null || !editForm) return;
+    const stemImgs = getStemImageUrls(editForm);
+    const hasOptImgs = Array.isArray(editForm.option_image_urls)
+      ? editForm.option_image_urls.some((u) => typeof u === 'string' && u.trim().length > 0)
+      : false;
     const nextItems = [...parsed.items];
     nextItems[editingIndex] = {
       ...nextItems[editingIndex],
@@ -1028,6 +1116,13 @@ export function BulkPaperValidator({
       subtopic: editForm.subtopic?.trim() || null,
       difficulty: editForm.difficulty,
       passage: editForm.passage?.trim() || null,
+      image_url: stemImgs[0] ?? null,
+      question_image_urls: stemImgs.length > 0 ? stemImgs : null,
+      option_image_urls: hasOptImgs
+        ? editForm.options.map((_, i) => editForm.option_image_urls?.[i] ?? null)
+        : null,
+      passage_image_url: editForm.passage_image_url ?? null,
+      explanation_image_url: editForm.explanation_image_url ?? null,
       question: editForm.question.trim(),
       options: editForm.options.map((o) => o.trim()),
       correctAnswer: editForm.correctAnswer,
@@ -1121,7 +1216,7 @@ export function BulkPaperValidator({
       sha256: result.sha256,
       count: result.count,
       manifestSnippet: result.manifestSnippet,
-      openedIssue: false,
+      openedPrUpload: false,
     });
     if (summary.withWarningsOnly.length > 0) {
       toast.warning(
@@ -1132,48 +1227,12 @@ export function BulkPaperValidator({
     }
   };
 
-  const handleSendPackToTeam = () => {
+  const handleUploadAsPr = () => {
     const result = triggerDownloadPack();
     if (!result) return;
 
-    const subjectBreakdown = Object.entries(summary.subjectCounts)
-      .map(([subj, count]) => `- **${subj}**: ${count} questions`)
-      .join('\n');
-
-    const roman = toRomanSession(session);
-    const issueTitle = `[Full Paper Pack] ${exam} ${year}${roman ? ` (${roman})` : ''} — ${result.cleanTitle} (${result.count} Qs)`;
-
-    const issueBody = [
-      '### Full Question Paper Submission',
-      '',
-      `- **Pack Title:** ${result.cleanTitle}`,
-      `- **Exam:** ${exam}`,
-      `- **Year / Session / Paper:** ${year}${roman ? ` · Session ${roman}` : ''} · Paper ${paper}`,
-      `- **Total Questions:** ${result.count}`,
-      `- **Downloaded File:** \`${result.filename}\``,
-      summary.withWarningsOnly.length > 0
-        ? `- **Notes:** ${summary.withWarningsOnly.length} question(s) still need explanations.`
-        : '- **Quality Check:** All questions verified with explanations.',
-      '',
-      '### Subject Breakdown',
-      subjectBreakdown,
-      '',
-      '### Step to Finish (Takes 5 Seconds)',
-      `1. **Attach \`${result.filename}\`** (just downloaded to your device) by dragging it into this box or tapping the upload/paperclip button below.`,
-      '2. Tap **Submit new issue** — our team will review and publish this paper for all aspirants!',
-      '',
-      '---',
-      `<details><summary>Pack Index Details (for maintainers)</summary>\n\n\`\`\`json\n${result.manifestSnippet}\n\`\`\`\n</details>`,
-    ].join('\n');
-
-    const params = new URLSearchParams({
-      title: issueTitle,
-      body: issueBody,
-    });
-    const issueUrl = `${GITHUB_NEW_ISSUE_URL}?${params.toString()}`;
-
     const link = document.createElement('a');
-    link.href = issueUrl;
+    link.href = GITHUB_UPLOAD_PR_URL;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     document.body.appendChild(link);
@@ -1185,9 +1244,9 @@ export function BulkPaperValidator({
       sha256: result.sha256,
       count: result.count,
       manifestSnippet: result.manifestSnippet,
-      openedIssue: true,
+      openedPrUpload: true,
     });
-    toast.success('Downloaded your pack & opened GitHub — attach the .json file and tap Submit!');
+    toast.success('Downloaded pack & opened GitHub PR upload — drop the .json file and tap Propose changes!');
   };
 
   const flaggedQuestions = useMemo(
@@ -1226,17 +1285,17 @@ export function BulkPaperValidator({
             className="gap-1.5"
           >
             <Download className="w-4 h-4" />
-            Download Ready Pack (.json)
+            Download Pack (.json)
           </Button>
           <Button
             type="button"
             size="sm"
-            onClick={handleSendPackToTeam}
+            onClick={handleUploadAsPr}
             disabled={!summary.canExport}
             className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
           >
-            <MessageSquarePlus className="w-4 h-4" />
-            Send Pack to Team (1-Tap)
+            <GitPullRequest className="w-4 h-4" />
+            Upload as Pull Request
           </Button>
         </div>
       </div>
@@ -1590,6 +1649,12 @@ export function BulkPaperValidator({
                       {subj} <span className="font-semibold text-foreground">({count})</span>
                     </span>
                   ))}
+                  {summary.embeddedImageCount > 0 && (
+                    <span className="inline-flex items-center gap-1 text-primary font-medium">
+                      <ImagePlus className="w-3 h-3" />
+                      {summary.embeddedImageCount} uploaded diagram{summary.embeddedImageCount === 1 ? '' : 's'} (auto-hosted on merge)
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -1860,9 +1925,35 @@ export function BulkPaperValidator({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Question Text *
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Question Text *
+                  </label>
+                  <div>
+                    <input
+                      ref={stemImageInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                      multiple
+                      onChange={(e) => {
+                        void handleUploadStemImages(e.target.files);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={uploadingSlot !== null}
+                      onClick={() => stemImageInputRef.current?.click()}
+                      className="h-7 px-2 text-xs gap-1"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                      {uploadingSlot === 'stem' ? 'Compressing...' : 'Upload Question Diagram'}
+                    </Button>
+                  </div>
+                </div>
                 <textarea
                   rows={3}
                   value={editForm.question}
@@ -1871,41 +1962,117 @@ export function BulkPaperValidator({
                   }
                   className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
                 />
+                {getStemImageUrls(editForm).length > 0 && (
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {getStemImageUrls(editForm).map((imgUrl, imgIdx) => (
+                      <div
+                        key={imgIdx}
+                        className="relative group rounded-md border border-border bg-white p-1"
+                      >
+                        <img
+                          src={getTransformedImageUrl(imgUrl, 400)}
+                          onError={onTransformError}
+                          alt={`Stem diagram ${imgIdx + 1}`}
+                          className="h-20 w-auto max-w-[180px] object-contain rounded"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveStemImage(imgIdx)}
+                          aria-label={`Remove diagram ${imgIdx + 1}`}
+                          className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:opacity-90"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
                 <label className="block text-xs font-medium text-muted-foreground">
-                  Answer Options * (select the correct answer)
+                  Answer Options * (select the correct answer — use the image icon for figure options)
                 </label>
-                {editForm.options.map((opt, optIdx) => (
-                  <div key={optIdx} className="flex items-center gap-2">
-                    <input
-                      type="radio"
-                      name="bulkEditCorrect"
-                      checked={editForm.correctAnswer === optIdx}
-                      onChange={() =>
-                        setEditForm((prev) => (prev ? { ...prev, correctAnswer: optIdx } : prev))
-                      }
-                      className="accent-primary w-4 h-4 shrink-0"
-                    />
-                    <span className="text-xs font-semibold text-muted-foreground w-5">
-                      {String.fromCharCode(65 + optIdx)}.
-                    </span>
-                    <input
-                      type="text"
-                      value={opt}
-                      onChange={(e) =>
-                        setEditForm((prev) => {
-                          if (!prev) return prev;
-                          const nextOpts = [...prev.options];
-                          nextOpts[optIdx] = e.target.value;
-                          return { ...prev, options: nextOpts };
-                        })
-                      }
-                      className="flex-1 px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
-                    />
-                  </div>
-                ))}
+                {editForm.options.map((opt, optIdx) => {
+                  const optImg = getOptionImageUrl(editForm, optIdx);
+                  const optLetter = String.fromCharCode(65 + optIdx);
+                  const optInputId = `bulk-opt-img-${optIdx}`;
+                  return (
+                    <div key={optIdx} className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="bulkEditCorrect"
+                          checked={editForm.correctAnswer === optIdx}
+                          onChange={() =>
+                            setEditForm((prev) => (prev ? { ...prev, correctAnswer: optIdx } : prev))
+                          }
+                          className="accent-primary w-4 h-4 shrink-0"
+                        />
+                        <span className="text-xs font-semibold text-muted-foreground w-5">
+                          {optLetter}.
+                        </span>
+                        <input
+                          type="text"
+                          value={opt}
+                          placeholder={optImg ? `Optional caption for Option ${optLetter}` : `Option ${optLetter}`}
+                          onChange={(e) =>
+                            setEditForm((prev) => {
+                              if (!prev) return prev;
+                              const nextOpts = [...prev.options];
+                              nextOpts[optIdx] = e.target.value;
+                              return { ...prev, options: nextOpts };
+                            })
+                          }
+                          className="flex-1 px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
+                        />
+                        <input
+                          id={optInputId}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                          onChange={(e) => {
+                            void handleUploadOptionImage(optIdx, e.target.files);
+                            e.target.value = '';
+                          }}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor={optInputId}
+                          title={`Upload image for Option ${optLetter}`}
+                          className="inline-flex items-center justify-center h-8 px-2 rounded-md border border-border bg-background hover:bg-muted text-xs text-muted-foreground hover:text-foreground cursor-pointer shrink-0 gap-1"
+                        >
+                          <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                          <span className="hidden sm:inline">
+                            {uploadingSlot === `opt-${optIdx}` ? '...' : optImg ? 'Replace' : 'Image'}
+                          </span>
+                        </label>
+                      </div>
+                      {optImg && (
+                        <div className="pl-11 flex items-center gap-2">
+                          <div className="relative rounded border border-border bg-white p-1">
+                            <img
+                              src={getTransformedImageUrl(optImg, 300)}
+                              onError={onTransformError}
+                              alt={`Option ${optLetter} diagram`}
+                              className="h-14 w-auto max-w-[140px] object-contain rounded"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveOptionImage(optIdx)}
+                              aria-label={`Remove Option ${optLetter} image`}
+                              className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:opacity-90"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <span className="text-[11px] text-muted-foreground">
+                            {isEmbeddedDataImage(optImg) ? 'Embedded image (auto-hosted on merge)' : optImg}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               <div>
@@ -1942,7 +2109,11 @@ export function BulkPaperValidator({
                           alt={`Question diagram ${idx + 1}`}
                           className="max-h-36 max-w-full rounded border border-border bg-white p-1"
                         />
-                        <p className="text-[10px] font-mono text-muted-foreground break-all">{imgUrl}</p>
+                        <p className="text-[10px] font-mono text-muted-foreground break-all">
+                          {isEmbeddedDataImage(imgUrl)
+                            ? 'Embedded diagram (auto-hosted on merge)'
+                            : imgUrl}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -2010,9 +2181,9 @@ export function BulkPaperValidator({
         <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Download className="w-5 h-5 text-success" />
-              {exportModal?.openedIssue
-                ? 'Almost Done — Attach Your Pack on GitHub'
+              <GitPullRequest className="w-5 h-5 text-success" />
+              {exportModal?.openedPrUpload
+                ? 'Almost Done — Drop Your Pack to Open a PR'
                 : 'Ready Pack Downloaded'}
             </DialogTitle>
             <DialogDescription>
@@ -2023,40 +2194,46 @@ export function BulkPaperValidator({
 
           {exportModal && (
             <div className="space-y-4 text-xs">
-              {exportModal.openedIssue ? (
-                <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground leading-relaxed">
-                  <li>
-                    In the GitHub tab that just opened, sign in to your free GitHub account if asked.
-                  </li>
-                  <li>
-                    Drag <span className="font-mono text-foreground">{exportModal.filename}</span> into the message box (or tap the upload/paperclip button on your phone) to attach the full paper.
-                  </li>
-                  <li>
-                    Tap <span className="font-semibold text-foreground">Submit new issue</span> — we&apos;ll verify and publish the paper for everyone!
-                  </li>
-                </ol>
-              ) : (
-                <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground leading-relaxed">
-                  <li>
-                    Open{' '}
-                    <a
-                      href={GITHUB_REPO_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-medium text-primary hover:underline"
-                    >
-                      github.com/deepak-gurjar07/squadprep
-                    </a>{' '}
-                    and sign in to a free GitHub account.
-                  </li>
-                  <li>
-                    Tap <span className="font-semibold text-foreground">Add file → Upload files</span> and select <span className="font-mono text-foreground">{exportModal.filename}</span> from your device.
-                  </li>
-                  <li>
-                    Tap <span className="font-semibold text-foreground">Propose changes</span> — we&apos;ll review and add the full paper to SquadPrep!
-                  </li>
-                </ol>
-              )}
+              <ol className="list-decimal pl-5 space-y-1.5 text-muted-foreground leading-relaxed">
+                <li>
+                  {exportModal.openedPrUpload ? (
+                    <>In the GitHub upload tab that just opened, sign in if prompted.</>
+                  ) : (
+                    <>
+                      Open the{' '}
+                      <a
+                        href={GITHUB_UPLOAD_PR_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-primary hover:underline inline-flex items-center gap-0.5"
+                      >
+                        GitHub Papers Upload Page
+                        <ExternalLink className="w-3 h-3" />
+                      </a>{' '}
+                      and sign in if prompted.
+                    </>
+                  )}
+                </li>
+                <li>
+                  Drag &amp; drop <span className="font-mono text-foreground">{exportModal.filename}</span> into the upload box (any diagrams you uploaded are already packed inside!).
+                </li>
+                <li>
+                  Choose <span className="font-semibold text-foreground">Create a new branch / Propose changes</span> → tap <span className="font-semibold text-foreground">Create Pull Request</span>. Once merged, SquadPrep automatically extracts images, rebuilds subject packs, and publishes live!
+                </li>
+              </ol>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={GITHUB_UPLOAD_PR_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-cta text-cta-foreground font-medium hover:bg-cta/90 transition-colors"
+                >
+                  <GitPullRequest className="w-3.5 h-3.5" />
+                  Open GitHub PR Upload Page
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
 
               <details className="rounded-lg border border-border bg-muted/20 p-3">
                 <summary className="cursor-pointer font-semibold text-foreground">
