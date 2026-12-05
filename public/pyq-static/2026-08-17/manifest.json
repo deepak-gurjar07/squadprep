@@ -51,8 +51,8 @@
         "Reasoning": 25
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-2-paper-2.9f378114fb80.json",
-      "sha256": "9f378114fb8043f932f692f69e859503c9f2e9870e032830cfaf89f907a545c3"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-2-paper-2.7bf8e000710a.json",
+      "sha256": "7bf8e000710a5fb1a578f804144252136f71395dbf19bdb6f6c29587c24442bb"
     },
     {
       "id": "AFCAT-2026-1-1",
@@ -73,8 +73,8 @@
         "Reasoning": 25
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.4b6dad73f731.json",
-      "sha256": "4b6dad73f731d85d1c45ed5768446eba5bbf176c3221bd0021303dd091860fd6"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.3c3d8717e72e.json",
+      "sha256": "3c3d8717e72e4eef523fb79336bb64c10728a70ab0e7d38e9ccc6e20c611bd21"
     },
     {
       "id": "AFCAT-2025-2-2",
@@ -95,8 +95,8 @@
         "Reasoning": 24
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2025-session-2-paper-2.65673b770bfd.json",
-      "sha256": "65673b770bfd4170cdb317d14540d38dba536ff844b9bdb90433266cee9ad50a"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2025-session-2-paper-2.643caa902078.json",
+      "sha256": "643caa90207890b715874169ecc769b587a044825a8eeff5f884764e228edf45"
     },
     {
       "id": "AFCAT-2025-1-1",
@@ -117,8 +117,8 @@
         "Reasoning": 26
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2025-session-1-paper-1.29421abf4e35.json",
-      "sha256": "29421abf4e351f7164c9cd4ee3200e559fcd78e35e1983b7117bb26756361480"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2025-session-1-paper-1.4aa1f0e0164f.json",
+      "sha256": "4aa1f0e0164ff00ef1888805358bedb5554c19bba3f88075c33dc5bb5facb2bb"
     },
     {
       "id": "AFCAT-2024-2-1",
@@ -139,8 +139,8 @@
         "Reasoning": 25
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2024-session-2-paper-1.6853d443d667.json",
-      "sha256": "6853d443d6670185cb03933b0f815e62617e0c8663842254dad6b369a545bf71"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2024-session-2-paper-1.4db5ed20d671.json",
+      "sha256": "4db5ed20d671d8396e3d1185e7a7e9609db6a1f1fb03de545a3a9284413237d9"
     },
     {
       "id": "AFCAT-2024-1-1",
@@ -161,8 +161,8 @@
         "Reasoning": 27
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2024-session-1-paper-1.3a8b2d2c8ae4.json",
-      "sha256": "3a8b2d2c8ae4f325b24e63872c9e47af80767eab76a17922e3a9d5585ed3ef5a"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2024-session-1-paper-1.99ceeaf5a044.json",
+      "sha256": "99ceeaf5a04458b15d79d866df3dd753be549b966d9d665716c83c8e5be1fcd9"
     },
     {
       "id": "AFCAT-2023-2-1",
@@ -183,8 +183,8 @@
         "Reasoning": 28
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-2-paper-1.d1fbd060c835.json",
-      "sha256": "d1fbd060c835cc018100e75a21182f9eadf473a9680285839237a988c7ff2291"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-2-paper-1.4ced50686a09.json",
+      "sha256": "4ced50686a09317142a97cbde945f0adfeec0b53ff0a3da0035685b934d7df8e"
     },
     {
       "id": "AFCAT-2023-1-1",
@@ -205,8 +205,8 @@
         "Reasoning": 24
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-1-paper-1.710cbd586d8b.json",
-      "sha256": "710cbd586d8bae6e9f12d27e589228a161100d848f4169aeaca19f654ca990ad"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-1-paper-1.03518dcc4b33.json",
+      "sha256": "03518dcc4b33cf77a5b09d607b47b2b2dedbe2999d4ff8feeeeb168b61e2361e"
     },
     {
       "id": "AFCAT-2020-2-1",
@@ -227,8 +227,8 @@
         "Reasoning": 32
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2020-session-2-paper-1.e8ab857fdf6f.json",
-      "sha256": "e8ab857fdf6f9e20d8b2901f9b79a5bbf55e806a1429acc5ddd240477f4921bc"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2020-session-2-paper-1.6a3b67c473f1.json",
+      "sha256": "6a3b67c473f12cd65d2573604e4cda364ba969fae48e2600eaf0c17bdaf12fae"
     },
     {
       "id": "CDS-2026-1-1",
@@ -467,8 +467,8 @@
         "Elementary Mathematics": 100
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-1-paper-3.f9dd14e7acfd.json",
-      "sha256": "f9dd14e7acfdfccbbec41298b6d44c8bc53e94f3ef31a6348b71bbda204f1b70"
+      "file": "/pyq-static/2026-08-17/papers/cds-2024-session-1-paper-3.8faff1a003d1.json",
+      "sha256": "8faff1a003d18becde83acb82431816b87ffdaecafa63213ac807061e868fe09"
     },
     {
       "id": "CDS-2023-2-1",
@@ -499,8 +499,8 @@
         "General Knowledge": 120
       },
       "count": 120,
-      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-2-paper-2.62ea2917ef00.json",
-      "sha256": "62ea2917ef00e828f23ba4aaf2e4f1057475af0021210051847200cc772777fc"
+      "file": "/pyq-static/2026-08-17/papers/cds-2023-session-2-paper-2.c22b5f6c42c9.json",
+      "sha256": "c22b5f6c42c91d999368f1763247714412187617ae8f882084d0a07d000085b6"
     },
     {
       "id": "CDS-2023-2-3",
@@ -595,8 +595,8 @@
         "General Knowledge": 120
       },
       "count": 120,
-      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-2-paper-2.581c0a1d1414.json",
-      "sha256": "581c0a1d1414412f1692a35b7db53df6e2ac58c0475e42a736f4808cb2a4ecd9"
+      "file": "/pyq-static/2026-08-17/papers/cds-2022-session-2-paper-2.ce4b72b22a9b.json",
+      "sha256": "ce4b72b22a9b022a7190e375b24de56e0c7042a5a0ebbbcfd1cb09fade5b25f2"
     },
     {
       "id": "CDS-2022-2-3",
@@ -899,8 +899,8 @@
         "GAT": 150
       },
       "count": 150,
-      "file": "/pyq-static/2026-08-17/papers/nda-2026-session-1-paper-2.9eeb33736450.json",
-      "sha256": "9eeb33736450f027a64ca2b109051fab5e01336e7be239bac9be0ed9a26c29c2"
+      "file": "/pyq-static/2026-08-17/papers/nda-2026-session-1-paper-2.b6eb76f952a2.json",
+      "sha256": "b6eb76f952a252e2369af7870279d0b8650aa0cd7fefdc992e517c325d754b6c"
     },
     {
       "id": "NDA-2025-2-1",
@@ -995,8 +995,8 @@
         "GAT": 150
       },
       "count": 150,
-      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-2-paper-2.312f07808d3f.json",
-      "sha256": "312f07808d3ff1d6dc52ab809e359b19de82cb63eb249c111fe7356c19d41100"
+      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-2-paper-2.61c235aafce1.json",
+      "sha256": "61c235aafce11d5f3a750210e23bf67cf175aa9a20f56c26f03c4fbc9722a1f2"
     },
     {
       "id": "NDA-2024-1-1",
@@ -1027,8 +1027,8 @@
         "GAT": 150
       },
       "count": 150,
-      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-1-paper-2.d1aebb883a23.json",
-      "sha256": "d1aebb883a238cf480a97ba46e3a5215b1f60f68fb59ae689afcaeb04d5b35de"
+      "file": "/pyq-static/2026-08-17/papers/nda-2024-session-1-paper-2.4dbc4ee69034.json",
+      "sha256": "4dbc4ee69034fdf5167d2bba4ff7c8e663404f16a56005b865e5944f454d263d"
     },
     {
       "id": "NDA-2023-2-1",
@@ -1059,8 +1059,8 @@
         "GAT": 150
       },
       "count": 150,
-      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-2-paper-2.8189895e72ed.json",
-      "sha256": "8189895e72ed41251c96e2d5e28976ef67c94f8ae7084bd626991cf5c1a2c9d6"
+      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-2-paper-2.2cbc2e7c2ade.json",
+      "sha256": "2cbc2e7c2aded583ed0ce92a7d60748e9322da63c71d9b2384369c16b345b2df"
     },
     {
       "id": "NDA-2023-1-2",
@@ -1075,8 +1075,8 @@
         "GAT": 150
       },
       "count": 150,
-      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-1-paper-2.12b1281358e3.json",
-      "sha256": "12b1281358e3eec3dd37c7909409d6e7bbec6e800dece3c73a75026885ba6167"
+      "file": "/pyq-static/2026-08-17/papers/nda-2023-session-1-paper-2.91d62fa50813.json",
+      "sha256": "91d62fa5081397f1e0b3a1250ceeb3cc58417ca7194938598762a9b9d169dcd4"
     },
     {
       "id": "NDA-2022-2-1",
@@ -1187,8 +1187,8 @@
         "Mathematics": 120
       },
       "count": 120,
-      "file": "/pyq-static/2026-08-17/papers/nda-2020-session-2-paper-1.f64ee785e656.json",
-      "sha256": "f64ee785e65619bad015535da2733399ba48a032cacd365f08f966d011afef33"
+      "file": "/pyq-static/2026-08-17/papers/nda-2020-session-2-paper-1.1e557b5f3163.json",
+      "sha256": "1e557b5f3163e0ad5c824e92f01d4447b980fb51f781598ac7425eb1faf6a05d"
     },
     {
       "id": "NDA-2019-2-1",
@@ -1267,8 +1267,8 @@
         "Mathematics": 120
       },
       "count": 120,
-      "file": "/pyq-static/2026-08-17/papers/nda-2017-session-2-paper-1.c34c0540f391.json",
-      "sha256": "c34c0540f39148c9d3d6dc5efd1826ff3cd46fb393437a7f0163a5c197d4d8d6"
+      "file": "/pyq-static/2026-08-17/papers/nda-2017-session-2-paper-1.5f7d45720e28.json",
+      "sha256": "5f7d45720e283d56632d35cd7ad39e6604c7638e5ec1651aeb92a5911cf522c3"
     },
     {
       "id": "NDA-2017-1-1",
@@ -1651,8 +1651,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.008e2ee44019.json",
-      "sha256": "008e2ee440194eb5109925a2f0669dba097a9c470a37224a0184bcd23b296b87"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.66d3c0cf8786.json",
+      "sha256": "66d3c0cf8786b622ee070eed11d911502960a01ee42e2dfe87e0fd598765d7e8"
     },
     {
       "id": "CDS-elementary-mathematics",
@@ -1756,8 +1756,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.7904892dd83e.json",
-      "sha256": "7904892dd83e80d31239b045f60fda530bcc558acbef15437715962e4eda1094"
+      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.89c2884121bb.json",
+      "sha256": "89c2884121bb6fd55e621be4f903d65c5c0819d1e24fd2f36fc72928799f5ce3"
     },
     {
       "id": "CDS-english",
@@ -2017,8 +2017,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/cds-general-knowledge.96ca9a756b50.json",
-      "sha256": "96ca9a756b50bd31029dd93c03f6107f5f80121bc4444e9c4a53327652a25ad8"
+      "file": "/pyq-static/2026-08-17/subjects/cds-general-knowledge.073774e3cfb0.json",
+      "sha256": "073774e3cfb08d60d9d7973b1eba10d6e022cc390d575cb6c6f63a07a9da4b9e"
     },
     {
       "id": "NDA-gat",
@@ -2206,8 +2206,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/nda-gat.85d20d4a38dc.json",
-      "sha256": "85d20d4a38dce32ff266997c0f0c6fd99acf47d1ff9bcf844a87a96d99319f18"
+      "file": "/pyq-static/2026-08-17/subjects/nda-gat.7fa9bbbe3cc2.json",
+      "sha256": "7fa9bbbe3cc25318307f3226ab9346e866a605f57ad44a7c95abb0060d4f1830"
     },
     {
       "id": "NDA-mathematics",
@@ -2360,8 +2360,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/nda-mathematics.ab6300cea855.json",
-      "sha256": "ab6300cea8553da20ca40bd15f014b7eeead2a7c98b95366401a9499e350af0c"
+      "file": "/pyq-static/2026-08-17/subjects/nda-mathematics.21ba356ebbed.json",
+      "sha256": "21ba356ebbed9fd0801fbecdcf1e04528fb289e19cddf1a0984bf606f964e0c5"
     }
   ]
 }

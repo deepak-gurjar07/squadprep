@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 350" width="480" height="350" fill="none" stroke="#111111" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+<rect x="0" y="0" width="480" height="350" fill="#ffffff" stroke="none"/>
+<line x1="60" y1="300" x2="420" y2="300"/>
+<line x1="60" y1="300" x2="240" y2="60"/>
+<line x1="240" y1="60" x2="420" y2="300"/>
+<line x1="240" y1="60" x2="240" y2="300"/>
+<line x1="150" y1="180" x2="120" y2="300"/>
+<line x1="150" y1="180" x2="240" y2="300"/>
+<line x1="330" y1="180" x2="360" y2="300"/>
+<line x1="330" y1="180" x2="240" y2="300"/>
+<text x="240" y="40" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">C</text>
+<text x="42" y="310" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">A</text>
+<text x="438" y="310" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">B</text>
+<text x="132" y="174" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">F</text>
+<text x="348" y="174" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">E</text>
+<text x="120" y="322" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">G</text>
+<text x="240" y="322" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">D</text>
+<text x="360" y="322" fill="#111111" stroke="none" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-style="italic" text-anchor="middle" dominant-baseline="central">H</text>
+</svg>

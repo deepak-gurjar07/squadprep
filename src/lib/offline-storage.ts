@@ -120,7 +120,11 @@ export async function preCacheQuizImages(questions: Question[]): Promise<void> {
   // Fire background fetches to trigger PWA service worker runtime caching
   const promises = Array.from(urls).map(async url => {
     try {
-      await fetch(url, { mode: 'no-cors', cache: 'force-cache' });
+      const isLocal = url.startsWith('/');
+      await fetch(url, {
+        mode: isLocal ? 'same-origin' : 'no-cors',
+        credentials: isLocal ? 'same-origin' : 'omit',
+      });
     } catch (err) {
       console.warn('Failed to pre-cache image:', url, err);
     }

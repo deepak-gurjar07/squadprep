@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import type { ExamType, GatPart, QuizConfig, Subject } from '@/types/exam';
 import { isGatSubject } from '@/lib/nda-utils';
 import type { StoredSession } from '@/lib/quiz-session';
@@ -32,6 +42,9 @@ export default function FullMocksSection({
 }: FullMocksSectionProps) {
   const [dbMocks, setDbMocks] = useState<{ mockId: string; count: number }[]>([]);
   const [dbMocksLoading, setDbMocksLoading] = useState(false);
+  const [restartTarget, setRestartTarget] = useState<
+    { kind: 'standard'; mockId: string } | { kind: 'dynamic' } | null
+  >(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -210,18 +223,11 @@ export default function FullMocksSection({
                                 Resume
                               </Button>
                               <Button
+                                type="button"
                                 variant="outline"
                                 size="sm"
                                 className="border-destructive/30 hover:bg-destructive/5 text-destructive"
-                                onClick={() => {
-                                  if (
-                                    confirm(
-                                      'This will clear your current progress for this mock and start over. Continue?',
-                                    )
-                                  ) {
-                                    startFullLength(m.mockId, 'fresh');
-                                  }
-                                }}
+                                onClick={() => setRestartTarget({ kind: 'standard', mockId: m.mockId })}
                               >
                                 Restart
                               </Button>
@@ -287,18 +293,11 @@ export default function FullMocksSection({
                                 Resume
                               </Button>
                               <Button
+                                type="button"
                                 variant="outline"
                                 size="sm"
                                 className="border-destructive/30 hover:bg-destructive/5 text-destructive"
-                                onClick={() => {
-                                  if (
-                                    confirm(
-                                      'This will clear your current random mock progress and start over. Continue?',
-                                    )
-                                  ) {
-                                    startDynamicFullLength('fresh');
-                                  }
-                                }}
+                                onClick={() => setRestartTarget({ kind: 'dynamic' })}
                               >
                                 Restart
                               </Button>
@@ -322,6 +321,42 @@ export default function FullMocksSection({
           </div>
         )}
       </div>
+
+      <AlertDialog
+        open={Boolean(restartTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRestartTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart mock test?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {restartTarget?.kind === 'standard'
+                ? `This will clear your current progress for ${restartTarget.mockId} and start over from Question 1.`
+                : 'This will clear your current random mock progress and start over from Question 1.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                const target = restartTarget;
+                setRestartTarget(null);
+                if (!target) return;
+                if (target.kind === 'standard') {
+                  startFullLength(target.mockId, 'fresh');
+                } else {
+                  startDynamicFullLength('fresh');
+                }
+              }}
+            >
+              Restart
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

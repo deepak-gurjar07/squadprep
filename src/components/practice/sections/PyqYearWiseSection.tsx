@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import type { ExamType, GatPart, QuizConfig, Subject } from '@/types/exam';
 import { isGatSubject } from '@/lib/nda-utils';
 import type { StoredSession } from '@/lib/quiz-session';
@@ -31,6 +41,7 @@ export default function PyqYearWiseSection({
 }: PyqYearWiseSectionProps) {
   const [pyqPaperGroups, setPyqPaperGroups] = useState<PyqPaperGroup[]>([]);
   const [pyqLoading, setPyqLoading] = useState(false);
+  const [restartTarget, setRestartTarget] = useState<{ paper: PyqPaperGroup; label: string } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -270,18 +281,11 @@ export default function PyqYearWiseSection({
                                     Resume
                                   </Button>
                                   <Button
+                                    type="button"
                                     variant="outline"
                                     size="sm"
                                     className="shrink-0 border-destructive/30 hover:bg-destructive/5 text-destructive"
-                                    onClick={() => {
-                                      if (
-                                        confirm(
-                                          'This will clear your current progress for this PYQ and start over. Continue?',
-                                        )
-                                      ) {
-                                        attemptPaper(paper, 'fresh');
-                                      }
-                                    }}
+                                    onClick={() => setRestartTarget({ paper, label })}
                                   >
                                     Restart
                                   </Button>
@@ -339,6 +343,38 @@ export default function PyqYearWiseSection({
           )}
         </div>
       </div>
+
+      <AlertDialog
+        open={Boolean(restartTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRestartTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restart paper?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will clear your saved progress for{' '}
+              <span className="font-medium text-foreground">{restartTarget?.label}</span> and start over from Question 1.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (restartTarget) {
+                  const target = restartTarget.paper;
+                  setRestartTarget(null);
+                  attemptPaper(target, 'fresh');
+                }
+              }}
+            >
+              Restart
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

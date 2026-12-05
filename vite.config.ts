@@ -46,11 +46,11 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
-          globIgnores: ['**/pyq-static/**'],
+          globIgnores: ['**/pyq-static/**', '**/question-images/**'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api/, /^\/pyq-static/],
+          navigateFallbackDenylist: [/^\/api/, /^\/pyq-static/, /^\/question-images/],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

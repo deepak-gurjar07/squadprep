@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { useExam } from '@/context/ExamContext';
 import { examSlugToType, examTypeToSlug, quizConfigToSectionSlug } from '@/lib/exam-routing';
 import { useAuth } from '@/context/AuthContext';
@@ -40,6 +50,7 @@ export default function ExamHubPage() {
   const { user, loading: authLoading } = useAuth();
   const [lastAttempt, setLastAttempt] = useState<Awaited<ReturnType<typeof fetchLatestResult>>>(null);
   const [offlineQuizzes, setOfflineQuizzes] = useState<OfflineQuiz[]>([]);
+  const [quizToDelete, setQuizToDelete] = useState<OfflineQuiz | null>(null);
   const cutoffPrefill = (location.state as { cutoffPrefill?: CutoffPrefillState } | null)?.cutoffPrefill ?? null;
   const scrollToCutoffs = location.hash === '#cutoffs';
 
@@ -63,14 +74,16 @@ export default function ExamHubPage() {
     navigate(`/exams/${canonicalSlug}/${section}/session?c=${c}`, { state: { config: quiz.config } });
   };
 
-  const removeOfflineQuiz = async (quiz: OfflineQuiz) => {
-    const confirmDelete = window.confirm(`Remove "${quiz.title}" from offline downloads?`);
-    if (!confirmDelete) return;
+  const confirmRemoveOfflineQuiz = async () => {
+    const target = quizToDelete;
+    if (!target) return;
+    setQuizToDelete(null);
 
     try {
-      await deleteOfflineQuiz(quiz.config);
+      await deleteOfflineQuiz(target.config);
       const list = await listOfflineQuizzes();
       setOfflineQuizzes(list.filter(q => q.config.exam === resolvedExam));
+      window.dispatchEvent(new Event('squadprep:storage-updated'));
       toast.success('Offline download removed.');
     } catch (err) {
       console.error('Failed to remove download:', err);
@@ -178,9 +191,10 @@ export default function ExamHubPage() {
                       Attempt Offline
                     </Button>
                     <Button
+                      type="button"
                       variant="outline"
                       size="icon"
-                      onClick={() => removeOfflineQuiz(quiz)}
+                      onClick={() => setQuizToDelete(quiz)}
                       className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 h-8 w-8"
                       title="Remove download"
                     >
@@ -190,6 +204,31 @@ export default function ExamHubPage() {
                 </div>
               ))}
             </div>
+
+            <AlertDialog
+              open={Boolean(quizToDelete)}
+              onOpenChange={(open) => {
+                if (!open) setQuizToDelete(null);
+              }}
+            >
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Remove offline download?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Remove &ldquo;{quizToDelete?.title}&rdquo; from offline downloads on this device?
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={confirmRemoveOfflineQuiz}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    Remove
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         )}
 

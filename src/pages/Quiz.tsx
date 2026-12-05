@@ -217,7 +217,7 @@ export default function QuizPage() {
         await startFresh();
       } catch (err: any) {
         console.error(err);
-        alert(err.message || 'Failed to generate mock test.');
+        toast.error(err.message || 'Failed to generate mock test.');
         navigate(fallbackPath);
       }
     }
@@ -294,7 +294,7 @@ export default function QuizPage() {
       setStarted(false);
       setLoading(false);
     } catch (err: any) {
-      alert(err.message || 'Failed to start fresh quiz.');
+      toast.error(err.message || 'Failed to start fresh quiz.');
       navigate(fallbackPath);
     }
   };
@@ -999,7 +999,7 @@ export default function QuizPage() {
 
             <div style={{ fontSize: fontSizeRem }}>
               {q.passage_image_url && (
-                <img src={getTransformedImageUrl(q.passage_image_url, 800)} onError={onTransformError} alt="Passage diagram" loading="lazy" decoding="async" className="max-w-full lg:max-w-2xl rounded-md border border-border mb-4 bg-white" />
+                <img src={getTransformedImageUrl(q.passage_image_url, 800)} onError={onTransformError} alt="Passage diagram" decoding="async" className="max-w-full lg:max-w-2xl rounded-md border border-border mb-4 bg-white" />
               )}
               {q.passage && (() => {
                 const isLong = q.passage.length > 280 || q.passage.split('\n').length > 4;
@@ -1024,13 +1024,12 @@ export default function QuizPage() {
               <LatexRenderer content={q.question} className="text-foreground leading-relaxed" />
               {getStemImageUrls(q).map((url, i) => (
                 <img
-                  key={i}
+                  key={`${q.id}-stem-${i}`}
                   src={getTransformedImageUrl(url, 800)}
                   onError={onTransformError}
                   alt={`Question diagram ${i + 1}`}
-                  loading="lazy"
                   decoding="async"
-                  className="max-w-full lg:max-w-2xl rounded-md border border-border mt-4 bg-white"
+                  className="max-w-full lg:max-w-2xl rounded-md border border-border mt-4 bg-white p-1"
                 />
               ))}
             </div>
@@ -1084,19 +1083,23 @@ export default function QuizPage() {
                         }}
                       />
                     </span>
-                    <span className="flex-1 min-w-0 text-foreground">
-                      <span className="font-medium text-muted-foreground mr-1.5">{String.fromCharCode(65 + i)}.</span>
+                    <span className="flex-1 min-w-0 text-foreground flex flex-wrap items-center gap-2">
+                      <span className="font-medium text-muted-foreground">{String.fromCharCode(65 + i)}.</span>
                       {optImg && (
                         <img
+                          key={`${q.id}-opt-${i}`}
                           src={getTransformedImageUrl(optImg, 600)}
                           onError={onTransformError}
                           alt={`Option ${String.fromCharCode(65 + i)}`}
-                          loading="lazy"
                           decoding="async"
-                          className="inline-block max-h-32 max-w-full rounded border border-border bg-white align-middle"
+                          className="max-h-36 max-w-full w-auto object-contain rounded border border-border bg-white p-1"
                         />
                       )}
-                      {opt && <LatexRenderer content={opt} className="inline-block" as="span" />}
+                      {opt && opt.trim().length > 0 ? (
+                        <LatexRenderer content={opt} className="inline-block" as="span" />
+                      ) : !optImg ? (
+                        <span className="text-xs italic text-muted-foreground">Diagram unavailable in source paper</span>
+                      ) : null}
                     </span>
                     {correctOption && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-label="Correct answer" />}
                     {wrongSelection && <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-label="Your incorrect answer" />}
@@ -1119,10 +1122,23 @@ export default function QuizPage() {
                     <p className="font-semibold">
                       {a.selectedAnswer === q.correctAnswer ? 'Correct' : 'Not quite'}
                     </p>
-                    <p className="text-sm text-foreground">
-                      Correct answer: <strong>{String.fromCharCode(65 + q.correctAnswer)}.</strong>{' '}
-                      <LatexRenderer content={q.options[q.correctAnswer] ?? ''} className="inline" as="span" />
-                    </p>
+                    <div className="text-sm text-foreground flex flex-wrap items-center gap-2 mt-0.5">
+                      <span>
+                        Correct answer: <strong>{String.fromCharCode(65 + q.correctAnswer)}.</strong>
+                      </span>
+                      {getOptionImageUrl(q, q.correctAnswer) && (
+                        <img
+                          src={getTransformedImageUrl(getOptionImageUrl(q, q.correctAnswer), 600)}
+                          onError={onTransformError}
+                          alt={`Correct option ${String.fromCharCode(65 + q.correctAnswer)}`}
+                          decoding="async"
+                          className="max-h-24 w-auto object-contain rounded border border-border bg-white p-1"
+                        />
+                      )}
+                      {q.options[q.correctAnswer] && (
+                        <LatexRenderer content={q.options[q.correctAnswer]} className="inline" as="span" />
+                      )}
+                    </div>
                   </div>
                 </div>
 

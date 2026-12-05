@@ -34,9 +34,9 @@ export const QuestionItemSchema = z
     explanation_image_url: z.string().nullable().optional(),
     question_image_urls: z.array(z.string()).nullable().optional(),
     option_image_urls: z.array(z.string().nullable()).nullable().optional(),
-    question: z.string().min(3, 'Question text must be at least 3 characters'),
+    question: z.string(),
     options: z
-      .array(z.string().min(1, 'Option cannot be empty'))
+      .array(z.string())
       .min(2, 'At least 2 options are required')
       .max(6, 'At most 6 options allowed'),
     correctAnswer: z.number().int().min(0),
@@ -47,6 +47,18 @@ export const QuestionItemSchema = z
     mockId: z.string().min(1).nullable().optional(),
   })
   .superRefine((q, ctx) => {
+    const hasStemImage = Boolean(
+      q.image_url?.trim() ||
+        (Array.isArray(q.question_image_urls) && q.question_image_urls.some((u) => u.trim().length > 0)),
+    );
+    if (q.question.trim().length < 3 && !hasStemImage) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['question'],
+        message: 'Question text must be at least 3 characters (or include a diagram image)',
+      });
+    }
+
     if (q.correctAnswer >= q.options.length) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -135,14 +147,27 @@ export function validateQuestionPayload(candidate: unknown): {
   issues: ValidationIssue[];
 } {
   const res = QuestionItemSchema.safeParse(candidate);
-  if (res.success) return { valid: true, issues: [] };
-  return {
-    valid: false,
-    issues: res.error.issues.map((i) => ({
-      path: i.path.join('.') || 'root',
-      message: i.message,
-    })),
-  };
+  if (!res.success) {
+    return {
+      valid: false,
+      issues: res.error.issues.map((i) => ({
+        path: i.path.join('.') || 'root',
+        message: i.message,
+      })),
+    };
+  }
+  const issues: ValidationIssue[] = [];
+  res.data.options.forEach((opt, idx) => {
+    const optImg = res.data.option_image_urls?.[idx];
+    const hasOptImage = typeof optImg === 'string' && optImg.trim().length > 0;
+    if (opt.trim().length === 0 && !hasOptImage) {
+      issues.push({
+        path: `options.${idx}`,
+        message: 'Option cannot be empty (add text or an option image)',
+      });
+    }
+  });
+  return { valid: issues.length === 0, issues };
 }
 
 export function validatePackPayload(candidate: unknown): {

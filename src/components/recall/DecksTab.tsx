@@ -7,6 +7,16 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { maturity, newSched } from '@/lib/recall/fsrs';
 import {
@@ -37,39 +47,49 @@ export default function DecksTab({ data, mutate, now, goStudy }: DecksTabProps) 
   const [deckQuery, setDeckQuery] = useState('');
   const [openDeckId, setOpenDeckId] = useState<string | null>(null);
   const [editing, setEditing] = useState<RecallCard | null>(null);
+  const [deckDialog, setDeckDialog] = useState<
+    { mode: 'create'; value: string } | { mode: 'rename'; id: string; value: string } | null
+  >(null);
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: 'delete-deck'; id: string; name: string; total: number }
+    | { kind: 'reset-progress' }
+    | { kind: 'clear-all' }
+    | null
+  >(null);
   const filteredDecks = data.decks.filter((d) => d.name.toLowerCase().includes(deckQuery.trim().toLowerCase()));
 
   const newDeck = () => {
-    const n = window.prompt('Name your new deck:');
-    if (n === null) return;
-    const d = createDeck(data.decks, n);
-    mutate((cur) => ({ ...cur, decks: [...cur.decks, d] }));
-    setOpenDeckId(d.id);
-    toast.success('Deck created.');
+    setDeckDialog({ mode: 'create', value: '' });
   };
 
   const renameDeck = (id: string) => {
     const d = deckById(data.decks, id);
     if (!d) return;
-    const n = window.prompt('Rename deck:', d.name);
-    if (n && n.trim()) {
-      const name = n.trim();
-      mutate((cur) => ({ ...cur, decks: cur.decks.map((x) => (x.id === id ? { ...x, name } : x)) }));
+    setDeckDialog({ mode: 'rename', id, value: d.name });
+  };
+
+  const submitDeckDialog = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!deckDialog) return;
+    const trimmed = deckDialog.value.trim();
+    if (deckDialog.mode === 'create') {
+      const d = createDeck(data.decks, trimmed);
+      mutate((cur) => ({ ...cur, decks: [...cur.decks, d] }));
+      setOpenDeckId(d.id);
+      toast.success('Deck created.');
+    } else if (trimmed) {
+      const targetId = deckDialog.id;
+      mutate((cur) => ({ ...cur, decks: cur.decks.map((x) => (x.id === targetId ? { ...x, name: trimmed } : x)) }));
+      toast.success('Deck renamed.');
     }
+    setDeckDialog(null);
   };
 
   const deleteDeck = (id: string) => {
     const d = deckById(data.decks, id);
     if (!d) return;
     const c = countsFor(data.cards, id, now);
-    if (!window.confirm(`Delete deck "${d.name}" and its ${c.total} card${c.total === 1 ? '' : 's'}? This can't be undone.`)) return;
-    mutate((cur) => ({
-      ...cur,
-      cards: cur.cards.filter((x) => x.deckId !== id),
-      decks: cur.decks.filter((x) => x.id !== id),
-    }));
-    if (openDeckId === id) setOpenDeckId(null);
-    toast.success('Deck deleted.');
+    setConfirmAction({ kind: 'delete-deck', id, name: d.name, total: c.total });
   };
 
   const studyDeck = (id: string) => {
@@ -88,16 +108,33 @@ export default function DecksTab({ data, mutate, now, goStudy }: DecksTabProps) 
   };
 
   const resetProgress = () => {
-    if (!window.confirm('Reset scheduling for every card in every deck? Cards go back to "new"; your review history is kept.')) return;
-    mutate((cur) => ({ ...cur, cards: cur.cards.map((c) => ({ ...c, ...newSched() })) }));
-    toast.success('Scheduling reset.');
+    setConfirmAction({ kind: 'reset-progress' });
   };
 
   const clearAll = () => {
-    if (!window.confirm("Delete every card in every deck? This can't be undone.")) return;
-    mutate((cur) => ({ ...cur, cards: [], decks: [] }));
-    setOpenDeckId(null);
-    toast.success('Everything cleared.');
+    setConfirmAction({ kind: 'clear-all' });
+  };
+
+  const executeConfirmAction = () => {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (!action) return;
+    if (action.kind === 'delete-deck') {
+      mutate((cur) => ({
+        ...cur,
+        cards: cur.cards.filter((x) => x.deckId !== action.id),
+        decks: cur.decks.filter((x) => x.id !== action.id),
+      }));
+      if (openDeckId === action.id) setOpenDeckId(null);
+      toast.success('Deck deleted.');
+    } else if (action.kind === 'reset-progress') {
+      mutate((cur) => ({ ...cur, cards: cur.cards.map((c) => ({ ...c, ...newSched() })) }));
+      toast.success('Scheduling reset.');
+    } else if (action.kind === 'clear-all') {
+      mutate((cur) => ({ ...cur, cards: [], decks: [] }));
+      setOpenDeckId(null);
+      toast.success('Everything cleared.');
+    }
   };
 
   return (
@@ -249,6 +286,61 @@ export default function DecksTab({ data, mutate, now, goStudy }: DecksTabProps) 
           onSave={(patch) => saveCard(editing.id, patch)}
         />
       )}
+
+      <Dialog open={Boolean(deckDialog)} onOpenChange={(open) => { if (!open) setDeckDialog(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader className="text-left">
+            <DialogTitle className="font-heading text-xl font-semibold text-heading">
+              {deckDialog?.mode === 'rename' ? 'Rename deck' : 'Name your new deck'}
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={submitDeckDialog} className="space-y-4">
+            <Input
+              autoFocus
+              value={deckDialog?.value ?? ''}
+              onChange={(e) => setDeckDialog((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
+              placeholder="e.g. Modern History"
+              aria-label="Deck name"
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDeckDialog(null)}>Cancel</Button>
+              <Button type="submit" className="bg-cta text-cta-foreground hover:bg-cta/90">
+                {deckDialog?.mode === 'rename' ? 'Rename' : 'Create deck'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={Boolean(confirmAction)} onOpenChange={(open) => { if (!open) setConfirmAction(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmAction?.kind === 'delete-deck'
+                ? `Delete deck "${confirmAction.name}"?`
+                : confirmAction?.kind === 'reset-progress'
+                  ? 'Reset scheduling progress?'
+                  : 'Delete every card in every deck?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmAction?.kind === 'delete-deck'
+                ? `This will permanently delete "${confirmAction.name}" and its ${confirmAction.total} card${confirmAction.total === 1 ? '' : 's'}. This can't be undone.`
+                : confirmAction?.kind === 'reset-progress'
+                  ? 'Every card in every deck will go back to "new". Your review history is kept.'
+                  : "This will permanently delete every card and deck in Recall. This can't be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={executeConfirmAction}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {confirmAction?.kind === 'reset-progress' ? 'Reset' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -1,4 +1,6 @@
 import { db, DEFAULT_LOCAL_USER_ID, type StoredBookmark, type StoredBookmarkFolder } from './offline/db';
+import { ensureQuestionsForExamSubject } from './offline/githubSync';
+import type { ExamType, Question } from '@/types/exam';
 
 export type Bookmark = StoredBookmark;
 export type BookmarkFolder = StoredBookmarkFolder;
@@ -212,3 +214,72 @@ export async function updateBookmarkFolder(
     return { error: { message: err instanceof Error ? err.message : 'Failed to update bookmark folder' } };
   }
 }
+
+export function isHydratedBookmarkQuestion(q: Question | undefined): q is Question {
+  return Boolean(
+    q &&
+      typeof q.question === 'string' &&
+      q.question.trim().length > 0 &&
+      Array.isArray(q.options) &&
+      q.options.length >= 2,
+  );
+}
+
+/**
+ * Bulk-loads full Question records from local Dexie for a list of bookmarks.
+ * When `hydrateMissingPacks` is true (e.g. before starting a Folder Practice quiz),
+ * attempts to hydrate any missing exam/subject packs from local/static manifests.
+ */
+export async function hydrateBookmarkedQuestions(
+  bookmarks: Bookmark[],
+  hydrateMissingPacks = false,
+): Promise<Map<string, Question>> {
+  const result = new Map<string, Question>();
+  const uniqueIds = Array.from(new Set(bookmarks.map((b) => b.question_id).filter(Boolean)));
+  if (uniqueIds.length === 0) return result;
+
+  const localHits = await db.questions.bulkGet(uniqueIds);
+  for (let i = 0; i < uniqueIds.length; i++) {
+    const q = localHits[i];
+    if (isHydratedBookmarkQuestion(q)) {
+      result.set(uniqueIds[i], q);
+    }
+  }
+
+  if (!hydrateMissingPacks || result.size === uniqueIds.length) {
+    return result;
+  }
+
+  // Hydrate missing exam+subject packs on demand
+  const missingPairs = new Map<string, { exam: ExamType; subject?: string }>();
+  for (const b of bookmarks) {
+    if (result.has(b.question_id)) continue;
+    if (!b.exam) continue;
+    const key = `${b.exam}::${b.subject || ''}`;
+    if (!missingPairs.has(key)) {
+      missingPairs.set(key, { exam: b.exam as ExamType, subject: b.subject || undefined });
+    }
+  }
+
+  for (const pair of missingPairs.values()) {
+    try {
+      await ensureQuestionsForExamSubject(pair.exam, pair.subject);
+    } catch {
+      // Offline or unavailable pack — continue with what is already cached
+    }
+  }
+
+  const stillMissingIds = uniqueIds.filter((id) => !result.has(id));
+  if (stillMissingIds.length > 0) {
+    const retryHits = await db.questions.bulkGet(stillMissingIds);
+    for (let i = 0; i < stillMissingIds.length; i++) {
+      const q = retryHits[i];
+      if (isHydratedBookmarkQuestion(q)) {
+        result.set(stillMissingIds[i], q);
+      }
+    }
+  }
+
+  return result;
+}
+

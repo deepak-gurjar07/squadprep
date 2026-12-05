@@ -7,11 +7,28 @@ import {
   type CanonicalManifestSubject,
 } from './schema';
 import {
+  collectQuestionImageUrls,
   getStorageHealth,
   precacheQuestionImages,
   requestPersistentStorage,
 } from './storageHealth';
 import type { ExamType, Question } from '@/types/exam';
+
+async function precacheImagesNonBlocking(
+  rows: StoredQuestion[],
+  maxWaitMs = 1500,
+): Promise<{ cached: number; total: number }> {
+  const total = collectQuestionImageUrls(rows).length;
+  if (total === 0) return { cached: 0, total: 0 };
+
+  const task = precacheQuestionImages(rows).catch(() => ({ cached: 0, total }));
+  const timer = new Promise<null>((resolve) => {
+    window.setTimeout(() => resolve(null), maxWaitMs);
+  });
+
+  const finished = await Promise.race([task, timer]);
+  return finished ?? { cached: 0, total };
+}
 
 export const BUNDLED_MANIFEST_URL = '/pyq-static/2026-08-17/manifest.json';
 
@@ -259,7 +276,7 @@ export async function syncSubjectPack(
   });
 
   void requestPersistentStorage();
-  const imgResult = await precacheQuestionImages(rows);
+  const imgResult = await precacheImagesNonBlocking(rows);
 
   window.dispatchEvent(new CustomEvent('squadprep:packs-updated'));
   return {
@@ -346,7 +363,7 @@ export async function syncPaperPack(
   });
 
   void requestPersistentStorage();
-  const imgResult = await precacheQuestionImages(rows);
+  const imgResult = await precacheImagesNonBlocking(rows);
 
   window.dispatchEvent(new CustomEvent('squadprep:packs-updated'));
   return {
@@ -361,7 +378,7 @@ export async function syncPaperPack(
 export async function syncAllSubjectPacks(
   examFilter?: ExamType,
   onProgress?: (done: number, total: number, label: string) => void,
-): Promise<{ syncedPacks: number; totalQuestions: number; imagesCached: number }> {
+): Promise<{ syncedPacks: number; totalQuestions: number; imagesCached: number; failedPacks: number }> {
   const manifest = await fetchManifest(true);
   const subjects = examFilter
     ? manifest.subjects.filter((s) => s.exam === examFilter)
@@ -370,16 +387,22 @@ export async function syncAllSubjectPacks(
   let syncedPacks = 0;
   let totalQuestions = 0;
   let imagesCached = 0;
+  let failedPacks = 0;
   for (let i = 0; i < subjects.length; i += 1) {
     const s = subjects[i];
     onProgress?.(i, subjects.length, `${s.exam} · ${s.subject}`);
-    const res = await syncSubjectPack(s);
-    if (res.synced) syncedPacks += 1;
-    totalQuestions += res.count;
-    imagesCached += res.imagesCached;
+    try {
+      const res = await syncSubjectPack(s);
+      if (res.synced) syncedPacks += 1;
+      totalQuestions += res.count;
+      imagesCached += res.imagesCached;
+    } catch (err) {
+      console.error(`Failed to sync pack ${s.id}:`, err);
+      failedPacks += 1;
+    }
   }
   onProgress?.(subjects.length, subjects.length, 'Complete');
-  return { syncedPacks, totalQuestions, imagesCached };
+  return { syncedPacks, totalQuestions, imagesCached, failedPacks };
 }
 
 export async function deleteCachedPack(packId: string): Promise<void> {

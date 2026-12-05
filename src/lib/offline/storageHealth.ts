@@ -1,4 +1,5 @@
 import type { StoredQuestion } from './db';
+import { normalizeQuestionImageUrl } from '@/lib/question-images';
 
 const LAST_BACKUP_AT_KEY = 'squadprep_last_backup_at';
 const ATTEMPTS_AT_LAST_BACKUP_KEY = 'squadprep_attempts_at_last_backup';
@@ -213,14 +214,14 @@ export function collectQuestionImageUrls(questions: StoredQuestion[]): string[] 
   const urls = new Set<string>();
   const add = (val: string | null | undefined) => {
     if (typeof val !== 'string') return;
-    const trimmed = val.trim();
-    if (!trimmed) return;
+    const normalized = normalizeQuestionImageUrl(val);
+    if (!normalized) return;
     if (
-      trimmed.startsWith('/') ||
-      trimmed.startsWith('https://') ||
-      trimmed.startsWith('http://')
+      normalized.startsWith('/') ||
+      normalized.startsWith('https://') ||
+      normalized.startsWith('http://')
     ) {
-      urls.add(trimmed);
+      urls.add(normalized);
     }
   };
 
@@ -269,7 +270,11 @@ export async function precacheQuestionImages(
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   let done = 0;
   let cached = 0;
-  const concurrency = 4;
+  let consecutiveFailures = 0;
+  let abortedRemote = false;
+  const concurrency = 6;
+  const PER_IMAGE_TIMEOUT_MS = 6000;
+  const MAX_CONSECUTIVE_FAILURES = 6;
 
   const worker = async (queue: string[]) => {
     while (queue.length > 0) {
@@ -277,30 +282,47 @@ export async function precacheQuestionImages(
       if (!url) break;
       const isLocal = url.startsWith('/') || (origin && url.startsWith(origin));
       const targetCache = isLocal ? localCache : remoteCache;
-      if (!targetCache) {
+      if (!targetCache || (!isLocal && abortedRemote)) {
         done += 1;
         onProgress?.(done, urls.length);
         continue;
       }
 
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), PER_IMAGE_TIMEOUT_MS);
+
       try {
         const existing = await targetCache.match(url);
         if (existing) {
           cached += 1;
+          consecutiveFailures = 0;
         } else {
           const req = new Request(url, {
             mode: isLocal ? 'same-origin' : 'no-cors',
             credentials: isLocal ? 'same-origin' : 'omit',
           });
-          const res = await fetch(req);
+          const res = await fetch(req, { signal: controller.signal });
           if (res.ok || res.type === 'opaque') {
             await targetCache.put(url, res.clone());
             cached += 1;
+            consecutiveFailures = 0;
+          } else if (!isLocal) {
+            consecutiveFailures += 1;
+            if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+              abortedRemote = true;
+            }
           }
         }
       } catch {
         // Never fail pack sync because a single remote diagram could not be fetched
+        if (!isLocal) {
+          consecutiveFailures += 1;
+          if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+            abortedRemote = true;
+          }
+        }
       } finally {
+        window.clearTimeout(timeoutId);
         done += 1;
         onProgress?.(done, urls.length);
       }

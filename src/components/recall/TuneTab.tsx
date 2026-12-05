@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { DAY, activeWeights } from '@/lib/recall/fsrs';
 import { buildSeqs, evaluate, optimize } from '@/lib/recall/optimizer';
@@ -38,6 +48,7 @@ export default function TuneTab({ data, mutate, now, tuning, setTuning, tuneResu
 
   const [progress, setProgress] = useState(0);
   const [progStat, setProgStat] = useState('optimizing…');
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
 
   const runOptimize = async () => {
     setTuning(true);
@@ -64,9 +75,14 @@ export default function TuneTab({ data, mutate, now, tuning, setTuning, tuneResu
   };
 
   const clearLog = () => {
-    if (!window.confirm('Clear all logged review history? Tuning needs this data.')) return;
+    setConfirmClearOpen(true);
+  };
+
+  const confirmClearLog = () => {
+    setConfirmClearOpen(false);
     mutate((cur) => ({ ...cur, log: [] }));
     setTuneResult(null);
+    toast.success('Review log cleared.');
   };
 
   return (
@@ -187,6 +203,26 @@ export default function TuneTab({ data, mutate, now, tuning, setTuning, tuneResu
       ) : (
         <div className={NOTE}>No reviews logged yet — grade some cards in Study and your history builds up here.</div>
       )}
+
+      <AlertDialog open={confirmClearOpen} onOpenChange={setConfirmClearOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear review log?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Clear all logged review history? FSRS personalization needs this data to tune weights.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmClearLog}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Clear log
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
