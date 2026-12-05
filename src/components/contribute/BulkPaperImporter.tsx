@@ -29,6 +29,18 @@ import {
 } from '@/components/ui/dialog';
 import LatexRenderer from '@/components/LatexRenderer';
 import { computeSha256Hex, validatePackPayload } from '@/lib/offline/schema';
+import { fetchManifest } from '@/lib/offline/githubSync';
+import {
+  buildAiExtractionPrompt,
+  extractTaxonomyFromManifest,
+  type ExamTaxonomyMap,
+} from '@/lib/contribute/extractionPrompt';
+import {
+  getOptionImageUrl,
+  getStemImageUrls,
+  getTransformedImageUrl,
+  onTransformError,
+} from '@/lib/question-images';
 import type { Difficulty, ExamType, GatPart, Subject } from '@/types/exam';
 import { isGatSubject } from '@/lib/nda-utils';
 import { toast } from 'sonner';
@@ -328,77 +340,7 @@ function letterToAnswerIndex(val: unknown): number | null {
   return null;
 }
 
-function buildAiExtractionPrompt(params: {
-  exam: ExamType;
-  year: number;
-  session: number | null;
-  paper: number;
-  defaultSubject: Subject;
-  packTitle: string;
-}): string {
-  const { exam, year, session, paper, defaultSubject, packTitle } = params;
-  const allowedSubjects = SUBJECTS_BY_EXAM[exam].map((s) => `"${s}"`).join(', ');
-  const paperId = buildPaperId(exam, year, session, paper);
-  const codePrefix = `${exam}-${year}-${session ?? 0}-P${paper}`;
-  const ndaPartNote =
-    exam === 'NDA'
-      ? `\n- For NDA "GAT" questions, set "part": "A" for English (Q1–50) and "part": "B" for General Knowledge (Q51–150). For "Mathematics", set "part": null.`
-      : `\n- Set "part": null.`;
-
-  return `You are helping digitize an official defence exam paper into SquadPrep's exact JSON format.
-
-I have attached the official Question Paper PDF and Official Answer Key PDF for:
-- Pack: ${packTitle}
-- Exam: ${exam}
-- Year: ${year}
-- Session: ${session ?? 'N/A'}
-- Paper #: ${paper}
-- Paper ID: ${paperId}
-
-CRITICAL BATCHING RULE (DO NOT SKIP QUESTIONS):
-- Do NOT try to output all 100+ questions in one response.
-- Extract strictly in batches of 25 questions at a time so no questions are cut off or skipped.
-- Start NOW with Questions 1 to 25 ONLY, then stop and wait for me to say "Next batch" (Q26–50, Q51–75, Q76–100, etc.).
-
-OUTPUT FORMAT RULES:
-- Return ONLY a raw JSON array [ ... ] with no extra commentary outside the JSON.
-- Every question object MUST follow this exact schema:
-  {
-    "id": "${codePrefix}-Q001",
-    "questionCode": "${codePrefix}-Q001",
-    "paperId": "${paperId}",
-    "exam": "${exam}",
-    "subject": "${defaultSubject}",
-    "part": null,
-    "topic": "Short topic name (e.g. Modern History, Trigonometry, Synonyms)",
-    "subtopic": "Optional specific subtopic or null",
-    "difficulty": "easy" | "medium" | "hard" | "exam-level",
-    "passage": "Shared reading passage / directions if applicable, else null",
-    "question": "Full question text",
-    "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
-    "correctAnswer": 0,
-    "explanation": "Clear, concise step-by-step explanation of why the answer is correct",
-    "pyqYear": ${year},
-    "pyqSession": ${session ?? 'null'},
-    "pyqPaper": ${paper}
-  }
-
-STRICT FIELD RULES:
-- "exam" must be exactly "${exam}".
-- "subject" must be one of: ${allowedSubjects}.${ndaPartNote}
-- "options" must be an array of 4 non-empty strings (do NOT include "A.", "(a)", "B." prefixes inside the option strings).
-- "correctAnswer" MUST be a 0-based integer: 0 = Option A, 1 = Option B, 2 = Option C, 3 = Option D. Verify EVERY answer strictly against the attached Official Answer Key PDF.
-- "explanation" must be filled in for every question (2–4 helpful sentences or math steps).
-- "id" and "questionCode" must be unique per question (e.g. "${codePrefix}-Q001", "${codePrefix}-Q002", ...).
-- If a question depends on a diagram/figure that cannot be written in text, still include it and add "[Diagram needed]" in the question text.
-
-KATEX MATH FORMATTING RULES:
-- Wrap inline math in single dollar signs: $x^2 + y^2 = r^2$
-- Wrap display equations in double dollar signs: $$\\frac{a+b}{2}$$
-- IMPORTANT FOR VALID JSON: Always double-escape LaTeX backslashes inside JSON strings! Write "\\\\frac{3}{4}", "\\\\sqrt{2}", "\\\\sin\\\\theta", "\\\\times", "\\\\pi" (NOT single backslashes like "\\frac" or "\\theta").
-
-Please extract Questions 1 to 25 now as a valid JSON array.`;
-}
+// Exam-aware AI extraction prompt lives in @/lib/contribute/extractionPrompt.ts
 
 const SAMPLE_QUESTIONS = (
   exam: ExamType,
@@ -476,6 +418,21 @@ const SAMPLE_QUESTIONS = (
 export function PdfToPackGuide({ meta }: { meta: BulkPackMeta }) {
   const [copiedPrompt, setCopiedPrompt] = useState(false);
   const [promptPreviewOpen, setPromptPreviewOpen] = useState(false);
+  const [manifestTaxonomy, setManifestTaxonomy] = useState<ExamTaxonomyMap | undefined>(undefined);
+
+  useEffect(() => {
+    let active = true;
+    fetchManifest(false)
+      .then((mf) => {
+        if (active) setManifestTaxonomy(extractTaxonomyFromManifest(mf));
+      })
+      .catch(() => {
+        // Fallback taxonomy inside extractionPrompt.ts will be used automatically
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const aiPrompt = useMemo(
     () =>
@@ -488,8 +445,9 @@ export function PdfToPackGuide({ meta }: { meta: BulkPackMeta }) {
         packTitle:
           meta.packTitle.trim() ||
           buildDefaultPackTitle(meta.exam, meta.year, meta.session, meta.defaultSubject),
+        manifestTaxonomy,
       }),
-    [meta],
+    [meta, manifestTaxonomy],
   );
 
   const handleCopyPrompt = async () => {
@@ -740,13 +698,18 @@ export function BulkPaperValidator({
       const passage =
         typeof raw.passage === 'string' && raw.passage.trim() ? raw.passage.trim() : null;
 
-      // Question text
+      // Question text (allow short/empty text when a stem diagram image is attached)
       const question = typeof raw.question === 'string' ? raw.question.trim() : '';
-      if (question.length < 3) {
-        errors.push(`Question #${qNum}: write the question text`);
+      const hasStemImage =
+        (typeof raw.image_url === 'string' && raw.image_url.trim().length > 0) ||
+        (Array.isArray(raw.question_image_urls) &&
+          raw.question_image_urls.some((u) => typeof u === 'string' && u.trim().length > 0));
+      if (question.length < 3 && !hasStemImage) {
+        errors.push(`Question #${qNum}: write the question text (or attach a diagram image URL)`);
       }
 
-      // Options
+      // Options (allow empty text when an option image URL is provided for that index)
+      const rawOptionImages = Array.isArray(raw.option_image_urls) ? raw.option_image_urls : null;
       let options: string[] = ['', '', '', ''];
       if (!Array.isArray(raw.options)) {
         errors.push(`Question #${qNum}: add 4 answer options (A, B, C, D)`);
@@ -760,7 +723,9 @@ export function BulkPaperValidator({
           errors.push(`Question #${qNum}: too many options (${options.length}, max 6)`);
         }
         options.forEach((opt, optIdx) => {
-          if (!opt) {
+          const optImg = rawOptionImages?.[optIdx];
+          const hasOptImg = typeof optImg === 'string' && optImg.trim().length > 0;
+          if (!opt && !hasOptImg) {
             errors.push(`Question #${qNum}: fill in Option ${String.fromCharCode(65 + optIdx)}`);
           }
         });
@@ -1958,7 +1923,7 @@ export function BulkPaperValidator({
                 />
               </div>
 
-              {/* Live Math Preview */}
+              {/* Live Math & Diagram Preview */}
               <div className="rounded-lg border border-border bg-muted/30 p-3.5 space-y-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Eye className="w-3.5 h-3.5" />
@@ -1967,20 +1932,50 @@ export function BulkPaperValidator({
                 <div className="text-sm text-foreground">
                   <LatexRenderer content={editForm.question || '(Empty question)'} />
                 </div>
+                {getStemImageUrls(editForm).length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {getStemImageUrls(editForm).map((imgUrl, idx) => (
+                      <div key={idx} className="space-y-1">
+                        <img
+                          src={getTransformedImageUrl(imgUrl, 600)}
+                          onError={onTransformError}
+                          alt={`Question diagram ${idx + 1}`}
+                          className="max-h-36 max-w-full rounded border border-border bg-white p-1"
+                        />
+                        <p className="text-[10px] font-mono text-muted-foreground break-all">{imgUrl}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
-                  {editForm.options.map((opt, idx) => (
-                    <div
-                      key={idx}
-                      className={`px-2.5 py-1.5 rounded border ${
-                        idx === editForm.correctAnswer
-                          ? 'border-success bg-success/10 text-foreground font-medium'
-                          : 'border-border bg-background text-muted-foreground'
-                      }`}
-                    >
-                      <span className="font-semibold mr-1">{String.fromCharCode(65 + idx)}.</span>
-                      <LatexRenderer content={opt || '(Empty)'} as="span" />
-                    </div>
-                  ))}
+                  {editForm.options.map((opt, idx) => {
+                    const optImg = getOptionImageUrl(editForm, idx);
+                    return (
+                      <div
+                        key={idx}
+                        className={`px-2.5 py-1.5 rounded border flex flex-wrap items-center gap-1.5 ${
+                          idx === editForm.correctAnswer
+                            ? 'border-success bg-success/10 text-foreground font-medium'
+                            : 'border-border bg-background text-muted-foreground'
+                        }`}
+                      >
+                        <span className="font-semibold">{String.fromCharCode(65 + idx)}.</span>
+                        {optImg && (
+                          <img
+                            src={getTransformedImageUrl(optImg, 400)}
+                            onError={onTransformError}
+                            alt={`Option ${String.fromCharCode(65 + idx)}`}
+                            className="max-h-20 w-auto object-contain rounded border border-border bg-white p-0.5"
+                          />
+                        )}
+                        {opt ? (
+                          <LatexRenderer content={opt} as="span" />
+                        ) : !optImg ? (
+                          <span className="italic">(Empty)</span>
+                        ) : null}
+                      </div>
+                    );
+                  })}
                 </div>
                 {editForm.explanation.trim() && (
                   <div className="text-xs text-muted-foreground pt-1 border-t border-border/50">

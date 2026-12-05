@@ -1,0 +1,228 @@
+import type { CanonicalManifest } from '@/lib/offline/schema';
+import type { ExamType, Subject } from '@/types/exam';
+
+export interface TopicTaxonomyEntry {
+  name: string;
+  subtopics: string[];
+}
+
+export type ExamTaxonomyMap = Partial<Record<ExamType, Record<string, TopicTaxonomyEntry[]>>>;
+
+const SUBJECTS_BY_EXAM: Record<ExamType, Subject[]> = {
+  CDS: ['English', 'General Knowledge', 'Elementary Mathematics'],
+  NDA: ['Mathematics', 'GAT'],
+  AFCAT: ['English', 'General Knowledge', 'Mathematics', 'Reasoning'],
+  CAPF: ['General Ability & Intelligence'],
+};
+
+/**
+ * Fallback taxonomies used when the manifest hasn't loaded yet (or for CAPF).
+ * Whenever manifest.json is available, live manifest topics take precedence so
+ * the AI prompt always matches the exact topic/subtopic labels in the bank.
+ */
+const FALLBACK_TAXONOMY: ExamTaxonomyMap = {
+  AFCAT: {
+    English: [
+      { name: 'Grammar', subtopics: ['Articles & Determiners', 'Cloze Test', 'Fill in the Blanks', 'Narration', 'Prepositions', 'Subject-Verb Agreement', 'Voice'] },
+      { name: 'Reading Comprehension', subtopics: ['Direct Detail', 'Inference & Conclusion', 'Main Idea & Theme'] },
+      { name: 'Sentence Structure & Ordering', subtopics: ['Ordering of Sentences', 'Sentence Completion'] },
+      { name: 'Usage & Error Detection', subtopics: ['Sentence Improvement', 'Spotting Errors'] },
+      { name: 'Vocabulary', subtopics: ['Antonyms', 'Confusable Words', 'Fill in the Blanks', 'Homophones & Homonyms', 'Idioms & Phrases', 'One-Word Substitution', 'Synonyms'] },
+    ],
+    'General Knowledge': [
+      { name: 'Biology', subtopics: ['Cell Biology', 'Human Physiology & Anatomy', 'Plant Biology & Physiology'] },
+      { name: 'Chemistry', subtopics: ['Everyday & Applied Chemistry', 'Inorganic Chemistry', 'Organic Chemistry & Hydrocarbons'] },
+      { name: 'Current Affairs', subtopics: ['Awards & Honours', 'Books & Authors', 'Defence', 'Government Schemes & Programmes', 'Important Days & Events', 'International Affairs', 'National Affairs', 'Organisations & Institutions', 'Persons in News', 'Science & Space', 'Sports', 'Summits & Conferences'] },
+      { name: 'Defence', subtopics: ['Aircraft & Air Force', 'Army & Land Forces', 'Awards & Ranks', 'Defence Organisation & Structure', 'Military Exercises', 'Weapons & Missile Systems', 'World Defence'] },
+      { name: 'Economics', subtopics: ['External Sector', 'Fiscal Policy & Budget', 'Money, Banking & Finance'] },
+      { name: 'Geography', subtopics: ['Climatology', 'Environment & Ecology', 'Geomorphology', 'Indian Agriculture', 'Indian Drainage', 'Indian Economic Geography', 'Indian Physiography', 'Oceanography', 'World Geography'] },
+      { name: 'History', subtopics: ['Advent of Europeans & British Expansion', 'Art, Culture & Architecture', 'Bhakti & Sufi Movements', 'Delhi Sultanate & Mughals', 'Freedom Struggle', 'Gupta & Post-Gupta', 'Prehistory & Indus Valley', 'Socio-Religious Reforms', 'Vedic & Mahajanapadas', 'World History'] },
+      { name: 'Physics', subtopics: ['Gravitation', 'Heat & Thermodynamics', 'Laws of Motion', 'Light & Optics', 'Modern Physics', 'Units & Measurement'] },
+      { name: 'Polity', subtopics: ['Centre-State Relations & Schedules', 'Constitutional & Statutory Bodies', 'Emergency & Special Provisions', 'Fundamental Rights', 'Local Government, Amendments & Schedules', 'Parliament & Legislatures', 'Union & State Executive'] },
+    ],
+    Mathematics: [
+      { name: 'Algebra', subtopics: ['Algebraic Identities', 'Linear Equations', 'Quadratic Equations', 'Surds and Indices'] },
+      { name: 'Arithmetic', subtopics: ['Ages', 'Average', 'Mixture & Alligation', 'Partnership', 'Percentage', 'Profit & Loss', 'Ratio & Proportion', 'Simple & Compound Interest', 'Simplification', 'Time & Work', 'Time, Speed & Distance'] },
+      { name: 'Geometry', subtopics: ['Lines & Angles', 'Triangles'] },
+      { name: 'Mensuration', subtopics: ['2D Mensuration', '3D Mensuration'] },
+      { name: 'Number System', subtopics: ['Digits & Place Value', 'Divisibility', 'HCF & LCM', 'Number Properties (General)', 'Powers & Surds', 'Primes & Factors'] },
+      { name: 'Statistics & Probability', subtopics: ['Mean Median Mode', 'Probability Basics'] },
+      { name: 'Trigonometry', subtopics: ['Heights & Distances'] },
+    ],
+    Reasoning: [
+      { name: 'Non-Verbal Reasoning', subtopics: ['Classification', 'Cube & Dice', 'Embedded Figures', 'Figure Counting', 'Image Series', 'Mirror Image', 'Pattern Completion'] },
+      { name: 'Verbal Reasoning', subtopics: ['Alphabet and Number Test', 'Analogy', 'Blood Relations', 'Calendar & Clock', 'Classification', 'Coding-Decoding', 'Direction Sense', 'Logical Venn Diagrams', 'Order & Ranking', 'Series', 'Statement & Conclusion', 'Syllogism'] },
+    ],
+  },
+  CAPF: {
+    'General Ability & Intelligence': [
+      { name: 'General Mental Ability', subtopics: ['Logical Reasoning', 'Quantitative Aptitude', 'Numerical Ability', 'Data Interpretation'] },
+      { name: 'General Science', subtopics: ['Physics', 'Chemistry', 'Biology', 'Science & Technology'] },
+      { name: 'Current Events', subtopics: ['National Affairs', 'International Affairs', 'Defence & Security', 'Economy & Schemes', 'Awards & Sports'] },
+      { name: 'Indian Polity & Economy', subtopics: ['Constitution & Fundamental Rights', 'Parliament & Executive', 'Judiciary & Federalism', 'Economic Development & Planning'] },
+      { name: 'History of India', subtopics: ['Ancient India', 'Medieval India', 'Modern India & Freedom Struggle', 'Art & Culture'] },
+      { name: 'Indian & World Geography', subtopics: ['Physical Geography', 'Indian Geography', 'Environment & Ecology', 'World Geography'] },
+    ],
+  },
+};
+
+export function extractTaxonomyFromManifest(manifest: CanonicalManifest | null): ExamTaxonomyMap {
+  if (!manifest) return {};
+  const map: ExamTaxonomyMap = {};
+  for (const s of manifest.subjects) {
+    if (!s.topics || s.topics.length === 0) continue;
+    if (!map[s.exam]) map[s.exam] = {};
+    map[s.exam]![s.subject] = s.topics.map((t) => ({
+      name: t.name,
+      subtopics: t.subtopics ?? [],
+    }));
+  }
+  return map;
+}
+
+function formatTaxonomySection(
+  exam: ExamType,
+  defaultSubject: Subject,
+  manifestTaxonomy?: ExamTaxonomyMap,
+): string {
+  const examLive = manifestTaxonomy?.[exam];
+  const examFallback = FALLBACK_TAXONOMY[exam];
+
+  const subjectsToInclude =
+    exam === 'AFCAT'
+      ? SUBJECTS_BY_EXAM.AFCAT
+      : [defaultSubject];
+
+  const blocks: string[] = [];
+
+  subjectsToInclude.forEach((subj, idx) => {
+    const entries = examLive?.[subj] ?? examFallback?.[subj];
+    if (!entries || entries.length === 0) return;
+
+    const lines = entries.map((t) => {
+      const subs = t.subtopics.length > 0 ? t.subtopics.join(' | ') : 'General';
+      return `- "${t.name}": ${subs}`;
+    });
+
+    const header =
+      subjectsToInclude.length > 1
+        ? `${idx + 1}. "${subj}":`
+        : `"${subj}" Topics & Subtopics:`;
+
+    blocks.push(`${header}\n${lines.join('\n')}`);
+  });
+
+  if (blocks.length === 0) {
+    return 'Use consistent, standard UPSC/Defence topic and subtopic names (e.g., Topic: "History", Subtopic: "Freedom Struggle").';
+  }
+
+  return `STRICT ${exam} SUBJECT -> TOPIC -> SUBTOPIC TAXONOMY (USE EXACT SPELLINGS):\n\n${blocks.join('\n\n')}`;
+}
+
+export function buildAiExtractionPrompt(params: {
+  exam: ExamType;
+  year: number;
+  session: number | null;
+  paper: number;
+  defaultSubject: Subject;
+  packTitle: string;
+  manifestTaxonomy?: ExamTaxonomyMap;
+}): string {
+  const { exam, year, session, paper, defaultSubject, packTitle, manifestTaxonomy } = params;
+  const allowedSubjects = SUBJECTS_BY_EXAM[exam].map((s) => `"${s}"`).join(', ');
+  const paperId = `${exam}-${year}-${session ?? 0}-${paper}`;
+  const isAfcat = exam === 'AFCAT';
+  const codePrefix = isAfcat
+    ? `AFCAT-${year}-${session ?? 1}-S${paper}`
+    : `${exam}-${year}-${session ?? 0}-P${paper}`;
+  const imageFolder = `/question-images/pyq_${exam.toLowerCase()}`;
+
+  const subjectSchemaExample = isAfcat
+    ? `"English" | "General Knowledge" | "Mathematics" | "Reasoning"`
+    : `"${defaultSubject}"`;
+
+  const examSpecificNotes: string[] = [];
+  if (isAfcat) {
+    examSpecificNotes.push(
+      '- AFCAT is a 4-subject mixed paper (100 Qs: English ~30, General Knowledge ~25, Mathematics ~20, Reasoning ~25). Classify EACH question into the correct "subject" — do NOT tag all 100 questions under one subject.',
+    );
+  }
+  if (exam === 'NDA') {
+    examSpecificNotes.push(
+      '- For NDA "GAT" questions, set "part": "A" for English (Q1–50) and "part": "B" for General Knowledge (Q51–150). For "Mathematics", set "part": null.',
+    );
+  } else {
+    examSpecificNotes.push('- Set "part": null for every question.');
+  }
+
+  const taxonomyBlock = formatTaxonomySection(exam, defaultSubject, manifestTaxonomy);
+
+  return `You are digitizing an official defence exam Previous Year Question (PYQ) paper into SquadPrep's exact JSON format.
+
+PAPER METADATA:
+- Pack: ${packTitle}
+- Exam: "${exam}"
+- Year: ${year}
+- Session: ${session ?? 'N/A'}
+- ${isAfcat ? 'Shift / Paper #' : 'Paper #'}: ${paper}
+- Paper ID: "${paperId}"
+- Code Prefix: "${codePrefix}"
+
+CRITICAL BATCHING RULE (DO NOT SKIP OR TRUNCATE QUESTIONS):
+- Do NOT try to output all 100+ questions in one response.
+- Extract strictly in batches of 25 questions at a time so no questions are cut off or skipped.
+- Start NOW with Questions 1 to 25 ONLY, then stop and wait for me to say "Next batch" (Q26–50, Q51–75, Q76–100, etc.).
+- Return ONLY a valid raw JSON array [ ... ] with zero prose before or after.
+
+EXACT QUESTION OBJECT SCHEMA:
+  {
+    "id": "${codePrefix}-Q001",
+    "questionCode": "${codePrefix}-Q001",
+    "paperId": "${paperId}",
+    "exam": "${exam}",
+    "subject": ${subjectSchemaExample},
+    "part": null,
+    "topic": "<pick ONLY from the allowed Topic list below>",
+    "subtopic": "<pick ONLY from the allowed Subtopics for that Topic below>",
+    "difficulty": "easy" | "medium" | "hard",
+    "passage": "Shared Reading Comprehension / Cloze passage repeated on EVERY question that uses it, else null",
+    "image_url": null,
+    "passage_image_url": null,
+    "explanation_image_url": null,
+    "question_image_urls": null,
+    "option_image_urls": null,
+    "question": "Full clean question text (no Q.1 prefix)",
+    "options": ["Option A text", "Option B text", "Option C text", "Option D text"],
+    "correctAnswer": 0,
+    "explanation": "Clear 2–4 sentence explanation or step-by-step math working",
+    "pyqYear": ${year},
+    "pyqSession": ${session ?? 'null'},
+    "pyqPaper": ${paper}
+  }
+
+${taxonomyBlock}
+
+STRICT FIELD RULES:
+- "exam" must be exactly "${exam}".
+- "subject" must be one of: ${allowedSubjects}.
+${examSpecificNotes.join('\n')}
+- Never include "(a)", "A.", "1." prefixes inside "options".
+- "correctAnswer" MUST be a 0-based integer: 0 = Option A, 1 = Option B, 2 = Option C, 3 = Option D. Verify EVERY answer strictly against the attached Official Answer Key PDF.
+- Repeat the full shared passage text in "passage" on EVERY question belonging to a Reading Comprehension or Cloze Test set (do not put it only on the first question).
+- "explanation" must be filled in for every question (2–4 helpful sentences or math steps).
+- "id" and "questionCode" must be unique per question ("${codePrefix}-Q001", "${codePrefix}-Q002", ...).
+
+DIAGRAM & IMAGE-OPTION RULES:
+- If a question has a figure/diagram in the stem:
+  Set "image_url": "${imageFolder}/${codePrefix}-Q###_q0.png" and "question_image_urls": ["${imageFolder}/${codePrefix}-Q###_q0.png"] (replace ### with the 3-digit question number).
+- If the 4 options themselves are figures/diagrams (common in Non-Verbal Reasoning / Venn Diagrams):
+  Set "options": ["", "", "", ""] and "option_image_urls": ["${imageFolder}/${codePrefix}-Q###_o0.png", "${imageFolder}/${codePrefix}-Q###_o1.png", "${imageFolder}/${codePrefix}-Q###_o2.png", "${imageFolder}/${codePrefix}-Q###_o3.png"].
+- For text-only questions, leave all 5 image fields as null.
+
+KATEX MATH FORMATTING RULES:
+- Wrap inline math in single dollar signs: $x^2 + y^2 = r^2$
+- Wrap display equations in double dollar signs: $$\\frac{a+b}{2}$$
+- IMPORTANT FOR VALID JSON: Always double-escape LaTeX backslashes inside JSON strings! Write "\\\\frac{3}{4}", "\\\\sqrt{2}", "\\\\sin\\\\theta", "\\\\times", "\\\\pi" (NOT single backslashes like "\\frac" or "\\theta").
+
+Please extract Questions 1 to 25 now as a valid raw JSON array.`;
+}
