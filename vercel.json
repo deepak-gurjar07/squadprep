@@ -54,7 +54,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|pyq-static/|brand/|robots\\.txt|sitemap\\.xml|favicon|apple-touch-icon|pwa-|manifest\\.webmanifest).*)",
+      "source": "/((?!api/|assets/|pyq-static/|question-images/|brand/|robots\\.txt|sitemap\\.xml|favicon|apple-touch-icon|pwa-|manifest\\.webmanifest).*)",
       "destination": "/index.html"
     }
   ],

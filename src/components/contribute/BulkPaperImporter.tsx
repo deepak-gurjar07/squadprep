@@ -8,14 +8,12 @@ import {
   Download,
   ExternalLink,
   Eye,
-  FileJson,
   FileUp,
   GitPullRequest,
   ImagePlus,
-  ListChecks,
+  Mail,
   Pencil,
   Plus,
-  Sparkles,
   Trash2,
   Wand2,
   X,
@@ -30,6 +28,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import LatexRenderer from '@/components/LatexRenderer';
+import EmailContributionModal, {
+  type EmailContributionPayload,
+} from '@/components/contribute/EmailContributionModal';
 import { computeSha256Hex, validatePackPayload } from '@/lib/offline/schema';
 import { fetchManifest } from '@/lib/offline/githubSync';
 import {
@@ -41,6 +42,10 @@ import {
   compressImageFileToDataUrl,
   isEmbeddedDataImage,
 } from '@/lib/contribute/imageUpload';
+import {
+  autoWrapUnwrappedMath,
+  hasUnwrappedMath,
+} from '@/lib/contribute/mathLint';
 import {
   getOptionImageUrl,
   getStemImageUrls,
@@ -57,6 +62,13 @@ const SUBJECTS_BY_EXAM: Record<ExamType, Subject[]> = {
   CDS: ['English', 'General Knowledge', 'Elementary Mathematics'],
   NDA: ['Mathematics', 'GAT'],
   AFCAT: ['English', 'General Knowledge', 'Mathematics', 'Reasoning'],
+  CAPF: ['General Ability & Intelligence'],
+};
+
+const PACK_SUBJECTS_BY_EXAM: Record<ExamType, Subject[]> = {
+  CDS: ['English', 'General Knowledge', 'Elementary Mathematics'],
+  NDA: ['Mathematics', 'GAT'],
+  AFCAT: ['Full', 'English', 'General Knowledge', 'Mathematics', 'Reasoning'],
   CAPF: ['General Ability & Intelligence'],
 };
 
@@ -160,6 +172,7 @@ interface QuestionCheckItem {
   errors: string[];
   warnings: string[];
   hasLetterAnswer: boolean;
+  hasUnwrappedMath: boolean;
 }
 
 interface ParseResult {
@@ -179,7 +192,8 @@ function toRomanSession(session: number | null): string {
 function buildDefaultPackTitle(exam: ExamType, year: number, session: number | null, subject: Subject): string {
   const roman = toRomanSession(session);
   const sessionLabel = roman ? ` (${roman})` : '';
-  return `${exam} ${year}${sessionLabel} — ${subject}`;
+  const subjectLabel = subject === 'Full' ? 'Full Paper' : subject;
+  return `${exam} ${year}${sessionLabel} — ${subjectLabel}`;
 }
 
 function slugifyPackName(exam: ExamType, year: number, session: number | null, paper: number): string {
@@ -327,7 +341,7 @@ function attemptAiJsonRepair(input: string): string {
   text = text.replace(/,\s*([}\]])/g, '$1');
 
   const latexCollisionPattern =
-    /(?<!\\)\\(frac|forall|theta|times|tan|text|to|triangle|tau|beta|binom|bar|big|right|rho|rceil|rfloor|neq|nu|nabla|natural)/g;
+    /(?<!\\)\\(frac|forall|theta|times|tan|text|textbf|therefore|tilde|to|triangle|tau|beta|begin|because|binom|bar|big|bullet|right|rightarrow|Rightarrow|rightleftharpoons|rho|rceil|rfloor|neq|ne|notin|nu|nabla|natural|underline)/g;
   text = text.replace(latexCollisionPattern, '\\\\$1');
 
   text = text.replace(/(?<!\\)\\(?!["\\/bfnrtu])/g, '\\\\');
@@ -357,14 +371,18 @@ const SAMPLE_QUESTIONS = (
 ) => {
   const paperId = buildPaperId(exam, year, session, paper);
   const prefix = `${exam}-${year}-${session ?? 0}-P${paper}`;
+  const isFullAfcat = exam === 'AFCAT' && subject === 'Full';
+  const subj1: Subject = isFullAfcat ? 'Mathematics' : subject;
+  const subj2: Subject = isFullAfcat ? 'General Knowledge' : subject;
+  const subj3: Subject = isFullAfcat ? 'English' : subject;
   return [
     {
       id: `${prefix}-Q001`,
       questionCode: `${prefix}-Q001`,
       paperId,
       exam,
-      subject,
-      part: isGatSubject(subject) ? 'B' : null,
+      subject: subj1,
+      part: isGatSubject(subj1) ? 'B' : null,
       topic: 'Sample Topic — Algebra',
       subtopic: 'Quadratic Equations',
       difficulty: 'medium',
@@ -382,8 +400,8 @@ const SAMPLE_QUESTIONS = (
       questionCode: `${prefix}-Q002`,
       paperId,
       exam,
-      subject,
-      part: isGatSubject(subject) ? 'B' : null,
+      subject: subj2,
+      part: isGatSubject(subj2) ? 'B' : null,
       topic: 'Sample Topic — Polity',
       subtopic: 'Fundamental Rights',
       difficulty: 'easy',
@@ -401,8 +419,8 @@ const SAMPLE_QUESTIONS = (
       questionCode: `${prefix}-Q003`,
       paperId,
       exam,
-      subject,
-      part: isGatSubject(subject) ? 'A' : null,
+      subject: subj3,
+      part: isGatSubject(subj3) ? 'A' : null,
       topic: 'Sample Topic — Vocabulary',
       subtopic: 'Synonyms',
       difficulty: 'medium',
@@ -468,101 +486,99 @@ export function PdfToPackGuide({ meta }: { meta: BulkPackMeta }) {
   };
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+    <section className="rounded-xl border border-border bg-card p-5 space-y-4">
       <div className="space-y-1">
-        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-primary shrink-0" />
-          Step-by-Step: PDF to Pack
-        </h2>
+        <h2 className="text-base font-semibold text-foreground">PDF to Pack Guide</h2>
         <p className="text-xs text-muted-foreground leading-relaxed">
-          Zero coding needed. Convert any 100+ question UPSC or AFCAT PDF using any free AI chat (ChatGPT, Gemini, or Claude).
+          Convert any UPSC or AFCAT PDF using ChatGPT, Gemini, or Claude.
         </p>
       </div>
 
-      <Button
-        type="button"
-        size="sm"
-        onClick={handleCopyPrompt}
-        className="w-full gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
-      >
-        {copiedPrompt ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-        {copiedPrompt ? 'Prompt Copied!' : '1-Tap Copy AI Prompt'}
-      </Button>
-
-      <div className="space-y-3">
-        {/* Step 1 */}
-        <div className="rounded-lg border border-border bg-muted/20 p-3.5 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-bold shrink-0">
-              1
-            </span>
-            <h3 className="text-xs sm:text-sm font-semibold text-foreground">Get Official PDFs</h3>
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Download the official <span className="font-medium text-foreground">Question Paper PDF</span> and <span className="font-medium text-foreground">Official Answer Key PDF</span> (e.g., from <span className="font-medium text-foreground">upsc.gov.in</span> or the AFCAT portal).
-          </p>
-        </div>
-
-        {/* Step 2 */}
-        <div className="rounded-lg border border-cta/30 bg-cta/5 p-3.5 space-y-2">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-cta/20 text-cta text-[11px] font-bold shrink-0">
-              2
-            </span>
-            <h3 className="text-xs sm:text-sm font-semibold text-foreground">Extract in Batches of 25–30</h3>
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Pick the Exam &amp; Year in the checker, tap <span className="font-semibold text-foreground">1-Tap Copy AI Prompt</span> above, attach both PDFs in your AI chat, and paste. It extracts <span className="font-medium text-foreground">25 questions per reply</span> so zero questions get skipped and math stays clean.
-          </p>
+      <div className="space-y-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={handleCopyPrompt}
+          className="w-full gap-1.5 font-medium"
+        >
+          {copiedPrompt ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
+          {copiedPrompt ? 'AI Prompt Copied' : 'Copy AI Extraction Prompt'}
+        </Button>
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={() => setPromptPreviewOpen((prev) => !prev)}
-            className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
+            className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 transition-colors"
           >
-            {promptPreviewOpen ? 'Hide prompt preview' : 'Preview AI prompt'}
+            {promptPreviewOpen ? 'Hide prompt' : 'Preview prompt'}
             <ChevronDown
               className={`w-3.5 h-3.5 transition-transform ${promptPreviewOpen ? 'rotate-180' : ''}`}
             />
           </button>
         </div>
-
-        {/* Step 3 */}
-        <div className="rounded-lg border border-border bg-muted/20 p-3.5 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/15 text-primary text-[11px] font-bold shrink-0">
-              3
-            </span>
-            <h3 className="text-xs sm:text-sm font-semibold text-foreground">Attach Diagrams &amp; Open PR</h3>
-          </div>
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Paste each batch in the validator, tap <span className="font-semibold text-foreground">Fix</span> on any diagram question to upload stem or option A–D screenshots directly, then tap <span className="font-semibold text-foreground">Upload as Pull Request</span>. Drop the downloaded <span className="font-mono text-foreground">.json</span> file on GitHub and tap <span className="font-semibold text-foreground">Propose changes</span> — once merged, images and subject packs publish automatically!
-          </p>
-        </div>
       </div>
 
-      {/* Collapsible AI Prompt Preview */}
       {promptPreviewOpen && (
         <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] font-semibold text-foreground">
+            <p className="text-[11px] font-medium text-foreground">
               Prompt for {meta.exam} {meta.year}
             </p>
             <Button
               type="button"
               size="sm"
-              variant="outline"
+              variant="ghost"
               onClick={handleCopyPrompt}
-              className="h-7 text-xs gap-1"
+              className="h-6 px-2 text-xs gap-1"
             >
               {copiedPrompt ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
               {copiedPrompt ? 'Copied' : 'Copy'}
             </Button>
           </div>
-          <pre className="p-2.5 rounded-md bg-background border border-border text-[11px] font-mono text-foreground overflow-x-auto max-h-60 overflow-y-auto whitespace-pre-wrap leading-relaxed">
+          <pre className="p-2.5 rounded-md bg-background border border-border text-[11px] font-mono text-foreground overflow-x-auto max-h-56 overflow-y-auto whitespace-pre-wrap leading-relaxed">
             {aiPrompt}
           </pre>
         </div>
       )}
+
+      <ol className="divide-y divide-border/60 text-xs">
+        <li className="py-3 first:pt-1 space-y-1">
+          <div className="flex items-center gap-2 font-medium text-foreground">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-muted text-foreground text-[11px] font-semibold shrink-0">
+              1
+            </span>
+            Get official PDFs
+          </div>
+          <p className="text-muted-foreground leading-relaxed pl-7">
+            Download the Question Paper PDF and Official Answer Key PDF from upsc.gov.in or the AFCAT portal.
+          </p>
+        </li>
+
+        <li className="py-3 space-y-1">
+          <div className="flex items-center gap-2 font-medium text-foreground">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-muted text-foreground text-[11px] font-semibold shrink-0">
+              2
+            </span>
+            Extract 25 questions per batch
+          </div>
+          <p className="text-muted-foreground leading-relaxed pl-7">
+            Set Exam &amp; Year on the right, copy the prompt above, attach both PDFs in your AI chat, and paste.
+          </p>
+        </li>
+
+        <li className="py-3 last:pb-0 space-y-1">
+          <div className="flex items-center gap-2 font-medium text-foreground">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-muted text-foreground text-[11px] font-semibold shrink-0">
+              3
+            </span>
+            Attach diagrams &amp; submit
+          </div>
+          <p className="text-muted-foreground leading-relaxed pl-7">
+            Paste batches into the validator, use <span className="font-medium text-foreground">Fix</span> to attach any diagram images, then send via Email or GitHub PR.
+          </p>
+        </li>
+      </ol>
     </section>
   );
 }
@@ -609,6 +625,7 @@ export function BulkPaperValidator({
     manifestSnippet: string;
     openedPrUpload: boolean;
   } | null>(null);
+  const [emailModalPayload, setEmailModalPayload] = useState<EmailContributionPayload | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
   // Parse raw JSON input
@@ -652,17 +669,28 @@ export function BulkPaperValidator({
         }
       }
 
-      // Subject
-      let resolvedSubject: Subject = defaultSubject;
-      if (raw.subject !== undefined && raw.subject !== null && String(raw.subject).trim() !== '') {
-        const candidateSubject = String(raw.subject).trim();
-        if (ALL_VALID_SUBJECTS.has(candidateSubject)) {
-          resolvedSubject = candidateSubject as Subject;
+      // Subject (each individual question in a Full AFCAT paper must map to a concrete subject)
+      const fallbackSubject: Subject =
+        defaultSubject === 'Full' ? SUBJECTS_BY_EXAM[resolvedExam][0] : defaultSubject;
+      let resolvedSubject: Subject = fallbackSubject;
+      const rawSubjectStr =
+        raw.subject !== undefined && raw.subject !== null ? String(raw.subject).trim() : '';
+      if (rawSubjectStr !== '') {
+        if (rawSubjectStr === 'Full') {
+          errors.push(
+            `Question #${qNum}: assign a specific subject (${SUBJECTS_BY_EXAM[resolvedExam].join(', ')}) instead of "Full"`,
+          );
+        } else if (ALL_VALID_SUBJECTS.has(rawSubjectStr)) {
+          resolvedSubject = rawSubjectStr as Subject;
         } else {
           errors.push(
-            `Question #${qNum}: subject "${candidateSubject}" is not valid (use ${SUBJECTS_BY_EXAM[resolvedExam].join(', ')})`,
+            `Question #${qNum}: subject "${rawSubjectStr}" is not valid (use ${SUBJECTS_BY_EXAM[resolvedExam].join(', ')})`,
           );
         }
+      } else if (defaultSubject === 'Full') {
+        errors.push(
+          `Question #${qNum}: missing "subject" — assign one of ${SUBJECTS_BY_EXAM[resolvedExam].join(', ')}`,
+        );
       }
 
       // NDA GAT part
@@ -766,6 +794,18 @@ export function BulkPaperValidator({
         warnings.push(`Question #${qNum} needs an explanation`);
       }
 
+      // Unwrapped math / science formulas / special symbols / Markdown tables
+      const questionHasUnwrappedMath =
+        hasUnwrappedMath(question) ||
+        hasUnwrappedMath(passage) ||
+        hasUnwrappedMath(explanation) ||
+        options.some((opt) => hasUnwrappedMath(opt));
+      if (questionHasUnwrappedMath) {
+        warnings.push(
+          `Question #${qNum} has unwrapped equation/formula/table missing $...$ (tap Auto-Fix Math above)`,
+        );
+      }
+
       // PYQ metadata
       const pyqYear =
         typeof raw.pyqYear === 'number' &&
@@ -832,6 +872,7 @@ export function BulkPaperValidator({
         errors,
         warnings,
         hasLetterAnswer,
+        hasUnwrappedMath: questionHasUnwrappedMath,
       };
     });
   }, [parsed.items, exam, year, session, paper, defaultSubject]);
@@ -843,6 +884,7 @@ export function BulkPaperValidator({
     const withWarningsOnly = checkedQuestions.filter((q) => q.errors.length === 0 && q.warnings.length > 0);
     const fullyValid = checkedQuestions.filter((q) => q.errors.length === 0 && q.warnings.length === 0);
     const letterAnswerCount = checkedQuestions.filter((q) => q.hasLetterAnswer).length;
+    const unwrappedMathCount = checkedQuestions.filter((q) => q.hasUnwrappedMath).length;
     const embeddedImageCount = checkedQuestions.reduce((acc, q) => {
       const stemCount = getStemImageUrls(q.normalized).filter((u) => isEmbeddedDataImage(u)).length;
       const optCount = (q.normalized.option_image_urls ?? []).filter((u) => isEmbeddedDataImage(u)).length;
@@ -871,6 +913,7 @@ export function BulkPaperValidator({
       withWarningsOnly,
       fullyValid,
       letterAnswerCount,
+      unwrappedMathCount,
       embeddedImageCount,
       subjectCounts,
       tooMany,
@@ -1003,6 +1046,51 @@ export function BulkPaperValidator({
     if (fixedCount > 0) {
       setRawJson(JSON.stringify(updated, null, 2));
       toast.success(`Converted ${fixedCount} letter answer${fixedCount === 1 ? '' : 's'} (A–D → 0–3).`);
+    }
+  };
+
+  const handleAutoFixUnwrappedMath = () => {
+    if (parsed.parseError || parsed.items.length === 0) return;
+    let fixedQuestions = 0;
+    const updated = parsed.items.map((item) => {
+      let changed = false;
+      const next: RawQuestionRecord = { ...item };
+
+      for (const field of ['question', 'passage', 'explanation'] as const) {
+        if (typeof next[field] === 'string' && next[field].trim()) {
+          const wrapped = autoWrapUnwrappedMath(next[field]);
+          if (wrapped !== next[field]) {
+            next[field] = wrapped;
+            changed = true;
+          }
+        }
+      }
+
+      if (Array.isArray(next.options)) {
+        const nextOpts = next.options.map((opt) => {
+          if (typeof opt === 'string' && opt.trim()) {
+            const wrapped = autoWrapUnwrappedMath(opt);
+            if (wrapped !== opt) {
+              changed = true;
+              return wrapped;
+            }
+          }
+          return opt;
+        });
+        if (changed) next.options = nextOpts;
+      }
+
+      if (changed) fixedQuestions += 1;
+      return next;
+    });
+
+    if (fixedQuestions > 0) {
+      setRawJson(JSON.stringify(updated, null, 2));
+      toast.success(
+        `Wrapped equations, formulas, and tables in $...$ across ${fixedQuestions} question${fixedQuestions === 1 ? '' : 's'}.`,
+      );
+    } else {
+      toast.info('All equations and formulas are already wrapped in $...$.');
     }
   };
 
@@ -1249,6 +1337,43 @@ export function BulkPaperValidator({
     toast.success('Downloaded pack & opened GitHub PR upload — drop the .json file and tap Propose changes!');
   };
 
+  const handleOpenEmailContribution = () => {
+    if (!canonicalPackBuild) {
+      if (parsed.parseError) {
+        toast.error('Please fix the JSON formatting error first.');
+      } else if (summary.total === 0) {
+        toast.error('Paste or upload at least 1 question first.');
+      } else if (summary.tooMany) {
+        toast.error(`Please keep each paper pack to ${MAX_PACK_QUESTIONS} questions or fewer.`);
+      } else if (summary.missingTitle) {
+        toast.error('Please enter a Pack Title first.');
+      } else if (summary.withErrors.length > 0) {
+        toast.error(
+          `Please fix ${summary.withErrors.length} highlighted question issue${summary.withErrors.length === 1 ? '' : 's'} first.`,
+        );
+      }
+      return;
+    }
+
+    const schemaCheck = validatePackPayload(canonicalPackBuild.payload);
+    if (!schemaCheck.valid) {
+      toast.error(
+        `Pack check failed: ${schemaCheck.issues[0]?.message ?? 'Please review highlighted questions.'}`,
+      );
+      return;
+    }
+
+    setEmailModalPayload({
+      submissionType: 'Full Paper Pack',
+      title: canonicalPackBuild.cleanTitle,
+      exam,
+      questionCount: summary.total,
+      embeddedImageCount: summary.embeddedImageCount,
+      filename: canonicalPackBuild.filename,
+      packJson: canonicalPackBuild.jsonString,
+    });
+  };
+
   const flaggedQuestions = useMemo(
     () => checkedQuestions.filter((q) => q.errors.length > 0 || q.warnings.length > 0),
     [checkedQuestions],
@@ -1263,41 +1388,12 @@ export function BulkPaperValidator({
   }, [summary.withErrors, summary.withWarningsOnly]);
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5 sm:p-6 shadow-sm space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border/60 pb-4">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
-            <ListChecks className="w-5 h-5 text-primary shrink-0" />
-            Bulk Paper Checker &amp; Pack Exporter
-          </h2>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Drop a <span className="font-mono">.json</span> file or paste 1–150 questions. We check every question at once and highlight anything that needs fixing.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleDownloadPack}
-            disabled={!summary.canExport}
-            className="gap-1.5"
-          >
-            <Download className="w-4 h-4" />
-            Download Pack (.json)
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleUploadAsPr}
-            disabled={!summary.canExport}
-            className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90"
-          >
-            <GitPullRequest className="w-4 h-4" />
-            Upload as Pull Request
-          </Button>
-        </div>
+    <section className="rounded-xl border border-border bg-card p-5 sm:p-6 space-y-5">
+      <div className="border-b border-border/60 pb-3.5">
+        <h2 className="text-base font-semibold text-foreground">Paper Pack Validator</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">
+          Paste AI-extracted JSON or drop <span className="font-mono">.json</span> files (up to 150 questions) to validate and submit.
+        </p>
       </div>
 
       {/* Pack Metadata Grid */}
@@ -1327,7 +1423,7 @@ export function BulkPaperValidator({
             value={exam}
             onChange={(e) => {
               const nextExam = e.target.value as ExamType;
-              const nextSubj = SUBJECTS_BY_EXAM[nextExam][0];
+              const nextSubj = PACK_SUBJECTS_BY_EXAM[nextExam][0];
               onMetaChange((prev) => ({
                 ...prev,
                 exam: nextExam,
@@ -1349,7 +1445,7 @@ export function BulkPaperValidator({
 
         <div>
           <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Default Subject
+            Subject
           </label>
           <select
             value={defaultSubject}
@@ -1365,9 +1461,9 @@ export function BulkPaperValidator({
             }}
             className="w-full px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
           >
-            {SUBJECTS_BY_EXAM[exam].map((s) => (
+            {PACK_SUBJECTS_BY_EXAM[exam].map((s) => (
               <option key={s} value={s}>
-                {s}
+                {s === 'Full' ? 'Full (All 4 Subjects — 100 Qs)' : s}
               </option>
             ))}
           </select>
@@ -1437,22 +1533,8 @@ export function BulkPaperValidator({
         </div>
       </div>
 
-      {/* Drag & Drop Zone */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setIsDragging(false);
-          void handleFilesSelected(e.dataTransfer.files);
-        }}
-        className={`rounded-lg border-2 border-dashed p-4 text-center transition-colors ${
-          isDragging ? 'border-primary bg-primary/10' : 'border-border bg-muted/20 hover:bg-muted/35'
-        }`}
-      >
+      {/* Unified Drop + Paste JSON Input */}
+      <div className="space-y-2">
         <input
           ref={fileInputRef}
           type="file"
@@ -1464,48 +1546,29 @@ export function BulkPaperValidator({
           }}
           className="hidden"
         />
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-left">
-            <FileUp className="w-5 h-5 text-primary shrink-0" />
-            <div>
-              <p className="text-xs sm:text-sm font-semibold text-foreground">
-                Drop your .json file(s) here
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Select multiple batch files at once to merge them automatically.
-              </p>
-            </div>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => fileInputRef.current?.click()}
-            className="gap-1.5 shrink-0"
-          >
-            <FileJson className="w-3.5 h-3.5" />
-            Choose .json File
-          </Button>
-        </div>
-      </div>
-
-      {/* Paste JSON Textarea */}
-      <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="text-xs font-semibold text-foreground">
-            Or Paste Question List Here (JSON Array)
-          </label>
+          <label className="text-xs font-medium text-foreground">Questions JSON</label>
           <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-7 text-xs gap-1.5 whitespace-nowrap"
+            >
+              <FileUp className="w-3.5 h-3.5" />
+              Upload .json
+            </Button>
             {summary.total > 0 && !parsed.parseError && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
                 onClick={() => setAppendOpen(true)}
-                className="h-7 text-xs gap-1"
+                className="h-7 text-xs gap-1 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Next Batch
+                Add Batch
               </Button>
             )}
             {!rawJson.trim() && (
@@ -1522,9 +1585,9 @@ export function BulkPaperValidator({
                     ),
                   )
                 }
-                className="h-7 text-xs text-primary"
+                className="h-7 text-xs text-primary whitespace-nowrap"
               >
-                Try Sample (3 Qs)
+                Try Sample
               </Button>
             )}
             {rawJson.trim() && (
@@ -1533,7 +1596,7 @@ export function BulkPaperValidator({
                 size="sm"
                 variant="ghost"
                 onClick={() => setRawJson('')}
-                className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1"
+                className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1 whitespace-nowrap"
               >
                 <Trash2 className="w-3 h-3" />
                 Clear
@@ -1542,31 +1605,42 @@ export function BulkPaperValidator({
           </div>
         </div>
 
-        <textarea
-          rows={9}
-          value={rawJson}
-          onChange={(e) => setRawJson(e.target.value)}
-          placeholder={`Paste the JSON list from ChatGPT / Gemini / Claude here...\n\nExample:\n[\n  {\n    "topic": "Trigonometry",\n    "question": "If $\\\\sin\\\\theta = \\\\frac{3}{5}$, find $\\\\cos\\\\theta$.",\n    "options": ["4/5", "3/4", "5/4", "1/2"],\n    "correctAnswer": 0,\n    "explanation": "Using $\\\\sin^2\\\\theta + \\\\cos^2\\\\theta = 1$, we get $\\\\cos\\\\theta = 4/5$."\n  }\n]`}
-          spellCheck={false}
-          className="w-full px-3 py-2.5 text-xs font-mono border border-border rounded-lg bg-background resize-y leading-relaxed"
-        />
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            void handleFilesSelected(e.dataTransfer.files);
+          }}
+          className={`rounded-lg transition-colors ${
+            isDragging ? 'ring-2 ring-primary/40 bg-primary/5' : ''
+          }`}
+        >
+          <textarea
+            rows={8}
+            value={rawJson}
+            onChange={(e) => setRawJson(e.target.value)}
+            placeholder={`Paste the JSON list from ChatGPT / Gemini / Claude or drop .json file(s) here...\n\nExample:\n[\n  {\n    "topic": "Trigonometry",\n    "question": "If $\\\\sin\\\\theta = \\\\frac{3}{5}$, find $\\\\cos\\\\theta$.",\n    "options": ["4/5", "3/4", "5/4", "1/2"],\n    "correctAnswer": 0,\n    "explanation": "Using $\\\\sin^2\\\\theta + \\\\cos^2\\\\theta = 1$, we get $\\\\cos\\\\theta = 4/5$."\n  }\n]`}
+            spellCheck={false}
+            className={`w-full px-3 py-2.5 text-xs font-mono border rounded-lg bg-background resize-y leading-relaxed ${
+              isDragging ? 'border-primary' : 'border-border'
+            }`}
+          />
+        </div>
 
         <p className="text-[11px] text-muted-foreground">
-          Tip: Paste multiple 25-question batches one after another — we automatically strip <code className="font-mono">```json</code> wrappers and combine them.
+          Drop multiple batch files or paste batches one after another — markdown fences are stripped automatically.
         </p>
       </div>
 
-      {/* Live Plain-English Validation Checklist */}
-      <div className="space-y-3 pt-1">
-        {!rawJson.trim() ? (
-          <div className="rounded-xl border border-dashed border-border bg-muted/20 p-5 text-center space-y-1.5">
-            <ListChecks className="w-7 h-7 text-muted-foreground/60 mx-auto" />
-            <p className="text-sm font-semibold text-foreground">Waiting for your questions</p>
-            <p className="text-xs text-muted-foreground max-w-md mx-auto leading-relaxed">
-              Paste your AI-extracted JSON above or drop a <span className="font-mono">.json</span> file. Every question will be validated automatically right here.
-            </p>
-          </div>
-        ) : parsed.parseError ? (
+      {/* Live Validation Results (only shown once JSON is entered) */}
+      {rawJson.trim() && (
+        <div className="space-y-3">
+          {parsed.parseError ? (
           <div className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 space-y-3">
             <div className="flex items-start gap-2.5">
               <AlertTriangle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
@@ -1620,25 +1694,41 @@ export function BulkPaperValidator({
                     {summary.tooMany
                       ? `Found ${summary.total} questions. Please keep each paper pack to 1–${MAX_PACK_QUESTIONS} questions.`
                       : summary.withErrors.length > 0
-                        ? `${summary.withErrors.length} question${summary.withErrors.length === 1 ? '' : 's'} must be fixed before exporting.${summary.withWarningsOnly.length > 0 ? ` ${summary.withWarningsOnly.length} also missing an explanation.` : ''}`
+                        ? `${summary.withErrors.length} question${summary.withErrors.length === 1 ? '' : 's'} must be fixed before exporting.${summary.withWarningsOnly.length > 0 ? ` ${summary.withWarningsOnly.length} also have formatting or explanation warnings.` : ''}`
                         : summary.withWarningsOnly.length > 0
-                          ? `All ${summary.total} questions pass format checks. ${summary.withWarningsOnly.length} question${summary.withWarningsOnly.length === 1 ? '' : 's'} still need an explanation (tap Fix to add them, or download as-is).`
-                          : `Every question has clean options, a valid answer key (A–D), and an explanation.`}
+                          ? `All ${summary.total} questions pass format checks. ${summary.withWarningsOnly.length} question${summary.withWarningsOnly.length === 1 ? '' : 's'} have warnings (${summary.unwrappedMathCount > 0 ? 'unwrapped math/formulas or ' : ''}missing explanations).`
+                          : `Every question has clean options, properly wrapped math, a valid answer key (A–D), and an explanation.`}
                   </p>
                 </div>
               </div>
 
-              {summary.letterAnswerCount > 0 && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleAutoFixLetterAnswers}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <Wand2 className="w-3.5 h-3.5" />
-                  Auto-Fix {summary.letterAnswerCount} Letter Answer{summary.letterAnswerCount === 1 ? '' : 's'} (A–D → 0–3)
-                </Button>
+              {(summary.letterAnswerCount > 0 || summary.unwrappedMathCount > 0) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {summary.letterAnswerCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleAutoFixLetterAnswers}
+                      className="h-7 text-xs gap-1.5"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      Auto-Fix {summary.letterAnswerCount} Letter Answer{summary.letterAnswerCount === 1 ? '' : 's'} (A–D → 0–3)
+                    </Button>
+                  )}
+                  {summary.unwrappedMathCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleAutoFixUnwrappedMath}
+                      className="h-7 text-xs gap-1.5"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      Auto-Fix Math &amp; Tables ($...$) in {summary.unwrappedMathCount} Q{summary.unwrappedMathCount === 1 ? '' : 's'}
+                    </Button>
+                  )}
+                </div>
               )}
 
               {Object.keys(summary.subjectCounts).length > 0 && (
@@ -1678,7 +1768,7 @@ export function BulkPaperValidator({
               </button>
             </div>
 
-            {visibleChecklistItems.length > 0 ? (
+            {visibleChecklistItems.length > 0 && (
               <div className="max-h-[380px] overflow-y-auto space-y-2 pr-1">
                 {visibleChecklistItems.map((item) => {
                   const hasError = item.errors.length > 0;
@@ -1759,23 +1849,61 @@ export function BulkPaperValidator({
                   );
                 })}
               </div>
-            ) : (
-              <div className="rounded-lg border border-success/30 bg-success/5 p-4 text-xs text-muted-foreground flex items-center justify-between gap-3">
-                <span>No issues found across all {summary.total} questions.</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setShowAllQuestions(true)}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  Preview Questions
-                </Button>
-              </div>
             )}
           </>
-        )}
+          )}
+        </div>
+      )}
+
+      {/* Submit Dock */}
+      <div className="border-t border-border/60 pt-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p className="text-xs text-muted-foreground">
+          {summary.canExport ? (
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
+              {summary.total} question{summary.total === 1 ? '' : 's'} ready to submit
+            </span>
+          ) : summary.total > 0 ? (
+            'Resolve highlighted issues above to submit.'
+          ) : (
+            'Paste or upload questions above to enable submission.'
+          )}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadPack}
+            disabled={!summary.canExport}
+            className="gap-1.5 whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Download .json
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleUploadAsPr}
+            disabled={!summary.canExport}
+            className="gap-1.5 whitespace-nowrap"
+          >
+            <GitPullRequest className="w-3.5 h-3.5" />
+            GitHub PR
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleOpenEmailContribution}
+            disabled={!summary.canExport}
+            className="gap-1.5 bg-cta text-cta-foreground hover:bg-cta/90 whitespace-nowrap"
+          >
+            <Mail className="w-4 h-4" />
+            Send via Email (No GitHub)
+          </Button>
+        </div>
       </div>
 
       {/* ── Append Another Batch Modal ── */}
@@ -2038,13 +2166,15 @@ export function BulkPaperValidator({
                         />
                         <label
                           htmlFor={optInputId}
-                          title={`Upload image for Option ${optLetter}`}
-                          className="inline-flex items-center justify-center h-8 px-2 rounded-md border border-border bg-background hover:bg-muted text-xs text-muted-foreground hover:text-foreground cursor-pointer shrink-0 gap-1"
+                          title={optImg ? `Replace image for Option ${optLetter}` : `Upload image for Option ${optLetter}`}
+                          aria-label={optImg ? `Replace image for Option ${optLetter}` : `Upload image for Option ${optLetter}`}
+                          className={`inline-flex items-center justify-center w-8 h-8 rounded-md border transition-colors cursor-pointer shrink-0 ${
+                            optImg
+                              ? 'border-primary/40 bg-primary/10 text-primary'
+                              : 'border-border bg-background hover:bg-muted text-muted-foreground hover:text-foreground'
+                          }`}
                         >
-                          <ImagePlus className="w-3.5 h-3.5 text-primary" />
-                          <span className="hidden sm:inline">
-                            {uploadingSlot === `opt-${optIdx}` ? '...' : optImg ? 'Replace' : 'Image'}
-                          </span>
+                          <ImagePlus className="w-3.5 h-3.5" />
                         </label>
                       </div>
                       {optImg && (
@@ -2283,6 +2413,16 @@ export function BulkPaperValidator({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* ── No-GitHub Email Proposal Modal ── */}
+      <EmailContributionModal
+        payload={emailModalPayload}
+        onClose={() => setEmailModalPayload(null)}
+        onDownloadFallback={() => {
+          triggerDownloadPack();
+        }}
+        onSwitchToPr={handleUploadAsPr}
+      />
     </section>
   );
 }

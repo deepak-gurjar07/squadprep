@@ -89,7 +89,7 @@ function formatTaxonomySection(
   const examFallback = FALLBACK_TAXONOMY[exam];
 
   const subjectsToInclude =
-    exam === 'AFCAT'
+    exam === 'AFCAT' && defaultSubject === 'Full'
       ? SUBJECTS_BY_EXAM.AFCAT
       : [defaultSubject];
 
@@ -137,14 +137,19 @@ export function buildAiExtractionPrompt(params: {
     : `${exam}-${year}-${session ?? 0}-P${paper}`;
   const imageFolder = `/question-images/pyq_${exam.toLowerCase()}`;
 
-  const subjectSchemaExample = isAfcat
+  const isFullAfcat = isAfcat && defaultSubject === 'Full';
+  const subjectSchemaExample = isFullAfcat
     ? `"English" | "General Knowledge" | "Mathematics" | "Reasoning"`
     : `"${defaultSubject}"`;
 
   const examSpecificNotes: string[] = [];
-  if (isAfcat) {
+  if (isFullAfcat) {
     examSpecificNotes.push(
-      '- AFCAT is a 4-subject mixed paper (100 Qs: English ~30, General Knowledge ~25, Mathematics ~20, Reasoning ~25). Classify EACH question into the correct "subject" — do NOT tag all 100 questions under one subject.',
+      '- AFCAT Full Paper is a 4-subject mixed paper (100 Qs: English ~30, General Knowledge ~25, Mathematics ~20, Reasoning ~25). Classify EACH question into its exact "subject" ("English", "General Knowledge", "Mathematics", or "Reasoning") — never set "subject" to "Full".',
+    );
+  } else if (isAfcat) {
+    examSpecificNotes.push(
+      `- Set "subject": "${defaultSubject}" for every question in this section (if the PDF contains questions from other AFCAT sections, classify them into "English", "General Knowledge", "Mathematics", or "Reasoning").`,
     );
   }
   if (exam === 'NDA') {
@@ -220,10 +225,14 @@ DIAGRAM & IMAGE-OPTION RULES:
 - If you already have hosted/repo paths, you may set "image_url": "${imageFolder}/<file>.png" or "option_image_urls": ["${imageFolder}/<file>_a.png", ...].
 - For text-only questions, leave all 5 image fields as null.
 
-KATEX MATH FORMATTING RULES:
-- Wrap inline math in single dollar signs: $x^2 + y^2 = r^2$
-- Wrap display equations in double dollar signs: $$\\frac{a+b}{2}$$
-- IMPORTANT FOR VALID JSON: Always double-escape LaTeX backslashes inside JSON strings! Write "\\\\frac{3}{4}", "\\\\sqrt{2}", "\\\\sin\\\\theta", "\\\\times", "\\\\pi" (NOT single backslashes like "\\frac" or "\\theta").
+KATEX MATH, SCIENCE FORMULA, SPECIAL SYMBOL & TABLE RULES (MANDATORY):
+- ALWAYS wrap EVERY mathematical term, equation, science formula, special symbol, and table in \`$ ... $\` (inline) or \`$$ ... $$\` (display) — across "question", "options", "passage", AND "explanation". Never leave raw LaTeX or bare superscripts/subscripts outside \`$ ... $\`.
+- Maths & Equations: wrap fractions, roots, powers, inequalities, angles, and expressions in \`$ ... $\` — e.g. \`$x^2 + y^2 = r^2$\`, \`$\\frac{3}{4}$\`, \`$\\sqrt{2}$\`, \`$45^\\circ$\`, \`$\\angle ABC$\`, \`$\\triangle PQR$\`, \`$a \\le b$\`, \`$x \\neq 0$\`, display \`$$\\frac{a+b}{2}$$\`.
+- Science & Chemistry Formulas / Units: wrap chemical formulas, ions, reactions, physics equations, and scientific notation in \`$ ... $\` — e.g. \`$\\text{H}_2\\text{SO}_4$\`, \`$\\text{CO}_2$\`, \`$\\text{Fe}^{3+}$\`, \`$2\\text{H}_2 + \\text{O}_2 \\rightarrow 2\\text{H}_2\\text{O}$\`, \`$F = ma$\`, \`$9.8\\text{ m/s}^2$\`, \`$3 \\times 10^8\\text{ m/s}$\`, \`$10\\,\\Omega$\`.
+- Special & Reasoning Symbols: wrap math/logic/reasoning symbols in \`$ ... $\` — e.g. \`$\\times$\`, \`$\\div$\`, \`$\\pm$\`, \`$\\theta$\`, \`$\\pi$\`, \`$\\alpha$\`, \`$\\beta$\`, \`$\\Delta$\`, \`$\\infty$\`, \`$\\oplus$\`, \`$\\star$\`, \`$\\rightarrow$\`.
+- Tables & Match-the-Following Lists: NEVER use Markdown \`|---|---| \` pipe tables or unwrapped \`\\begin{array}\`. Format every table inside \`$ ... $\` using \`\\begin{array}\` with \`\\textbf{...}\` headers and \`\\text{...}\` cells:
+  \`"$\\begin{array}{|l|l|} \\hline \\textbf{List I} & \\textbf{List II} \\\\ \\hline \\text{A. Item 1} & \\text{1. Match 1} \\\\ \\hline \\end{array}$"\`
+- IMPORTANT FOR VALID JSON: Always double-escape backslashes inside JSON strings! Write \`"\\\\frac{3}{4}"\`, \`"\\\\sqrt{2}"\`, \`"\\\\text{H}_2\\\\text{O}"\`, \`"\\\\times"\`, \`"\\\\theta"\`, \`"\\\\begin{array}{|l|l|}"\`, and \`"\\\\\\\\"\` for table row breaks (NOT single backslashes like \`"\\frac"\` or \`"\\theta"\`).
 
 Please extract Questions 1 to 25 now as a valid raw JSON array.`;
 }
