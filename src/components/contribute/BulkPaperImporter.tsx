@@ -32,6 +32,7 @@ import EmailContributionModal, {
   type EmailContributionPayload,
 } from '@/components/contribute/EmailContributionModal';
 import { computeSha256Hex, validatePackPayload } from '@/lib/offline/schema';
+import { db } from '@/lib/offline/db';
 import { fetchManifest } from '@/lib/offline/githubSync';
 import {
   buildAiExtractionPrompt,
@@ -98,6 +99,19 @@ export interface BulkPackMeta {
   titleManuallyEdited: boolean;
 }
 
+const BULK_META_STORAGE_KEY = 'squadprep:contribute:bulkPackMeta:v1';
+const BULK_RAW_JSON_STORAGE_KEY = 'squadprep:contribute:bulkRawJson:v1';
+const BULK_APPEND_TEXT_STORAGE_KEY = 'squadprep:contribute:bulkAppendText:v1';
+const BULK_DRAFT_SESSION_KEY = 'contribute:bulkPaperDraft';
+const LOCAL_STORAGE_MAX_CHARS = 1_500_000;
+
+interface SavedBulkDraftPayload {
+  rawJson: string;
+  appendText: string;
+  meta?: BulkPackMeta;
+  updatedAt: string;
+}
+
 export function createDefaultBulkPackMeta(): BulkPackMeta {
   const year = new Date().getFullYear();
   const exam: ExamType = 'CDS';
@@ -111,6 +125,120 @@ export function createDefaultBulkPackMeta(): BulkPackMeta {
     packTitle: buildDefaultPackTitle(exam, year, 1, defaultSubject),
     titleManuallyEdited: false,
   };
+}
+
+function sanitizeBulkPackMeta(raw: unknown): BulkPackMeta | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const exam: ExamType = EXAMS.includes(obj.exam as ExamType) ? (obj.exam as ExamType) : 'CDS';
+  const allowedSubjects = PACK_SUBJECTS_BY_EXAM[exam];
+  const defaultSubject: Subject = allowedSubjects.includes(obj.defaultSubject as Subject)
+    ? (obj.defaultSubject as Subject)
+    : allowedSubjects[0];
+  const currentYear = new Date().getFullYear();
+  const rawYear = Number(obj.year);
+  const year = Number.isFinite(rawYear) && rawYear >= 1990 && rawYear <= 2100 ? rawYear : currentYear;
+  const rawSession = obj.session === null || obj.session === '' ? null : Number(obj.session);
+  const session =
+    rawSession === null
+      ? null
+      : Number.isFinite(rawSession) && rawSession >= 1 && rawSession <= 4
+        ? rawSession
+        : 1;
+  const rawPaper = Number(obj.paper);
+  const paper = Number.isFinite(rawPaper) && rawPaper >= 1 && rawPaper <= 10 ? rawPaper : 1;
+  const titleManuallyEdited = Boolean(obj.titleManuallyEdited);
+  const packTitle =
+    typeof obj.packTitle === 'string' && obj.packTitle.trim()
+      ? obj.packTitle
+      : buildDefaultPackTitle(exam, year, session, defaultSubject);
+  return {
+    exam,
+    year,
+    session,
+    paper,
+    defaultSubject,
+    packTitle,
+    titleManuallyEdited,
+  };
+}
+
+export function loadSavedBulkPackMeta(): BulkPackMeta {
+  try {
+    const raw = window.localStorage.getItem(BULK_META_STORAGE_KEY);
+    if (raw) {
+      const parsed = sanitizeBulkPackMeta(JSON.parse(raw));
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Ignore storage read errors (private browsing / restricted storage)
+  }
+  return createDefaultBulkPackMeta();
+}
+
+export function saveBulkPackMeta(meta: BulkPackMeta): void {
+  try {
+    window.localStorage.setItem(BULK_META_STORAGE_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore quota / privacy errors
+  }
+}
+
+function readLocalStorageString(key: string): string {
+  try {
+    return window.localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function persistBulkDraftSyncAndIdb(rawJson: string, appendText: string, meta: BulkPackMeta): void {
+  saveBulkPackMeta(meta);
+  try {
+    if (!rawJson) {
+      window.localStorage.removeItem(BULK_RAW_JSON_STORAGE_KEY);
+    } else if (rawJson.length <= LOCAL_STORAGE_MAX_CHARS) {
+      window.localStorage.setItem(BULK_RAW_JSON_STORAGE_KEY, rawJson);
+    } else {
+      // Too large for localStorage (e.g. many embedded diagrams); IndexedDB holds the full copy
+      window.localStorage.removeItem(BULK_RAW_JSON_STORAGE_KEY);
+    }
+
+    if (!appendText) {
+      window.localStorage.removeItem(BULK_APPEND_TEXT_STORAGE_KEY);
+    } else if (appendText.length <= LOCAL_STORAGE_MAX_CHARS) {
+      window.localStorage.setItem(BULK_APPEND_TEXT_STORAGE_KEY, appendText);
+    } else {
+      window.localStorage.removeItem(BULK_APPEND_TEXT_STORAGE_KEY);
+    }
+  } catch {
+    // Quota exceeded or restricted storage — IndexedDB below still persists the full pack
+    try {
+      window.localStorage.removeItem(BULK_RAW_JSON_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }
+
+  const now = new Date().toISOString();
+  if (!rawJson && !appendText) {
+    void db.sessions.delete(BULK_DRAFT_SESSION_KEY).catch(() => {});
+    return;
+  }
+
+  const payload: SavedBulkDraftPayload = {
+    rawJson,
+    appendText,
+    meta,
+    updatedAt: now,
+  };
+  void db.sessions
+    .put({
+      sessionKey: BULK_DRAFT_SESSION_KEY,
+      payload,
+      updatedAt: now,
+    })
+    .catch(() => {});
 }
 
 interface RawQuestionRecord {
@@ -596,14 +724,85 @@ export function BulkPaperValidator({
   const currentYear = new Date().getFullYear();
   const { exam, year, session, paper, defaultSubject, packTitle, titleManuallyEdited } = meta;
 
-  // Raw JSON input + drop state
-  const [rawJson, setRawJson] = useState('');
+  // Raw JSON input + drop state (restored synchronously from localStorage, hydrated from IndexedDB for large packs)
+  const [rawJson, setRawJson] = useState<string>(() =>
+    readLocalStorageString(BULK_RAW_JSON_STORAGE_KEY),
+  );
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Append Batch modal
+  // Append Batch modal (preserve in-progress batch paste across app-switch reloads)
   const [appendOpen, setAppendOpen] = useState(false);
-  const [appendText, setAppendText] = useState('');
+  const [appendText, setAppendText] = useState<string>(() =>
+    readLocalStorageString(BULK_APPEND_TEXT_STORAGE_KEY),
+  );
+
+  const rawJsonRef = useRef(rawJson);
+  const appendTextRef = useRef(appendText);
+  const metaRef = useRef(meta);
+  const hydratedRef = useRef(false);
+  const userTouchedRef = useRef(false);
+
+  rawJsonRef.current = rawJson;
+  appendTextRef.current = appendText;
+  metaRef.current = meta;
+
+  // Hydrate large packs (e.g. >1.5 MB with diagrams) from IndexedDB if localStorage didn't hold them
+  useEffect(() => {
+    let active = true;
+    db.sessions
+      .get(BULK_DRAFT_SESSION_KEY)
+      .then((row) => {
+        if (!active) return;
+        const saved = row?.payload as SavedBulkDraftPayload | undefined;
+        if (saved && !userTouchedRef.current) {
+          if (!rawJsonRef.current && typeof saved.rawJson === 'string' && saved.rawJson) {
+            setRawJson(saved.rawJson);
+          }
+          if (!appendTextRef.current && typeof saved.appendText === 'string' && saved.appendText) {
+            setAppendText(saved.appendText);
+          }
+          if (saved.meta && !readLocalStorageString(BULK_META_STORAGE_KEY)) {
+            const safeMeta = sanitizeBulkPackMeta(saved.meta);
+            if (safeMeta) {
+              onMetaChange(() => safeMeta);
+            }
+          }
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) hydratedRef.current = true;
+      });
+    return () => {
+      active = false;
+    };
+  }, [onMetaChange]);
+
+  // Persist rawJson / appendText / meta after edits (short debounce for smooth typing + immediate flush on app switch)
+  useEffect(() => {
+    if (!hydratedRef.current && !userTouchedRef.current) return;
+    const timer = window.setTimeout(() => {
+      persistBulkDraftSyncAndIdb(rawJson, appendText, meta);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [rawJson, appendText, meta]);
+
+  useEffect(() => {
+    const flushNow = () => {
+      if (!hydratedRef.current && !userTouchedRef.current) return;
+      persistBulkDraftSyncAndIdb(rawJsonRef.current, appendTextRef.current, metaRef.current);
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, []);
 
   // Quick-Fix / Preview modal for a single question in the pack
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -979,7 +1178,10 @@ export function BulkPaperValidator({
     }
 
     const combined = existingItems.length > 0 ? [...existingItems, ...incomingItems] : incomingItems;
-    setRawJson(JSON.stringify(combined, null, 2));
+    const nextRaw = JSON.stringify(combined, null, 2);
+    userTouchedRef.current = true;
+    setRawJson(nextRaw);
+    persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
     if (detectedTitle && !titleManuallyEdited) {
       onMetaChange((prev) => ({ ...prev, packTitle: detectedTitle }));
     }
@@ -1001,9 +1203,12 @@ export function BulkPaperValidator({
       }
       const base = parsed.parseError ? [] : parsed.items;
       const merged = [...base, ...retry.items];
-      setRawJson(JSON.stringify(merged, null, 2));
+      const nextRaw = JSON.stringify(merged, null, 2);
+      userTouchedRef.current = true;
+      setRawJson(nextRaw);
       setAppendText('');
       setAppendOpen(false);
+      persistBulkDraftSyncAndIdb(nextRaw, '', metaRef.current);
       toast.success(`Appended ${retry.items.length} questions (total: ${merged.length}).`);
       return;
     }
@@ -1013,16 +1218,21 @@ export function BulkPaperValidator({
     }
     const base = parsed.parseError ? [] : parsed.items;
     const merged = [...base, ...res.items];
-    setRawJson(JSON.stringify(merged, null, 2));
+    const nextRaw = JSON.stringify(merged, null, 2);
+    userTouchedRef.current = true;
+    setRawJson(nextRaw);
     setAppendText('');
     setAppendOpen(false);
+    persistBulkDraftSyncAndIdb(nextRaw, '', metaRef.current);
     toast.success(`Appended ${res.items.length} questions (total: ${merged.length}).`);
   };
 
   const handleAutoRepairJson = () => {
     const repaired = attemptAiJsonRepair(rawJson);
     const check = parseRawBulkJson(repaired);
+    userTouchedRef.current = true;
     setRawJson(repaired);
+    persistBulkDraftSyncAndIdb(repaired, appendTextRef.current, metaRef.current);
     if (!check.parseError) {
       toast.success(`Fixed formatting! Found ${check.items.length} questions.`);
     } else {
@@ -1044,7 +1254,10 @@ export function BulkPaperValidator({
       return item;
     });
     if (fixedCount > 0) {
-      setRawJson(JSON.stringify(updated, null, 2));
+      const nextRaw = JSON.stringify(updated, null, 2);
+      userTouchedRef.current = true;
+      setRawJson(nextRaw);
+      persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
       toast.success(`Converted ${fixedCount} letter answer${fixedCount === 1 ? '' : 's'} (A–D → 0–3).`);
     }
   };
@@ -1085,7 +1298,10 @@ export function BulkPaperValidator({
     });
 
     if (fixedQuestions > 0) {
-      setRawJson(JSON.stringify(updated, null, 2));
+      const nextRaw = JSON.stringify(updated, null, 2);
+      userTouchedRef.current = true;
+      setRawJson(nextRaw);
+      persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
       toast.success(
         `Wrapped equations, formulas, and tables in $...$ across ${fixedQuestions} question${fixedQuestions === 1 ? '' : 's'}.`,
       );
@@ -1219,7 +1435,10 @@ export function BulkPaperValidator({
       pyqSession: editForm.pyqSession,
       pyqPaper: editForm.pyqPaper,
     };
-    setRawJson(JSON.stringify(nextItems, null, 2));
+    const nextRaw = JSON.stringify(nextItems, null, 2);
+    userTouchedRef.current = true;
+    setRawJson(nextRaw);
+    persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
     setEditingIndex(null);
     setEditForm(null);
     toast.success(`Updated Question #${editingIndex + 1}.`);
@@ -1227,7 +1446,10 @@ export function BulkPaperValidator({
 
   const handleDeleteQuestion = (index: number) => {
     const nextItems = parsed.items.filter((_, idx) => idx !== index);
-    setRawJson(nextItems.length > 0 ? JSON.stringify(nextItems, null, 2) : '');
+    const nextRaw = nextItems.length > 0 ? JSON.stringify(nextItems, null, 2) : '';
+    userTouchedRef.current = true;
+    setRawJson(nextRaw);
+    persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
     toast.success(`Removed Question #${index + 1}.`);
   };
 
@@ -1576,15 +1798,16 @@ export function BulkPaperValidator({
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() =>
-                  setRawJson(
-                    JSON.stringify(
-                      SAMPLE_QUESTIONS(exam, year, session, paper, defaultSubject),
-                      null,
-                      2,
-                    ),
-                  )
-                }
+                onClick={() => {
+                  userTouchedRef.current = true;
+                  const sample = JSON.stringify(
+                    SAMPLE_QUESTIONS(exam, year, session, paper, defaultSubject),
+                    null,
+                    2,
+                  );
+                  setRawJson(sample);
+                  persistBulkDraftSyncAndIdb(sample, appendTextRef.current, metaRef.current);
+                }}
                 className="h-7 text-xs text-primary whitespace-nowrap"
               >
                 Try Sample
@@ -1595,7 +1818,12 @@ export function BulkPaperValidator({
                 type="button"
                 size="sm"
                 variant="ghost"
-                onClick={() => setRawJson('')}
+                onClick={() => {
+                  userTouchedRef.current = true;
+                  setRawJson('');
+                  setAppendText('');
+                  persistBulkDraftSyncAndIdb('', '', metaRef.current);
+                }}
                 className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1 whitespace-nowrap"
               >
                 <Trash2 className="w-3 h-3" />
@@ -1623,7 +1851,10 @@ export function BulkPaperValidator({
           <textarea
             rows={8}
             value={rawJson}
-            onChange={(e) => setRawJson(e.target.value)}
+            onChange={(e) => {
+              userTouchedRef.current = true;
+              setRawJson(e.target.value);
+            }}
             placeholder={`Paste the JSON list from ChatGPT / Gemini / Claude or drop .json file(s) here...\n\nExample:\n[\n  {\n    "topic": "Trigonometry",\n    "question": "If $\\\\sin\\\\theta = \\\\frac{3}{5}$, find $\\\\cos\\\\theta$.",\n    "options": ["4/5", "3/4", "5/4", "1/2"],\n    "correctAnswer": 0,\n    "explanation": "Using $\\\\sin^2\\\\theta + \\\\cos^2\\\\theta = 1$, we get $\\\\cos\\\\theta = 4/5$."\n  }\n]`}
             spellCheck={false}
             className={`w-full px-3 py-2.5 text-xs font-mono border rounded-lg bg-background resize-y leading-relaxed ${
@@ -1918,7 +2149,10 @@ export function BulkPaperValidator({
           <textarea
             rows={10}
             value={appendText}
-            onChange={(e) => setAppendText(e.target.value)}
+            onChange={(e) => {
+              userTouchedRef.current = true;
+              setAppendText(e.target.value);
+            }}
             placeholder="Paste the next [ ... ] batch here..."
             spellCheck={false}
             className="w-full px-3 py-2 text-xs font-mono border border-border rounded-md bg-background resize-y"
@@ -2428,14 +2662,21 @@ export function BulkPaperValidator({
 }
 
 export default function BulkPaperImporter() {
-  const [meta, setMeta] = useState<BulkPackMeta>(() => createDefaultBulkPackMeta());
+  const [meta, setMeta] = useState<BulkPackMeta>(() => loadSavedBulkPackMeta());
+  const handleMetaChange = (updater: (prev: BulkPackMeta) => BulkPackMeta) => {
+    setMeta((prev) => {
+      const next = updater(prev);
+      saveBulkPackMeta(next);
+      return next;
+    });
+  };
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div className="lg:col-span-4 lg:sticky lg:top-20">
         <PdfToPackGuide meta={meta} />
       </div>
       <div className="lg:col-span-8">
-        <BulkPaperValidator meta={meta} onMetaChange={setMeta} />
+        <BulkPaperValidator meta={meta} onMetaChange={handleMetaChange} />
       </div>
     </div>
   );

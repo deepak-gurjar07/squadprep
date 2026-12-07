@@ -37,8 +37,9 @@ import {
 } from '@/components/ui/dialog';
 import {
   BulkPaperValidator,
-  createDefaultBulkPackMeta,
+  loadSavedBulkPackMeta,
   PdfToPackGuide,
+  saveBulkPackMeta,
   type BulkPackMeta,
 } from '@/components/contribute/BulkPaperImporter';
 import EmailContributionModal, {
@@ -169,12 +170,41 @@ function formatFriendlyValidationIssue(issue: { path: string; message: string })
   return message;
 }
 
+const CONTRIBUTE_ACTIVE_TAB_KEY = 'squadprep:contribute:activeTab:v1';
+
 export default function ContributePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<'single' | 'bulk'>(() =>
-    searchParams.get('mode') === 'bulk' && !searchParams.get('edit') ? 'bulk' : 'single',
+  const [activeTab, setActiveTab] = useState<'single' | 'bulk'>(() => {
+    if (searchParams.get('edit')) return 'single';
+    const mode = searchParams.get('mode');
+    if (mode === 'bulk') return 'bulk';
+    if (mode === 'single') return 'single';
+    try {
+      return window.localStorage.getItem(CONTRIBUTE_ACTIVE_TAB_KEY) === 'bulk' ? 'bulk' : 'single';
+    } catch {
+      return 'single';
+    }
+  });
+  const [bulkPackMeta, setBulkPackMeta] = useState<BulkPackMeta>(() => loadSavedBulkPackMeta());
+  const handleBulkPackMetaChange = useCallback(
+    (updater: (prev: BulkPackMeta) => BulkPackMeta) => {
+      setBulkPackMeta((prev) => {
+        const next = updater(prev);
+        saveBulkPackMeta(next);
+        return next;
+      });
+    },
+    [],
   );
-  const [bulkPackMeta, setBulkPackMeta] = useState<BulkPackMeta>(() => createDefaultBulkPackMeta());
+  const handleTabChange = useCallback((val: string) => {
+    const nextTab: 'single' | 'bulk' = val === 'bulk' ? 'bulk' : 'single';
+    setActiveTab(nextTab);
+    try {
+      window.localStorage.setItem(CONTRIBUTE_ACTIVE_TAB_KEY, nextTab);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
   const [drafts, setDrafts] = useState<LocalQuestionDraft[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [activeDraft, setActiveDraft] = useState<LocalQuestionDraft>(() => createEmptyDraft('CDS'));
@@ -858,7 +888,7 @@ export default function ContributePage() {
         {/* Clean Single-Row Page Header & Mode Switcher */}
         <Tabs
           value={activeTab}
-          onValueChange={(val) => setActiveTab(val === 'bulk' ? 'bulk' : 'single')}
+          onValueChange={handleTabChange}
           className="space-y-6"
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-border/70">
@@ -1642,7 +1672,7 @@ export default function ContributePage() {
                 <PdfToPackGuide meta={bulkPackMeta} />
               </div>
               <div className="lg:col-span-8">
-                <BulkPaperValidator meta={bulkPackMeta} onMetaChange={setBulkPackMeta} />
+                <BulkPaperValidator meta={bulkPackMeta} onMetaChange={handleBulkPackMetaChange} />
               </div>
             </div>
           </TabsContent>
