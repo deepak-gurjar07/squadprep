@@ -220,6 +220,7 @@ ${examSpecificNotes.join('\n')}
 - "correctAnswer" MUST be a 0-based integer: 0 = Option A, 1 = Option B, 2 = Option C, 3 = Option D. Verify EVERY answer strictly against the attached Official Answer Key PDF.
 - Repeat the full shared passage text in "passage" on EVERY question belonging to a Reading Comprehension or Cloze Test set (do not put it only on the first question).
 - "explanation" must be filled in for every question (2–4 helpful sentences or math steps).
+- CLEAN STUDENT-FACING COPY ONLY: NEVER include uploader/OCR/watermark placeholders (e.g. "[Word obscured by watermark]", "[Numerical may differ]"), answer-key disclaimers ("as per the official UPSC answer key", "dropped question", "assuming a typo"), blind-diagram excuses ("without the diagram", "diagram is missing"), or AI wrapper headings ("## Correct Answer", "## Explanation", "Here is the explanation"). Always write clean, self-contained exam text.
 - STRICT UNIQUE ID RULE (NO DUPLICATES ACROSS MULTI-DAY SHIFTS): ALWAYS use the exact "paperId": "${paperId}", "pyqPaper": ${paper}, and sequential "id" / "questionCode" values with prefix "${codePrefix}" ("${codePrefix}-Q001", "${codePrefix}-Q002", ..., continuing the sequence across batches: Q026–Q050, Q051–Q075, Q076–Q100). NEVER derive "S1"/"S2", "Shift 1", or an exam date from the PDF header into "id", "questionCode", "paperId", or "pyqPaper" — multiple exam days share the same shift label and would collide with other papers from the same sitting.
 
 DIAGRAM & IMAGE-OPTION RULES:

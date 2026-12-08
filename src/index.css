@@ -418,3 +418,51 @@
     border-radius: 0.25rem;
   }
 }
+
+/* ── Responsive KaTeX math layout (unlayered so it overrides katex.min.css) ──
+   1. Display math ($$...$$) stays structurally intact and scrolls horizontally
+      inside its own container when wider than the viewport.
+   2. Inline math ($...$) wraps cleanly ONLY between KaTeX's top-level `.base`
+      atoms (after =, +, -, \Rightarrow, etc.), keeping fractions, radicals,
+      exponents, and grouped terms unbroken.
+   3. Wide indivisible inline structures (matrices, arrays, or huge single
+      fractions) are wrapped in `.katex-inline-scroll` for clean horizontal
+      scrolling without clipping or breaking layout. */
+.prose-content .katex-display {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-block: 0.25rem;
+  margin-block: 0.5rem;
+}
+.prose-content .katex-display > .katex {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.prose-content .katex {
+  white-space: normal;
+  overflow-wrap: normal;
+  max-width: 100%;
+}
+.prose-content .katex .katex-html {
+  white-space: normal;
+}
+.prose-content .katex .base {
+  white-space: nowrap;
+}
+
+.prose-content .katex-inline-scroll {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  vertical-align: middle;
+  padding-block: 0.125rem;
+}
+.prose-content .katex-inline-scroll > .katex {
+  white-space: nowrap;
+}

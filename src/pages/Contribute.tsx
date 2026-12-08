@@ -62,6 +62,11 @@ import {
   hasUnwrappedMath,
 } from '@/lib/contribute/mathLint';
 import {
+  autoCleanSafeMetaText,
+  detectMetaTextIssues,
+  formatMetaTextFieldLabel,
+} from '@/lib/contribute/metaTextLint';
+import {
   formatJsonErrorWithContext,
   repairAiJson,
   stripMarkdownCodeFences,
@@ -471,6 +476,32 @@ export default function ContributePage() {
     });
     setDirty(true);
     toast.success('Wrapped equations, formulas, and tables in $...$.');
+  };
+
+  const draftMetaTextIssues = useMemo(
+    () =>
+      detectMetaTextIssues({
+        question: activeDraft.question,
+        passage: activeDraft.passage,
+        options: activeDraft.options,
+        explanation: activeDraft.explanation,
+      }),
+    [activeDraft.question, activeDraft.passage, activeDraft.explanation, activeDraft.options],
+  );
+
+  const handleAutoCleanDraftMetaText = () => {
+    setActiveDraft((prev) => ({
+      ...prev,
+      question: autoCleanSafeMetaText(prev.question, 'question'),
+      passage: autoCleanSafeMetaText(prev.passage, 'passage'),
+      explanation: autoCleanSafeMetaText(prev.explanation, 'explanation'),
+      options: prev.options.map((opt) =>
+        autoCleanSafeMetaText(opt, 'options'),
+      ) as [string, string, string, string],
+      updatedAt: new Date().toISOString(),
+    }));
+    setDirty(true);
+    toast.success('Stripped AI wrapper headings & tags from this draft.');
   };
 
   const parseAndLoadSingleJson = (rawInput: string, wrapMath: boolean) => {
@@ -1616,6 +1647,40 @@ export default function ContributePage() {
                         <Wand2 className="w-3.5 h-3.5" />
                         Auto-Fix Math &amp; Tables ($...$)
                       </Button>
+                    </div>
+                  )}
+
+                  {draftMetaTextIssues.length > 0 && (
+                    <div className="rounded-lg border border-amber-500/35 bg-amber-500/5 p-3 space-y-2 text-xs">
+                      <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300 font-medium">
+                        <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                        <span>
+                          AI / editorial note detected — clean before submitting:
+                        </span>
+                      </div>
+                      <ul className="space-y-1 pl-5 list-disc text-amber-900/90 dark:text-amber-200/90">
+                        {draftMetaTextIssues.slice(0, 4).map((issue, idx) => (
+                          <li key={idx}>
+                            <span className="font-semibold">{formatMetaTextFieldLabel(issue)}:</span>{' '}
+                            <code className="px-1 py-0.5 rounded bg-amber-500/15 font-mono text-[11px]">
+                              {issue.match}
+                            </code>{' '}
+                            — {issue.reason}
+                          </li>
+                        ))}
+                      </ul>
+                      {draftMetaTextIssues.some((i) => i.autoCleanable) && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={handleAutoCleanDraftMetaText}
+                          className="h-7 text-xs gap-1.5"
+                        >
+                          <Wand2 className="w-3.5 h-3.5" />
+                          Strip AI Headings &amp; Tags
+                        </Button>
+                      )}
                     </div>
                   )}
 

@@ -280,8 +280,9 @@ function RichContent({ content }: { content: string }) {
   const Element = hasBlockMarkup ? 'div' : 'span';
 
   useEffect(() => {
-    if (!containerRef.current) return;
-    renderMathInElement(containerRef.current, {
+    const el = containerRef.current;
+    if (!el) return;
+    renderMathInElement(el, {
       delimiters: [
         { left: '$$', right: '$$', display: true },
         { left: '$', right: '$', display: false },
@@ -289,6 +290,29 @@ function RichContent({ content }: { content: string }) {
         { left: '\\[', right: '\\]', display: true },
       ],
       throwOnError: false,
+    });
+
+    // Wrap inline matrices/arrays (`.mtable`) or any single indivisible `.base`
+    // atom wider than the container in a horizontal scroll wrapper so wide math
+    // never overflows off-screen or breaks internal LaTeX layout.
+    const maxWidth = el.clientWidth;
+    const inlineKatexNodes = el.querySelectorAll('.katex');
+    inlineKatexNodes.forEach((node) => {
+      if (node.closest('.katex-display') || node.parentElement?.classList.contains('katex-inline-scroll')) {
+        return;
+      }
+      const hasMatrix = Boolean(node.querySelector('.mtable'));
+      const hasOverflowingAtom =
+        maxWidth > 0 &&
+        Array.from(node.querySelectorAll('.base')).some(
+          (base) => (base as HTMLElement).getBoundingClientRect().width > maxWidth - 4,
+        );
+      if (hasMatrix || hasOverflowingAtom) {
+        const wrapper = document.createElement('span');
+        wrapper.className = 'katex-inline-scroll';
+        node.parentNode?.insertBefore(wrapper, node);
+        wrapper.appendChild(node);
+      }
     });
   }, [processedContent]);
 

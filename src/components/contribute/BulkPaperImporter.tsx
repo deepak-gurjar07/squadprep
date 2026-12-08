@@ -50,6 +50,13 @@ import {
   hasUnwrappedMath,
 } from '@/lib/contribute/mathLint';
 import {
+  autoCleanSafeMetaText,
+  detectMetaTextIssues,
+  formatMetaTextFieldLabel,
+  formatMetaTextWarning,
+  type MetaTextIssue,
+} from '@/lib/contribute/metaTextLint';
+import {
   formatJsonErrorWithContext,
   repairAiJson,
   stripMarkdownCodeFences,
@@ -360,6 +367,9 @@ interface QuestionCheckItem {
   warnings: string[];
   hasLetterAnswer: boolean;
   hasUnwrappedMath: boolean;
+  metaTextIssues: MetaTextIssue[];
+  hasMetaText: boolean;
+  hasAutoCleanableMetaText: boolean;
   hasDuplicateId: boolean;
   hasIdOrMetaMismatch: boolean;
 }
@@ -1231,6 +1241,17 @@ export function BulkPaperValidator({
         );
       }
 
+      // AI wrapper headings, uploader/watermark/OCR placeholders, answer-key dodges, typo/blind-diagram notes
+      const metaTextIssues = detectMetaTextIssues({
+        question,
+        passage,
+        options,
+        explanation,
+      });
+      for (const issue of metaTextIssues) {
+        warnings.push(formatMetaTextWarning(qNum, issue));
+      }
+
       // PYQ metadata
       const pyqYear =
         typeof raw.pyqYear === 'number' &&
@@ -1307,6 +1328,9 @@ export function BulkPaperValidator({
         warnings,
         hasLetterAnswer,
         hasUnwrappedMath: questionHasUnwrappedMath,
+        metaTextIssues,
+        hasMetaText: metaTextIssues.length > 0,
+        hasAutoCleanableMetaText: metaTextIssues.some((i) => i.autoCleanable),
         hasDuplicateId,
         hasIdOrMetaMismatch,
       };
@@ -1321,6 +1345,9 @@ export function BulkPaperValidator({
     const fullyValid = checkedQuestions.filter((q) => q.errors.length === 0 && q.warnings.length === 0);
     const letterAnswerCount = checkedQuestions.filter((q) => q.hasLetterAnswer).length;
     const unwrappedMathCount = checkedQuestions.filter((q) => q.hasUnwrappedMath).length;
+    const metaTextCount = checkedQuestions.filter((q) => q.hasMetaText).length;
+    const autoCleanableMetaTextCount = checkedQuestions.filter((q) => q.hasAutoCleanableMetaText).length;
+    const missingExplanationCount = checkedQuestions.filter((q) => !q.normalized.explanation.trim()).length;
     const duplicateIdCount = checkedQuestions.filter((q) => q.hasDuplicateId).length;
     const idOrMetaMismatchCount = checkedQuestions.filter((q) => q.hasIdOrMetaMismatch).length;
     const currentCodePrefix = buildQuestionCodePrefix(exam, year, session, paper);
@@ -1353,6 +1380,9 @@ export function BulkPaperValidator({
       fullyValid,
       letterAnswerCount,
       unwrappedMathCount,
+      metaTextCount,
+      autoCleanableMetaTextCount,
+      missingExplanationCount,
       duplicateIdCount,
       idOrMetaMismatchCount,
       currentCodePrefix,
@@ -1640,6 +1670,58 @@ export function BulkPaperValidator({
       );
     } else {
       toast.info('All equations and formulas are already wrapped in $...$.');
+    }
+  };
+
+  const handleAutoCleanSafeMetaText = () => {
+    if (parsed.parseError || parsed.items.length === 0) return;
+    let cleanedQuestions = 0;
+    const updated = parsed.items.map((item) => {
+      let changed = false;
+      const next: RawQuestionRecord = { ...item };
+
+      for (const field of ['question', 'passage', 'explanation'] as const) {
+        if (typeof next[field] === 'string' && next[field].trim()) {
+          const cleaned = autoCleanSafeMetaText(next[field], field);
+          if (cleaned !== next[field]) {
+            next[field] = cleaned;
+            changed = true;
+          }
+        }
+      }
+
+      if (Array.isArray(next.options)) {
+        let optsChanged = false;
+        const nextOpts = next.options.map((opt) => {
+          if (typeof opt === 'string' && opt.trim()) {
+            const cleaned = autoCleanSafeMetaText(opt, 'options');
+            if (cleaned !== opt) {
+              optsChanged = true;
+              return cleaned;
+            }
+          }
+          return opt;
+        });
+        if (optsChanged) {
+          next.options = nextOpts;
+          changed = true;
+        }
+      }
+
+      if (changed) cleanedQuestions += 1;
+      return next;
+    });
+
+    if (cleanedQuestions > 0) {
+      const nextRaw = JSON.stringify(updated, null, 2);
+      userTouchedRef.current = true;
+      setRawJson(nextRaw);
+      persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, metaRef.current);
+      toast.success(
+        `Stripped AI wrapper headings & tags across ${cleanedQuestions} question${cleanedQuestions === 1 ? '' : 's'}.`,
+      );
+    } else {
+      toast.info('No auto-strippable AI headings or tags found.');
     }
   };
 
@@ -1994,6 +2076,33 @@ export function BulkPaperValidator({
   );
 
   const visibleChecklistItems = showAllQuestions ? checkedQuestions : flaggedQuestions;
+
+  const editFormMetaIssues = useMemo(
+    () => (editForm ? detectMetaTextIssues(editForm) : []),
+    [editForm],
+  );
+
+  const handleAutoCleanEditFormMetaText = () => {
+    setEditForm((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        passage: prev.passage ? autoCleanSafeMetaText(prev.passage, 'passage') : prev.passage,
+        question: autoCleanSafeMetaText(prev.question, 'question'),
+        options: prev.options.map((opt) => autoCleanSafeMetaText(opt, 'options')),
+        explanation: autoCleanSafeMetaText(prev.explanation, 'explanation'),
+      };
+    });
+    toast.success('Stripped AI wrapper headings & tags from this question.');
+  };
+
+  const warningReasonSummary = useMemo(() => {
+    const reasons: string[] = [];
+    if (summary.metaTextCount > 0) reasons.push(`AI/editorial notes in ${summary.metaTextCount} Q${summary.metaTextCount === 1 ? '' : 's'}`);
+    if (summary.unwrappedMathCount > 0) reasons.push(`unwrapped math/formulas in ${summary.unwrappedMathCount} Q${summary.unwrappedMathCount === 1 ? '' : 's'}`);
+    if (summary.missingExplanationCount > 0) reasons.push(`missing explanations in ${summary.missingExplanationCount} Q${summary.missingExplanationCount === 1 ? '' : 's'}`);
+    return reasons.length > 0 ? reasons.join(', ') : 'formatting or explanation warnings';
+  }, [summary.metaTextCount, summary.unwrappedMathCount, summary.missingExplanationCount]);
 
   const firstHighlightMessage = useMemo(() => {
     if (summary.withErrors.length > 0) return summary.withErrors[0].errors[0];
@@ -2614,10 +2723,10 @@ export function BulkPaperValidator({
                     {summary.tooMany
                       ? `Found ${summary.total} questions. Please keep each paper pack to 1–${MAX_PACK_QUESTIONS} questions.`
                       : summary.withErrors.length > 0
-                        ? `${summary.withErrors.length} question${summary.withErrors.length === 1 ? '' : 's'} must be fixed before exporting.${summary.withWarningsOnly.length > 0 ? ` ${summary.withWarningsOnly.length} also have formatting or explanation warnings.` : ''}`
+                        ? `${summary.withErrors.length} question${summary.withErrors.length === 1 ? '' : 's'} must be fixed before exporting.${summary.withWarningsOnly.length > 0 ? ` ${summary.withWarningsOnly.length} also have warnings (${warningReasonSummary}).` : ''}`
                         : summary.withWarningsOnly.length > 0
-                          ? `All ${summary.total} questions pass format checks. ${summary.withWarningsOnly.length} question${summary.withWarningsOnly.length === 1 ? '' : 's'} have warnings (${summary.unwrappedMathCount > 0 ? 'unwrapped math/formulas or ' : ''}missing explanations).`
-                          : `Every question has clean options, properly wrapped math, a valid answer key (A–D), and an explanation.`}
+                          ? `All ${summary.total} questions pass format checks. ${summary.withWarningsOnly.length} question${summary.withWarningsOnly.length === 1 ? '' : 's'} need review (${warningReasonSummary}) — tap Fix below to clean them inline.`
+                          : `Every question has clean student-facing copy, valid options, properly wrapped math, an answer key (A–D), and an explanation.`}
                   </p>
                 </div>
               </div>
@@ -2625,7 +2734,8 @@ export function BulkPaperValidator({
               {(summary.idOrMetaMismatchCount > 0 ||
                 summary.duplicateIdCount > 0 ||
                 summary.letterAnswerCount > 0 ||
-                summary.unwrappedMathCount > 0) && (
+                summary.unwrappedMathCount > 0 ||
+                summary.autoCleanableMetaTextCount > 0) && (
                 <div className="flex flex-wrap items-center gap-2">
                   {(summary.idOrMetaMismatchCount > 0 || summary.duplicateIdCount > 0) && (
                     <Button
@@ -2661,6 +2771,18 @@ export function BulkPaperValidator({
                     >
                       <Wand2 className="w-3.5 h-3.5" />
                       Auto-Fix Math &amp; Tables ($...$) in {summary.unwrappedMathCount} Q{summary.unwrappedMathCount === 1 ? '' : 's'}
+                    </Button>
+                  )}
+                  {summary.autoCleanableMetaTextCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleAutoCleanSafeMetaText}
+                      className="h-7 text-xs gap-1.5"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      Strip AI Headings &amp; Tags in {summary.autoCleanableMetaTextCount} Q{summary.autoCleanableMetaTextCount === 1 ? '' : 's'}
                     </Button>
                   )}
                 </div>
@@ -2863,6 +2985,42 @@ export function BulkPaperValidator({
 
           {editForm && (
             <div className="space-y-4">
+              {editFormMetaIssues.length > 0 && (
+                <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300 font-medium">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        AI / editorial note detected — clean the highlighted text below before saving:
+                      </span>
+                    </div>
+                    {editFormMetaIssues.some((i) => i.autoCleanable) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={handleAutoCleanEditFormMetaText}
+                        className="h-6 px-2 text-[11px] gap-1 shrink-0"
+                      >
+                        <Wand2 className="w-3 h-3" />
+                        Strip Headings/Tags
+                      </Button>
+                    )}
+                  </div>
+                  <ul className="space-y-1 pl-6 list-disc text-amber-900/90 dark:text-amber-200/90">
+                    {editFormMetaIssues.map((issue, idx) => (
+                      <li key={idx}>
+                        <span className="font-semibold">{formatMetaTextFieldLabel(issue)}:</span>{' '}
+                        <code className="px-1 py-0.5 rounded bg-amber-500/15 font-mono text-[11px]">
+                          {issue.match}
+                        </code>{' '}
+                        — {issue.reason}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-muted-foreground mb-1">Exam</label>
@@ -2954,7 +3112,11 @@ export function BulkPaperValidator({
                   onChange={(e) =>
                     setEditForm((prev) => (prev ? { ...prev, passage: e.target.value } : prev))
                   }
-                  className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
+                  className={`w-full px-3 py-2 text-sm border rounded-md bg-background resize-y ${
+                    editFormMetaIssues.some((i) => i.field === 'passage')
+                      ? 'border-amber-500/70'
+                      : 'border-border'
+                  }`}
                 />
               </div>
 
@@ -2994,7 +3156,11 @@ export function BulkPaperValidator({
                   onChange={(e) =>
                     setEditForm((prev) => (prev ? { ...prev, question: e.target.value } : prev))
                   }
-                  className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
+                  className={`w-full px-3 py-2 text-sm border rounded-md bg-background resize-y ${
+                    editFormMetaIssues.some((i) => i.field === 'question')
+                      ? 'border-amber-500/70'
+                      : 'border-border'
+                  }`}
                 />
                 {getStemImageUrls(editForm).length > 0 && (
                   <div className="flex flex-wrap gap-2 mt-2">
@@ -3058,7 +3224,13 @@ export function BulkPaperValidator({
                               return { ...prev, options: nextOpts };
                             })
                           }
-                          className="flex-1 px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
+                          className={`flex-1 px-2.5 py-1.5 text-sm border rounded-md bg-background ${
+                            editFormMetaIssues.some(
+                              (i) => i.field === 'options' && i.optionIndex === optIdx,
+                            )
+                              ? 'border-amber-500/70'
+                              : 'border-border'
+                          }`}
                         />
                         <input
                           id={optInputId}
@@ -3122,7 +3294,11 @@ export function BulkPaperValidator({
                     setEditForm((prev) => (prev ? { ...prev, explanation: e.target.value } : prev))
                   }
                   placeholder="Why is this option correct?"
-                  className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
+                  className={`w-full px-3 py-2 text-sm border rounded-md bg-background resize-y ${
+                    editFormMetaIssues.some((i) => i.field === 'explanation')
+                      ? 'border-amber-500/70'
+                      : 'border-border'
+                  }`}
                 />
               </div>
 
