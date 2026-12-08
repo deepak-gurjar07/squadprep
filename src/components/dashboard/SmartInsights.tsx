@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   Target,
   TrendingUp,
   TrendingDown,
@@ -17,10 +19,18 @@ import {
   SkipForward,
   FileText,
 } from 'lucide-react';
-import type { QuizResult } from '@/types/exam';
-import type { getDashboardStats } from '@/lib/quiz-utils';
+import { Button } from '@/components/ui/button';
+import WeakTopicDrillFooter from '@/components/dashboard/WeakTopicDrillFooter';
+import {
+  getPerformanceTier,
+  TIER_BAR_CLASSES,
+  TIER_CLASSES,
+  type computeDashboardStats,
+} from '@/lib/quiz-utils';
+import { examTypeToSlug } from '@/lib/exam-routing';
+import type { ExamType, QuizResult } from '@/types/exam';
 
-type Stats = Awaited<ReturnType<typeof getDashboardStats>>;
+type Stats = ReturnType<typeof computeDashboardStats>;
 
 type Severity = 'critical' | 'warning' | 'info' | 'success';
 
@@ -34,6 +44,10 @@ type Category = 'weakness' | 'trend' | 'behaviour' | 'strength' | 'coverage';
 // when those are nested and computed from the same small pool of questions).
 type Scope = { subject?: string; topic?: string; subtopic?: string; mode?: string };
 
+type InsightAction =
+  | { kind: 'practice-topic'; label: string; subject: string; topic: string }
+  | { kind: 'navigate'; label: string; to: string };
+
 type Insight = {
   id: string;
   priority: number; // higher = shown earlier
@@ -43,6 +57,7 @@ type Insight = {
   Icon: typeof Target;
   // Pre-rendered React children. Bolded keywords use <strong>.
   message: React.ReactNode;
+  action?: InsightAction;
 };
 
 const SEVERITY_STYLES: Record<Severity, { border: string; iconBg: string; iconColor: string }> = {
@@ -194,16 +209,42 @@ function buildFlatRecords(allQuizzes: QuizResult[]): FlatRecord[] {
   return flat;
 }
 
+interface SmartInsightsProps {
+  stats: Stats;
+  allQuizzes: QuizResult[];
+  allResults: QuizResult[];
+  examFilter: ExamType | 'ALL';
+  fallbackExam: ExamType;
+  onPracticeTopic: (subject: string, topic: string) => void;
+  onViewTopicBreakdown: () => void;
+}
+
 export default function SmartInsights({
   stats,
   allQuizzes,
-}: {
-  stats: Stats;
-  allQuizzes: QuizResult[];
-}) {
-  const insights = useMemo<Insight[]>(() => {
-    const flat = buildFlatRecords(allQuizzes);
+  allResults,
+  examFilter,
+  fallbackExam,
+  onPracticeTopic,
+  onViewTopicBreakdown,
+}: SmartInsightsProps) {
+  const primaryExam = useMemo<ExamType>(() => {
+    if (examFilter !== 'ALL') return examFilter;
+    const examCounts = new Map<ExamType, number>();
+    for (const q of allQuizzes) {
+      const e = q.config?.exam;
+      if (e) examCounts.set(e, (examCounts.get(e) || 0) + 1);
+    }
+    const top = Array.from(examCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0];
+    return top || fallbackExam;
+  }, [examFilter, allQuizzes, fallbackExam]);
 
+  const primaryExamSlug = examTypeToSlug(primaryExam);
+
+  const insights = useMemo<Insight[]>(() => {
+    if (stats.totalAttempted < MIN_ATTEMPTS_TO_SHOW) return [];
+
+    const flat = buildFlatRecords(allQuizzes);
     const out: Insight[] = [];
 
     // ── Rule 1: weak subject (< 50%) with enough volume ──
@@ -217,9 +258,16 @@ export default function SmartInsights({
         Icon: Target,
         message: (
           <>
-            Focus on <strong>{stats.weakSubject.name}</strong> — you're at {stats.weakSubject.accuracy}% with {stats.weakSubject.attempted} attempts. Try a topic-wise quiz here next.
+            Focus on <strong>{stats.weakSubject.name}</strong> — you&apos;re at{' '}
+            <span className="tabular-nums">{stats.weakSubject.accuracy}%</span> with{' '}
+            <span className="tabular-nums">{stats.weakSubject.attempted}</span> attempts. Try a topic-wise quiz here next.
           </>
         ),
+        action: {
+          kind: 'navigate',
+          label: 'Topic PYQs',
+          to: `/exams/${primaryExamSlug}/pyq-topic-wise`,
+        },
       });
     }
 
@@ -233,9 +281,14 @@ export default function SmartInsights({
         Icon: TrendingUp,
         message: (
           <>
-            You're scoring above 70% overall. Time to add <strong>harder mocks</strong> to push your ceiling.
+            You&apos;re scoring above 70% overall. Time to add <strong>harder mocks</strong> to push your ceiling.
           </>
         ),
+        action: {
+          kind: 'navigate',
+          label: 'Full Mocks',
+          to: `/exams/${primaryExamSlug}/full-mocks`,
+        },
       });
     }
 
@@ -252,9 +305,14 @@ export default function SmartInsights({
           Icon: Clock,
           message: (
             <>
-              About {pct}% of your quiz time is spent on questions you got wrong or skipped. Try <strong>flagging instead of guessing</strong> when stuck.
+              About <span className="tabular-nums">{pct}%</span> of your quiz time is spent on questions you got wrong or skipped. Try <strong>flagging instead of guessing</strong> when stuck.
             </>
           ),
+          action: {
+            kind: 'navigate',
+            label: 'Slow Qs',
+            to: '/mistakes?tab=slow',
+          },
         });
       }
     }
@@ -268,15 +326,9 @@ export default function SmartInsights({
         arr.push(r);
         byTopic.set(r.topic, arr);
       }
-      // Compare the most recent WINDOW against the WINDOW immediately preceding
-      // it — NOT against the first attempts ever. Anchoring "before" to the
-      // dawn of the user's history froze this insight: it never moved as new
-      // questions arrived, which is why the panel felt static. Requiring two
-      // full, non-overlapping windows also removes the slice-overlap bug at
-      // length 15 (slice(0,8) and slice(-8) shared a record).
       const WINDOW = 8;
       const MIN_DELTA = -15;
-      let worst: { topic: string; before: number; after: number; delta: number } | null = null;
+      let worst: { topic: string; subject: string; before: number; after: number; delta: number } | null = null;
       for (const [topic, records] of byTopic.entries()) {
         if (records.length < 2 * WINDOW) continue;
         const prior = records.slice(-2 * WINDOW, -WINDOW);
@@ -285,7 +337,13 @@ export default function SmartInsights({
         const after = (recent.filter(x => x.isCorrect).length / WINDOW) * 100;
         const delta = after - before;
         if (delta <= MIN_DELTA && (!worst || delta < worst.delta)) {
-          worst = { topic, before: Math.round(before), after: Math.round(after), delta: Math.round(delta) };
+          worst = {
+            topic,
+            subject: records[records.length - 1].subject,
+            before: Math.round(before),
+            after: Math.round(after),
+            delta: Math.round(delta),
+          };
         }
       }
       if (worst) {
@@ -294,13 +352,18 @@ export default function SmartInsights({
           priority: 90,
           severity: 'warning',
           category: 'trend',
-          scope: { topic: worst.topic },
+          scope: { subject: worst.subject || undefined, topic: worst.topic },
           Icon: TrendingDown,
           message: (
             <>
-              Your accuracy on <strong>{worst.topic}</strong> dropped from {worst.before}% to {worst.after}% recently. Worth a quick revision.
+              Your accuracy on <strong>{worst.topic}</strong> dropped from{' '}
+              <span className="tabular-nums">{worst.before}%</span> to{' '}
+              <span className="tabular-nums">{worst.after}%</span> recently. Worth a quick revision.
             </>
           ),
+          action: worst.subject
+            ? { kind: 'practice-topic', label: 'Revise', subject: worst.subject, topic: worst.topic }
+            : undefined,
         });
       }
     }
@@ -327,9 +390,16 @@ export default function SmartInsights({
             Icon: Shuffle,
             message: (
               <>
-                You've taken {topCount} <strong>{topMode}</strong> quizzes vs {otherTotal} others. Mix in a <strong>{leastUsed}</strong> quiz to round out your prep.
+                You&apos;ve taken <span className="tabular-nums">{topCount}</span>{' '}
+                <strong>{topMode}</strong> quizzes vs <span className="tabular-nums">{otherTotal}</span> others. Mix in a{' '}
+                <strong>{leastUsed}</strong> quiz to round out your prep.
               </>
             ),
+            action: {
+              kind: 'navigate',
+              label: 'Explore Modes',
+              to: `/exams/${primaryExamSlug}`,
+            },
           });
         }
       }
@@ -361,9 +431,15 @@ export default function SmartInsights({
           Icon: Clock,
           message: (
             <>
-              You spend <strong>{ratio}× longer</strong> on hard questions than easy. Practice <strong>timed sections</strong> to build endurance.
+              You spend <strong className="tabular-nums">{ratio}× longer</strong> on hard questions than easy. Practice{' '}
+              <strong>timed sections</strong> to build endurance.
             </>
           ),
+          action: {
+            kind: 'navigate',
+            label: 'Timed Mocks',
+            to: `/exams/${primaryExamSlug}/topic-wise-mocks`,
+          },
         });
       }
     }
@@ -381,7 +457,8 @@ export default function SmartInsights({
           Icon: Award,
           message: (
             <>
-              You've mastered <strong>{mastered.name}</strong> ({mastered.accuracy}%). Lock it in and shift focus elsewhere.
+              You&apos;ve mastered <strong>{mastered.name}</strong> (
+              <span className="tabular-nums">{mastered.accuracy}%</span>). Lock it in and shift focus elsewhere.
             </>
           ),
         });
@@ -406,7 +483,8 @@ export default function SmartInsights({
             Icon: Flame,
             message: (
               <>
-                You're on a streak — your last 5 quizzes are <strong>{delta}% above</strong> your overall average. Keep going.
+                You&apos;re on a streak — your last 5 quizzes are{' '}
+                <strong className="tabular-nums">{delta}% above</strong> your overall average. Keep going.
               </>
             ),
           });
@@ -415,9 +493,6 @@ export default function SmartInsights({
     }
 
     // ── Rule 9: weakest topic (accuracy < 40%, ≥12 attempts) ──
-    // Raised from ≥5 → ≥12, and ranked by Wilson upper bound (most *confidently*
-    // weak) rather than raw accuracy, so a tiny unlucky slice can't grab the
-    // top critical slot.
     {
       const candidates = stats.topicStats.filter(t => t.attempted >= 12 && t.accuracy < 40);
       const worst = candidates
@@ -434,16 +509,19 @@ export default function SmartInsights({
           Icon: BookOpen,
           message: (
             <>
-              <strong>{display}</strong> is your weakest topic — {worst.accuracy}% across {worst.attempted} attempts. Drill it with a topic-wise quiz.
+              <strong>{display}</strong> is your weakest topic —{' '}
+              <span className="tabular-nums">{worst.accuracy}%</span> across{' '}
+              <span className="tabular-nums">{worst.attempted}</span> attempts. Drill it with a topic-wise quiz.
             </>
           ),
+          action: subject
+            ? { kind: 'practice-topic', label: 'Practice', subject, topic: display }
+            : undefined,
         });
       }
     }
 
     // ── Rule 10: weakest subtopic (accuracy < 40%, ≥8 attempts) ──
-    // Raised from ≥3 → ≥8 (3 attempts is a coin-flip), and picked by Wilson
-    // upper bound across all qualifying subtopics.
     {
       type SubtopicHit = { subject: string; topic: string; subtopic: string; accuracy: number; attempted: number; score: number };
       const hits: SubtopicHit[] = [];
@@ -475,9 +553,17 @@ export default function SmartInsights({
           Icon: Layers,
           message: (
             <>
-              Within {worst.topic}, the subtopic <strong>{worst.subtopic}</strong> is at {worst.accuracy}% ({worst.attempted} attempts). Targeted practice here will move the needle.
+              Within {worst.topic}, the subtopic <strong>{worst.subtopic}</strong> is at{' '}
+              <span className="tabular-nums">{worst.accuracy}%</span> (
+              <span className="tabular-nums">{worst.attempted}</span> attempts). Targeted practice here will move the needle.
             </>
           ),
+          action: {
+            kind: 'practice-topic',
+            label: 'Practice',
+            subject: worst.subject,
+            topic: worst.topic,
+          },
         });
       }
     }
@@ -485,7 +571,6 @@ export default function SmartInsights({
     // ── Rule 11: high-volume but mediocre topic (50–65% with ≥15 attempts) ──
     {
       const stuck = stats.topicStats.filter(t => t.attempted >= 15 && t.accuracy >= 50 && t.accuracy < 65);
-      // Pick the one with the most attempts — most "sunk practice" without payoff.
       const top = stuck.sort((a, b) => b.attempted - a.attempted)[0];
       if (top) {
         const { subject, display } = splitName(top.name);
@@ -498,9 +583,16 @@ export default function SmartInsights({
           Icon: CircleDot,
           message: (
             <>
-              You've put in {top.attempted} attempts on <strong>{display}</strong> but accuracy is stuck at {top.accuracy}%. Try reviewing wrong answers before practicing more.
+              You&apos;ve put in <span className="tabular-nums">{top.attempted}</span> attempts on{' '}
+              <strong>{display}</strong> but accuracy is stuck at{' '}
+              <span className="tabular-nums">{top.accuracy}%</span>. Try reviewing wrong answers before practicing more.
             </>
           ),
+          action: {
+            kind: 'navigate',
+            label: 'Revision Vault',
+            to: '/mistakes?tab=wrong',
+          },
         });
       }
     }
@@ -530,9 +622,16 @@ export default function SmartInsights({
             Icon: Mountain,
             message: (
               <>
-                Big skill cliff — you score {Math.round(easyAcc)}% on easy questions but only {Math.round(hardAcc)}% on hard. Bridge it with <strong>medium-difficulty drills</strong>.
+                Big skill cliff — you score <span className="tabular-nums">{Math.round(easyAcc)}%</span> on easy questions but only{' '}
+                <span className="tabular-nums">{Math.round(hardAcc)}%</span> on hard. Bridge it with{' '}
+                <strong>medium-difficulty drills</strong>.
               </>
             ),
+            action: {
+              kind: 'navigate',
+              label: 'Start Drill',
+              to: `/exams/${primaryExamSlug}/topic-wise-mocks`,
+            },
           });
         }
       }
@@ -540,28 +639,14 @@ export default function SmartInsights({
 
     // ── Rule 13: an expected subject (for the user's primary exam) hasn't been attempted ──
     {
-      // NOTE: align these subject labels with whatever your question bank
-      // actually tags. A mismatch just means the rule never fires (safe) —
-      // it won't produce a wrong card. CAPF added per the user's exam set;
-      // CAPF AC Paper I is "General Ability & Intelligence".
       const SUBJECTS_FOR_EXAM: Record<string, string[]> = {
         CDS:   ['English', 'General Knowledge', 'Elementary Mathematics'],
         NDA:   ['Mathematics', 'GAT'],
         AFCAT: ['English', 'General Knowledge', 'Mathematics', 'Reasoning'],
         CAPF:  ['General Ability & Intelligence'],
       };
-      // Determine the user's primary exam: most-attempted exam in their history.
-      const examCounts = new Map<string, number>();
-      for (const q of allQuizzes) {
-        const e = (q.config?.exam || '').toUpperCase();
-        if (e) examCounts.set(e, (examCounts.get(e) || 0) + 1);
-      }
-      const primaryExam = Array.from(examCounts.entries()).sort((a, b) => b[1] - a[1])[0]?.[0];
-      const expected = primaryExam ? SUBJECTS_FOR_EXAM[primaryExam] : null;
-      if (primaryExam && expected) {
-        // Case-insensitive, whitespace-trimmed match. Subject names drift
-        // ("Maths"/"Mathematics", "GK"/"General Knowledge"), and a strict
-        // equality check silently misses obvious matches.
+      const expected = SUBJECTS_FOR_EXAM[primaryExam] ?? null;
+      if (expected) {
         const norm = (s: string) => s.toLowerCase().trim();
         const attemptedNorm = new Set(stats.subjectStats.map(s => norm(s.name)));
         const missing = expected.filter(s => !attemptedNorm.has(norm(s)));
@@ -575,9 +660,14 @@ export default function SmartInsights({
             Icon: Target,
             message: (
               <>
-                You haven't attempted <strong>{missing[0]}</strong> yet — a core subject for {primaryExam}. Don't leave gaps before exam day.
+                You haven&apos;t attempted <strong>{missing[0]}</strong> yet — a core subject for {primaryExam}. Don&apos;t leave gaps before exam day.
               </>
             ),
+            action: {
+              kind: 'navigate',
+              label: 'Start Subject',
+              to: `/exams/${primaryExamSlug}/pyq-topic-wise`,
+            },
           });
         }
       }
@@ -587,7 +677,6 @@ export default function SmartInsights({
     {
       const FOURTEEN_DAYS = 14 * 24 * 60 * 60 * 1000;
       const cutoff = Date.now() - FOURTEEN_DAYS;
-      // For each topic, find last-attempt date and accuracy on the most recent 5 records.
       const byTopic = new Map<string, FlatRecord[]>();
       for (const r of flat) {
         if (!r.topic || !r.attempted) continue;
@@ -595,19 +684,22 @@ export default function SmartInsights({
         arr.push(r);
         byTopic.set(r.topic, arr);
       }
-      let rusty: { topic: string; days: number; lastAcc: number } | null = null;
+      let rusty: { topic: string; subject: string; days: number; lastAcc: number } | null = null;
       for (const [topic, records] of byTopic.entries()) {
         if (records.length < 5) continue;
-        // Records are already chronological from buildFlatRecords.
         const lastDate = records[records.length - 1].date;
         if (lastDate >= cutoff) continue;
         const last5 = records.slice(-5);
         const lastAcc = (last5.filter(r => r.isCorrect).length / 5) * 100;
-        if (lastAcc < 70) continue; // only flag rust on previously-strong topics
+        if (lastAcc < 70) continue;
         const days = Math.floor((Date.now() - lastDate) / (24 * 60 * 60 * 1000));
-        // Keep the topic that's been rusting the longest among strong ones.
         if (!rusty || days > rusty.days) {
-          rusty = { topic, days, lastAcc: Math.round(lastAcc) };
+          rusty = {
+            topic,
+            subject: records[records.length - 1].subject,
+            days,
+            lastAcc: Math.round(lastAcc),
+          };
         }
       }
       if (rusty) {
@@ -616,22 +708,23 @@ export default function SmartInsights({
           priority: 45,
           severity: 'info',
           category: 'trend',
-          scope: { topic: rusty.topic },
+          scope: { subject: rusty.subject || undefined, topic: rusty.topic },
           Icon: Snowflake,
           message: (
             <>
-              <strong>{rusty.topic}</strong> hasn't been practiced in {rusty.days} days, but you were at {rusty.lastAcc}% on it. A quick refresher will keep it sharp.
+              <strong>{rusty.topic}</strong> hasn&apos;t been practiced in{' '}
+              <span className="tabular-nums">{rusty.days}</span> days, but you were at{' '}
+              <span className="tabular-nums">{rusty.lastAcc}%</span> on it. A quick refresher will keep it sharp.
             </>
           ),
+          action: rusty.subject
+            ? { kind: 'practice-topic', label: 'Refresher', subject: rusty.subject, topic: rusty.topic }
+            : undefined,
         });
       }
     }
 
     // ── Rule 15: high aggregate skip-rate (≥30% across all attempts to date) ──
-    // Defence exams have negative marking, so habitual skipping costs marks
-    // when an educated guess would have done better. Aggregate signal — the
-    // per-attempt Result page rule catches single quizzes, this catches the
-    // habit across the user's whole history.
     {
       let totalQs = 0;
       let totalSkipped = 0;
@@ -651,20 +744,20 @@ export default function SmartInsights({
             Icon: SkipForward,
             message: (
               <>
-                You're skipping <strong>{pct}%</strong> of questions overall. With negative marking, an educated guess on familiar topics often beats a blank — only skip when you'd be guessing blind.
+                You&apos;re skipping <strong className="tabular-nums">{pct}%</strong> of questions overall. With negative marking, an educated guess on familiar topics often beats a blank — only skip when you&apos;d be guessing blind.
               </>
             ),
+            action: {
+              kind: 'navigate',
+              label: 'Skipped Qs',
+              to: '/mistakes?tab=skipped',
+            },
           });
         }
       }
     }
 
     // ── Rule 16: PYQ mastery floor — weak on past-year questions ──
-    // PYQs are the gold standard for defence prep. Only fire when there's a
-    // non-PYQ baseline to contrast against AND PYQ accuracy is materially
-    // worse — otherwise (e.g. a user who has done nothing *but* PYQs) this
-    // just restates the weak-subject card on the same questions, and the
-    // "prioritise PYQs over other modes" advice is incoherent.
     {
       let pyqAttempted = 0, pyqCorrect = 0;
       let otherAttempted = 0, otherCorrect = 0;
@@ -700,94 +793,218 @@ export default function SmartInsights({
             Icon: FileText,
             message: (
               <>
-                You're at <strong>{pyqAcc}%</strong> on past-year questions ({pyqAttempted} attempted) vs {otherAcc}% on your other practice. PYQs mirror the real exam closest — close that gap before exam day.
+                You&apos;re at <strong className="tabular-nums">{pyqAcc}%</strong> on past-year questions (
+                <span className="tabular-nums">{pyqAttempted}</span> attempted) vs{' '}
+                <span className="tabular-nums">{otherAcc}%</span> on your other practice. PYQs mirror the real exam closest — close that gap before exam day.
               </>
             ),
+            action: {
+              kind: 'navigate',
+              label: 'Practice PYQs',
+              to: `/exams/${primaryExamSlug}/pyq-year-wise`,
+            },
           });
         }
       }
     }
 
     return selectInsights(out, TOP_N);
-  }, [stats, allQuizzes]);
+  }, [stats, allQuizzes, primaryExam, primaryExamSlug]);
 
-  // Onboarding state for users with too little data
-  if (stats.totalAttempted < MIN_ATTEMPTS_TO_SHOW) {
+  const lowestTopic = stats.weakTopic;
+
+  const renderInsightAction = (action?: InsightAction) => {
+    if (!action) return null;
+    const baseClass =
+      'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-xs font-medium border border-border/70 bg-background/80 text-foreground hover:text-primary hover:border-primary/40 transition-colors whitespace-nowrap shrink-0 self-start sm:self-center ml-11 sm:ml-0';
+
+    if (action.kind === 'practice-topic') {
+      return (
+        <button
+          type="button"
+          onClick={() => onPracticeTopic(action.subject, action.topic)}
+          className={baseClass}
+        >
+          {action.label}
+          <ArrowRight className="w-3 h-3" />
+        </button>
+      );
+    }
+
     return (
-      <div className="bg-card text-card-foreground p-4 sm:p-6 rounded-xl shadow-sm border border-border">
-        <div className="flex items-baseline gap-2 mb-3">
-          <Lightbulb className="w-4 h-4 text-amber-500" />
-          <h2 className="text-lg font-semibold text-foreground">What to focus on</h2>
-        </div>
-        <p className="text-sm text-muted-foreground py-6 text-center">
-          Take more quizzes to unlock personalized insights. We need at least {MIN_ATTEMPTS_TO_SHOW} attempted questions to start spotting patterns.
-        </p>
-      </div>
+      <Link to={action.to} className={baseClass}>
+        {action.label}
+        <ArrowRight className="w-3 h-3" />
+      </Link>
     );
-  }
+  };
 
-  // No high-threshold rule fired yet — keep the section visible with a clear baseline summary
-  if (insights.length === 0) {
-    const lowestTopic = stats.weakTopic;
-    return (
-      <div className="bg-card text-card-foreground p-4 sm:p-6 rounded-xl shadow-sm border border-border">
-        <div className="flex items-baseline justify-between gap-3 mb-3 flex-wrap">
-          <div className="flex items-baseline gap-2">
-            <Sparkles className="w-4 h-4 text-amber-500" />
-            <h2 className="text-lg font-semibold text-foreground">What to focus on</h2>
-          </div>
-          <span className="text-[11px] text-muted-foreground">
-            Based on {stats.totalAttempted.toLocaleString()} questions across {stats.totalQuizzes}{' '}
-            {stats.totalQuizzes === 1 ? 'quiz' : 'quizzes'}
-          </span>
+  return (
+    <section className="rounded-xl border border-border bg-card text-card-foreground p-4 sm:p-5">
+      {/* Header */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 mb-4">
+        <div className="flex items-center gap-2">
+          <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
+          <h2 className="text-base sm:text-lg font-semibold text-foreground">What to focus on</h2>
         </div>
+        <span className="text-[11px] text-muted-foreground tabular-nums">
+          Based on {stats.totalAttempted.toLocaleString()} questions across {stats.totalQuizzes}{' '}
+          {stats.totalQuizzes === 1 ? 'quiz' : 'quizzes'}
+        </span>
+      </div>
+
+      {/* Part A: Conditional Coaching Signals (original SmartInsights style + inline actions) */}
+      {stats.totalAttempted < MIN_ATTEMPTS_TO_SHOW ? (
         <div className="flex items-start gap-3 p-3 rounded-md bg-muted/30 border-l-4 border-l-indigo-500">
           <div className="shrink-0 w-8 h-8 rounded-md flex items-center justify-center bg-indigo-500/10">
             <Lightbulb className="w-4 h-4 text-indigo-500" />
           </div>
-          <p className="text-sm text-foreground leading-relaxed pt-1">
+          <p className="text-sm text-foreground leading-relaxed pt-0.5">
+            Attempt at least <span className="tabular-nums font-medium">{MIN_ATTEMPTS_TO_SHOW}</span> questions to unlock personalized weakness, pacing, and trend signals (currently at{' '}
+            <span className="tabular-nums font-medium">{stats.totalAttempted}</span>).
+          </p>
+        </div>
+      ) : insights.length === 0 ? (
+        <div className="flex items-start gap-3 p-3 rounded-md bg-muted/30 border-l-4 border-l-indigo-500">
+          <div className="shrink-0 w-8 h-8 rounded-md flex items-center justify-center bg-indigo-500/10">
+            <Lightbulb className="w-4 h-4 text-indigo-500" />
+          </div>
+          <p className="text-sm text-foreground leading-relaxed pt-0.5">
             {lowestTopic ? (
               <>
-                No major red flags yet — your early baseline is <strong>{stats.accuracy}%</strong>.{' '}
-                <strong>{splitName(lowestTopic.name).display}</strong> ({lowestTopic.accuracy}% over {lowestTopic.attempted} Qs) is your lowest topic so far; take a few more quizzes to unlock deeper trend and weakness insights.
+                No major red flags yet — your early baseline is{' '}
+                <strong className="tabular-nums">{stats.accuracy}%</strong>.{' '}
+                <strong>{splitName(lowestTopic.name).display}</strong> (
+                <span className="tabular-nums">{lowestTopic.accuracy}%</span> over{' '}
+                <span className="tabular-nums">{lowestTopic.attempted}</span> Qs) is your lowest topic so far; take a few more quizzes to unlock deeper trend and weakness signals.
               </>
             ) : (
               <>
-                No major red flags yet — your baseline accuracy is <strong>{stats.accuracy}%</strong>. Complete a few more quizzes across topics to unlock deeper weakness, speed, and trend insights.
+                No major red flags yet — your baseline accuracy is{' '}
+                <strong className="tabular-nums">{stats.accuracy}%</strong>. Complete a few more quizzes across topics to unlock deeper weakness, speed, and trend signals.
               </>
             )}
           </p>
         </div>
-      </div>
-    );
-  }
+      ) : (
+        <ul className="space-y-2.5">
+          {insights.map(ins => {
+            const styles = SEVERITY_STYLES[ins.severity];
+            return (
+              <li
+                key={ins.id}
+                className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3 rounded-md bg-muted/30 border-l-4 ${styles.border}`}
+              >
+                <div className="flex items-start gap-3 min-w-0 flex-1">
+                  <div className={`shrink-0 w-8 h-8 rounded-md flex items-center justify-center ${styles.iconBg}`}>
+                    <ins.Icon className={`w-4 h-4 ${styles.iconColor}`} />
+                  </div>
+                  <p className="text-sm text-foreground leading-relaxed pt-0.5">{ins.message}</p>
+                </div>
+                {renderInsightAction(ins.action)}
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-  return (
-    <div className="bg-card text-card-foreground p-4 sm:p-6 rounded-xl shadow-sm border border-border">
-      <div className="flex items-baseline justify-between gap-3 mb-4 flex-wrap">
-        <div className="flex items-baseline gap-2">
-          <Sparkles className="w-4 h-4 text-amber-500" />
-          <h2 className="text-lg font-semibold text-foreground">What to focus on</h2>
+      {/* Part B: Priority Topics to Drill + 1-Click Multi-Topic Drill Launcher */}
+      <div className="mt-5 pt-4 border-t border-border/60">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <h3 className="text-sm font-semibold text-foreground">Lowest-Accuracy Topics</h3>
+            <span className="text-xs text-muted-foreground">Min. 3 attempts</span>
+          </div>
+          <button
+            type="button"
+            onClick={onViewTopicBreakdown}
+            className="text-xs font-medium text-primary hover:underline whitespace-nowrap"
+          >
+            Full topic breakdown
+          </button>
         </div>
-        <span className="text-[11px] text-muted-foreground">Based on {stats.totalAttempted.toLocaleString()} questions across {stats.totalQuizzes} {stats.totalQuizzes === 1 ? 'quiz' : 'quizzes'}</span>
-      </div>
 
-      <ul className="space-y-3">
-        {insights.map(ins => {
-          const styles = SEVERITY_STYLES[ins.severity];
-          return (
-            <li
-              key={ins.id}
-              className={`flex items-start gap-3 p-3 rounded-md bg-muted/30 border-l-4 ${styles.border}`}
-            >
-              <div className={`shrink-0 w-8 h-8 rounded-md flex items-center justify-center ${styles.iconBg}`}>
-                <ins.Icon className={`w-4 h-4 ${styles.iconColor}`} />
-              </div>
-              <p className="text-sm text-foreground leading-relaxed pt-1">{ins.message}</p>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+        {stats.weakest5Topics.length === 0 ? (
+          <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">
+              Attempt at least 3 questions in a topic to rank weak spots and unlock 1-click drills.
+            </p>
+            <Button asChild size="sm" variant="outline" className="h-8 text-xs whitespace-nowrap self-start sm:self-auto">
+              <Link to="/exams">Explore Practice Topics</Link>
+            </Button>
+          </div>
+        ) : (
+          <>
+            <ul className="divide-y divide-border/60">
+              {stats.weakest5Topics.map((item) => {
+                const [rawSubject, rawTopic] = item.fullName.includes(' — ')
+                  ? item.fullName.split(' — ')
+                  : ['', item.name];
+                const topicLabel = rawTopic || item.name;
+                const subjectLabel = rawSubject || '';
+                const tier = getPerformanceTier(item.accuracy);
+
+                return (
+                  <li
+                    key={item.fullName}
+                    className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <div className="min-w-0">
+                          <span className="text-sm font-medium text-foreground">
+                            {topicLabel}
+                          </span>
+                          {subjectLabel && (
+                            <span className="text-xs text-muted-foreground">
+                              {' '}· {subjectLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2 text-xs tabular-nums shrink-0">
+                          <span className="text-muted-foreground">
+                            {item.correct}/{item.attempted}
+                          </span>
+                          <span className={`font-semibold ${TIER_CLASSES[tier]}`}>
+                            {item.accuracy}%
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${TIER_BAR_CLASSES[tier]}`}
+                          style={{ width: `${Math.max(0, Math.min(100, item.accuracy))}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {subjectLabel && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onPracticeTopic(subjectLabel, topicLabel)}
+                        className="h-8 px-3 text-xs gap-1 whitespace-nowrap shrink-0 self-start sm:self-center"
+                      >
+                        Practice
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <WeakTopicDrillFooter
+              exam={examFilter === 'ALL' ? undefined : examFilter}
+              fallbackExam={fallbackExam}
+              subjectFilter="ALL"
+              weakTopics={stats.weakest5Topics}
+              results={allResults}
+            />
+          </>
+        )}
+      </div>
+    </section>
   );
 }

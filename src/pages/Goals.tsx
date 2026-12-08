@@ -885,7 +885,7 @@ export default function GoalsPage() {
               </div>
               <Button asChild size="sm" variant="outline" className="w-full justify-between text-xs h-8">
                 <Link to="/mistakes">
-                  <span>Review Mistake Vault</span>
+                  <span>Open Revision Vault</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </Button>

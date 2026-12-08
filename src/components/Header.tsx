@@ -6,7 +6,6 @@ import {
   Sun,
   Moon,
   ChevronDown,
-  Bookmark,
   ChevronLeft,
   Flame,
   HardDrive,
@@ -238,19 +237,13 @@ export default function Header() {
                 <DropdownMenuItem asChild className="cursor-pointer py-2">
                   <Link to="/mistakes" onClick={() => setIsToolsHovered(false)}>
                     <AlertCircle className="w-4 h-4 mr-2 text-muted-foreground" />
-                    Mistake &amp; Speed Vault
+                    Revision Vault
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className="cursor-pointer py-2">
                   <Link to="/goals" onClick={() => setIsToolsHovered(false)}>
                     <CalendarClock className="w-4 h-4 mr-2 text-muted-foreground" />
                     Goals &amp; Countdown
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="cursor-pointer py-2">
-                  <Link to="/bookmarks" onClick={() => setIsToolsHovered(false)}>
-                    <Bookmark className="w-4 h-4 mr-2 text-muted-foreground" />
-                    Bookmarks
                   </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -371,19 +364,13 @@ export default function Header() {
               <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
                 <Link to="/mistakes">
                   <AlertCircle className="w-4 h-4 mr-2 text-muted-foreground" />
-                  Mistake &amp; Speed Vault
+                  Revision Vault
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
                 <Link to="/goals">
                   <CalendarClock className="w-4 h-4 mr-2 text-muted-foreground" />
                   Goals &amp; Countdown
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild className="cursor-pointer text-sm py-2">
-                <Link to="/bookmarks">
-                  <Bookmark className="w-4 h-4 mr-2 text-muted-foreground" />
-                  Bookmarks
                 </Link>
               </DropdownMenuItem>
 

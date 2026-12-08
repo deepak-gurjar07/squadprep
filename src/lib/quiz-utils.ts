@@ -505,7 +505,16 @@ export function computeDashboardStats(
   });
 
   let deadTimeTimedQuizCount = 0;
+  let trackedSecondsTotal = 0;
+  let trackedQuestionsCount = 0;
   const deadTimeSeconds = results.reduce((sum, r) => {
+    r.questions.forEach((q, i) => {
+      const a = r.answers[i];
+      if (a && a.selectedAnswer !== null && a.timeTaken > 0) {
+        trackedSecondsTotal += a.timeTaken;
+        trackedQuestionsCount++;
+      }
+    });
     if (r.config?.isTimed === false) return sum;
     deadTimeTimedQuizCount++;
     let testDeadTime = 0;
@@ -517,6 +526,8 @@ export function computeDashboardStats(
     });
     return sum + testDeadTime;
   }, 0);
+  const avgPaceSeconds =
+    trackedQuestionsCount > 0 ? Math.round(trackedSecondsTotal / trackedQuestionsCount) : null;
 
   const difficultyMap: Record<
     string,
@@ -719,6 +730,8 @@ export function computeDashboardStats(
     allQuizzes: results,
     deadTimeSeconds,
     deadTimeTimedQuizCount,
+    avgPaceSeconds,
+    trackedQuestionsCount,
     totalQuestionsInBank: '9,220+',
     examFilter: examFilter ?? null,
   };

@@ -62,7 +62,15 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
-export default function BookmarksPage() {
+export interface BookmarksVaultPanelProps {
+  embedded?: boolean;
+  onCountChange?: (count: number) => void;
+}
+
+export function BookmarksVaultPanel({
+  embedded = false,
+  onCountChange,
+}: BookmarksVaultPanelProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -70,6 +78,12 @@ export default function BookmarksPage() {
   const [folders, setFolders] = useState<BookmarkFolder[]>([]);
   const [questionMap, setQuestionMap] = useState<Map<string, Question>>(new Map());
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!loading) {
+      onCountChange?.(bookmarks.length);
+    }
+  }, [bookmarks.length, loading, onCountChange]);
 
   // Modal state
   const [selectedBookmarkId, setSelectedBookmarkId] = useState<string | null>(null);
@@ -408,7 +422,7 @@ export default function BookmarksPage() {
           config,
           customQuestions: chosen,
           customTitle: `${activeFolderLabel} · Bookmarks (${chosen.length} Qs)`,
-          returnTo: '/bookmarks',
+          returnTo: '/mistakes?tab=bookmarks',
         },
       });
     } catch (err) {
@@ -457,26 +471,30 @@ export default function BookmarksPage() {
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center h-[50vh]">
+      <div className={`flex justify-center items-center ${embedded ? 'py-16' : 'h-[50vh]'}`}>
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl">
-      <SEO
-        title="Saved Questions & Bookmarks"
-        description="Organize bookmarked questions into folders, add personal shortcuts, and practice any folder offline."
-        noIndex
-      />
+    <div className={embedded ? '' : 'container mx-auto px-4 py-8 max-w-5xl'}>
+      {!embedded && (
+        <>
+          <SEO
+            title="Saved Questions & Bookmarks"
+            description="Organize bookmarked questions into folders, add personal shortcuts, and practice any folder offline."
+            noIndex
+          />
 
-      <div className="mb-7">
-        <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Saved Questions</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Organize bookmarks into folders, attach personal formula or trick notes, and practice any folder as a quiz.
-        </p>
-      </div>
+          <div className="mb-7">
+            <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Saved Questions</h1>
+            <p className="text-sm text-muted-foreground mt-1">
+              Organize bookmarks into folders, attach personal formula or trick notes, and practice any folder as a quiz.
+            </p>
+          </div>
+        </>
+      )}
 
       {bookmarks.length > 0 ? (
         <div className="flex flex-col md:flex-row gap-6">
@@ -724,7 +742,7 @@ export default function BookmarksPage() {
             <div className="bg-card border border-border rounded-xl p-4">
               <h2 className="font-semibold text-sm mb-2.5 text-foreground">Exam</h2>
               <div className="grid grid-cols-2 gap-1.5">
-                {['ALL', 'CDS', 'NDA', 'AFCAT'].map((e) => (
+                {['ALL', 'CDS', 'NDA', 'AFCAT', 'CAPF'].map((e) => (
                   <button
                     key={e}
                     type="button"
@@ -1317,4 +1335,8 @@ export default function BookmarksPage() {
       />
     </div>
   );
+}
+
+export default function BookmarksPage() {
+  return <BookmarksVaultPanel />;
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
+  Bookmark,
   BookOpen,
   CheckCircle2,
   ChevronDown,
@@ -21,9 +22,12 @@ import {
 import SEO from '@/components/SEO';
 import LatexRenderer from '@/components/LatexRenderer';
 import MistakesToRecallDialog from '@/components/recall/MistakesToRecallDialog';
+import { BookmarksVaultPanel } from '@/pages/Bookmarks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/context/AuthContext';
 import { useAttemptHistory } from '@/hooks/useAttemptHistory';
+import { getUserBookmarks } from '@/lib/bookmark-utils';
 import { getStemImageUrls, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
 import {
   buildMistakeVault,
@@ -45,19 +49,50 @@ const BATCH_OPTIONS = [10, 20, 30, 50] as const;
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-function parseInitialCategory(raw: string | null): MistakeCategory {
-  if (raw === 'wrong' || raw === 'skipped' || raw === 'slow' || raw === 'all') return raw;
+type VaultTab = MistakeCategory | 'bookmarks';
+
+function parseInitialTab(raw: string | null): VaultTab {
+  if (raw === 'wrong' || raw === 'skipped' || raw === 'slow' || raw === 'all' || raw === 'bookmarks') {
+    return raw;
+  }
   return 'wrong';
 }
 
 export default function MistakesPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const { results, loading } = useAttemptHistory();
 
-  const [category, setCategoryState] = useState<MistakeCategory>(() =>
-    parseInitialCategory(searchParams.get('tab')),
+  const [activeTab, setActiveTabState] = useState<VaultTab>(() =>
+    parseInitialTab(searchParams.get('tab')),
   );
+  const [bookmarkCount, setBookmarkCount] = useState<number>(0);
+
+  // Keep active tab synced when navigating directly via links (e.g. /bookmarks redirect)
+  const urlTabParam = searchParams.get('tab');
+  useEffect(() => {
+    const resolved = parseInitialTab(urlTabParam);
+    setActiveTabState(resolved);
+  }, [urlTabParam]);
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    getUserBookmarks(user.id)
+      .then((res) => {
+        if (active && !res.error && res.data) {
+          setBookmarkCount(res.data.length);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const category: MistakeCategory = activeTab === 'bookmarks' ? 'wrong' : activeTab;
+
   const [timeThresholdSec, setTimeThresholdSec] = useState<number>(90);
   const [examFilter, setExamFilter] = useState<'ALL' | ExamType>('ALL');
   const [subjectFilter, setSubjectFilter] = useState<string>('ALL');
@@ -76,8 +111,8 @@ export default function MistakesPage() {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [recallDialogOpen, setRecallDialogOpen] = useState(false);
 
-  const setCategory = (next: MistakeCategory) => {
-    setCategoryState(next);
+  const setActiveTab = (next: VaultTab) => {
+    setActiveTabState(next);
     setPage(0);
     const params = new URLSearchParams(searchParams);
     params.set('tab', next);
@@ -254,7 +289,7 @@ export default function MistakesPage() {
     [filteredItems],
   );
 
-  if (loading || hydrating) {
+  if ((loading || hydrating) && activeTab !== 'bookmarks') {
     return (
       <div className="min-h-[calc(100vh-3.5rem)] py-12 flex flex-col items-center justify-center">
         <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mb-3" />
@@ -268,144 +303,164 @@ export default function MistakesPage() {
   return (
     <div className="min-h-[calc(100vh-3.5rem)] py-8">
       <SEO
-        title="Mistake & Speed Vault"
-        description="Review and re-practice your wrong, skipped, and time-consuming questions across CDS, NDA, AFCAT, and CAPF mock tests."
+        title="Revision Vault"
+        description="Review and re-practice your wrong, skipped, time-consuming, and bookmarked questions across CDS, NDA, AFCAT, and CAPF exams."
         noIndex
       />
-      <div className="container mx-auto px-4 max-w-4xl">
+      <div className="container mx-auto px-4 max-w-5xl">
         {/* Header */}
         <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground">Mistake &amp; Speed Vault</h1>
+          <h1 className="text-2xl font-bold text-foreground tracking-tight">Revision Vault</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Every wrong, skipped, and time-consuming question from your local tests—filtered for rapid revision.
+            Wrong, skipped, slow, and saved questions in one workspace—filtered for rapid revision.
           </p>
         </div>
 
-        {results.length === 0 ? (
-          <div className="border border-border rounded-xl bg-card p-10 text-center space-y-3">
-            <Layers className="w-10 h-10 text-muted-foreground/60 mx-auto" />
-            <h2 className="text-lg font-semibold text-foreground">No tests taken yet</h2>
-            <p className="text-sm text-muted-foreground max-w-md mx-auto">
-              Finish any mock test or PYQ session and your wrong, skipped, and time-consuming questions will automatically appear here.
-            </p>
-            <div className="pt-2">
-              <Button asChild>
-                <Link to="/exams">Take a Test</Link>
-              </Button>
-            </div>
+        <div className="space-y-5">
+          {/* 5 Primary Revision Vault Category Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab('wrong')}
+              className={`text-left rounded-xl border p-3.5 transition-all ${
+                activeTab === 'wrong'
+                  ? 'border-destructive bg-destructive/5 ring-1 ring-destructive/30'
+                  : 'border-border bg-card hover:bg-muted/40'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-destructive">Wrong</span>
+                <XCircle className="w-4 h-4 text-destructive shrink-0" />
+              </div>
+              <div className="text-2xl font-bold text-foreground tabular-nums">{counts.wrong}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                {counts.repeatedWrong > 0
+                  ? `${counts.repeatedWrong} missed 2+ times`
+                  : 'Answered wrong'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('skipped')}
+              className={`text-left rounded-xl border p-3.5 transition-all ${
+                activeTab === 'skipped'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-border bg-card hover:bg-muted/40'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-muted-foreground">Skipped</span>
+                <HelpCircle className="w-4 h-4 text-muted-foreground shrink-0" />
+              </div>
+              <div className="text-2xl font-bold text-foreground tabular-nums">{counts.skipped}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Left unattempted</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('slow')}
+              className={`text-left rounded-xl border p-3.5 transition-all ${
+                activeTab === 'slow'
+                  ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/30'
+                  : 'border-border bg-card hover:bg-muted/40'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  Slow
+                </span>
+                <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              </div>
+              <div className="text-2xl font-bold text-foreground tabular-nums">{counts.slow}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate tabular-nums">
+                &gt;{timeThresholdSec}s ({counts.slowCorrect} right)
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('all')}
+              className={`text-left rounded-xl border p-3.5 transition-all ${
+                activeTab === 'all'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-border bg-card hover:bg-muted/40'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-primary">All Flagged</span>
+                <AlertCircle className="w-4 h-4 text-primary shrink-0" />
+              </div>
+              <div className="text-2xl font-bold text-foreground tabular-nums">{counts.all}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Wrong, skipped, slow</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('bookmarks')}
+              className={`text-left rounded-xl border p-3.5 transition-all col-span-2 sm:col-span-1 ${
+                activeTab === 'bookmarks'
+                  ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
+                  : 'border-border bg-card hover:bg-muted/40'
+              }`}
+            >
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-semibold text-primary">Bookmarks</span>
+                <Bookmark className="w-4 h-4 text-primary shrink-0" />
+              </div>
+              <div className="text-2xl font-bold text-foreground tabular-nums">{bookmarkCount}</div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">Folders &amp; notes</p>
+            </button>
           </div>
-        ) : (
-          <div className="space-y-5">
-            {/* 4 Primary Category Summary Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <button
-                type="button"
-                onClick={() => setCategory('wrong')}
-                className={`text-left rounded-xl border p-4 transition-all ${
-                  category === 'wrong'
-                    ? 'border-destructive bg-destructive/5 ring-1 ring-destructive/30'
-                    : 'border-border bg-card hover:bg-muted/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-destructive">Wrong</span>
-                  <XCircle className="w-4 h-4 text-destructive" />
-                </div>
-                <div className="text-2xl font-bold text-foreground">{counts.wrong}</div>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  {counts.repeatedWrong > 0
-                    ? `${counts.repeatedWrong} missed 2+ times`
-                    : 'Answered incorrectly'}
-                </p>
-              </button>
 
-              <button
-                type="button"
-                onClick={() => setCategory('skipped')}
-                className={`text-left rounded-xl border p-4 transition-all ${
-                  category === 'skipped'
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                    : 'border-border bg-card hover:bg-muted/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Skipped</span>
-                  <HelpCircle className="w-4 h-4 text-muted-foreground" />
-                </div>
-                <div className="text-2xl font-bold text-foreground">{counts.skipped}</div>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Left unattempted</p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCategory('slow')}
-                className={`text-left rounded-xl border p-4 transition-all ${
-                  category === 'slow'
-                    ? 'border-amber-500 bg-amber-500/10 ring-1 ring-amber-500/30'
-                    : 'border-border bg-card hover:bg-muted/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-                    Time-Consuming
-                  </span>
-                  <Clock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                </div>
-                <div className="text-2xl font-bold text-foreground">{counts.slow}</div>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  &gt;{timeThresholdSec}s ({counts.slowCorrect} slow-but-right)
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCategory('all')}
-                className={`text-left rounded-xl border p-4 transition-all ${
-                  category === 'all'
-                    ? 'border-primary bg-primary/5 ring-1 ring-primary/30'
-                    : 'border-border bg-card hover:bg-muted/40'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-primary">All Flagged</span>
-                  <AlertCircle className="w-4 h-4 text-primary" />
-                </div>
-                <div className="text-2xl font-bold text-foreground">{counts.all}</div>
-                <p className="text-[11px] text-muted-foreground mt-0.5">Wrong, skipped, or slow</p>
-              </button>
+          {activeTab === 'bookmarks' ? (
+            <BookmarksVaultPanel embedded onCountChange={setBookmarkCount} />
+          ) : results.length === 0 ? (
+            <div className="border border-border rounded-xl bg-card p-10 text-center space-y-3">
+              <Layers className="w-10 h-10 text-muted-foreground/60 mx-auto" />
+              <h2 className="text-lg font-semibold text-foreground">No tests taken yet</h2>
+              <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                Finish any mock test or PYQ session and your wrong, skipped, and time-consuming questions will automatically appear here.
+              </p>
+              <div className="pt-2">
+                <Button asChild>
+                  <Link to="/exams">Take a Test</Link>
+                </Button>
+              </div>
             </div>
-
-            {/* Filters Panel */}
-            <div className="rounded-xl border border-border bg-card p-4 space-y-3.5">
-              {/* Contextual sub-controls (Time threshold or Wrong sub-toggles) */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/60">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                    <Filter className="w-3.5 h-3.5" />
-                    Exam:
-                  </span>
-                  <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
-                    {(['ALL', 'CDS', 'NDA', 'AFCAT'] as const).map((ex) => (
-                      <button
-                        key={ex}
-                        type="button"
-                        onClick={() => {
-                          setExamFilter(ex);
-                          setSubjectFilter('ALL');
-                          setTopicFilter('ALL');
-                          setPage(0);
-                        }}
-                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
-                          examFilter === ex
-                            ? 'bg-background text-foreground shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {ex}
-                      </button>
-                    ))}
+          ) : (
+            <div className="space-y-5">
+              {/* Filters Panel */}
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3.5">
+                {/* Contextual sub-controls (Time threshold or Wrong sub-toggles) */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/60">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                      <Filter className="w-3.5 h-3.5" />
+                      Exam:
+                    </span>
+                    <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+                      {(['ALL', 'CDS', 'NDA', 'AFCAT', 'CAPF'] as const).map((ex) => (
+                        <button
+                          key={ex}
+                          type="button"
+                          onClick={() => {
+                            setExamFilter(ex);
+                            setSubjectFilter('ALL');
+                            setTopicFilter('ALL');
+                            setPage(0);
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all whitespace-nowrap ${
+                            examFilter === ex
+                              ? 'bg-background text-foreground shadow-sm'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {ex === 'ALL' ? 'All' : ex}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
 
                 {/* Contextual filter toggles */}
                 <div className="flex flex-wrap items-center gap-2">
@@ -676,7 +731,8 @@ export default function MistakesPage() {
               </div>
             )}
           </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Reusable Phase 3.1 Recall Converter Dialog */}

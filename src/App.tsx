@@ -19,7 +19,6 @@ import Result from "./pages/Result";
 import Solutions from "./pages/Solutions";
 import Dashboard from "./pages/Dashboard";
 import Profile from "./pages/Profile";
-import Bookmarks from "./pages/Bookmarks";
 import Mistakes from "./pages/Mistakes";
 import Goals from "./pages/Goals";
 import NotFound from "./pages/NotFound";
@@ -146,11 +145,7 @@ export default function App() {
                         />
                         <Route
                           path="/bookmarks"
-                          element={
-                            <ProtectedRoute>
-                              <Bookmarks />
-                            </ProtectedRoute>
-                          }
+                          element={<Navigate to="/mistakes?tab=bookmarks" replace />}
                         />
                         <Route
                           path="/mistakes"

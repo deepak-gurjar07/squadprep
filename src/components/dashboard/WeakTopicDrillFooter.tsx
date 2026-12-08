@@ -91,7 +91,7 @@ export default function WeakTopicDrillFooter({
           config: drill.config,
           customQuestions: drill.questions,
           customTitle: drill.customTitle,
-          returnTo: '/dashboard?tab=analytics',
+          returnTo: '/dashboard?tab=overview',
         },
       });
     } catch (err) {
