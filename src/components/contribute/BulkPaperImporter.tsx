@@ -1018,6 +1018,7 @@ export function BulkPaperValidator({
   const [editForm, setEditForm] = useState<NormalizedQuestion | null>(null);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const stemImageInputRef = useRef<HTMLInputElement | null>(null);
+  const explanationImageInputRef = useRef<HTMLInputElement | null>(null);
 
   // Checklist filter
   const [showAllQuestions, setShowAllQuestions] = useState(false);
@@ -1223,9 +1224,11 @@ export function BulkPaperValidator({
         }
       }
 
-      // Explanation
+      // Explanation (allow text or an explanation diagram image)
       const explanation = typeof raw.explanation === 'string' ? raw.explanation.trim() : '';
-      if (!explanation) {
+      const hasExplanationImage =
+        typeof raw.explanation_image_url === 'string' && raw.explanation_image_url.trim().length > 0;
+      if (!explanation && !hasExplanationImage) {
         warnings.push(`Question #${qNum} needs an explanation`);
       }
 
@@ -1347,14 +1350,18 @@ export function BulkPaperValidator({
     const unwrappedMathCount = checkedQuestions.filter((q) => q.hasUnwrappedMath).length;
     const metaTextCount = checkedQuestions.filter((q) => q.hasMetaText).length;
     const autoCleanableMetaTextCount = checkedQuestions.filter((q) => q.hasAutoCleanableMetaText).length;
-    const missingExplanationCount = checkedQuestions.filter((q) => !q.normalized.explanation.trim()).length;
+    const missingExplanationCount = checkedQuestions.filter(
+      (q) => !q.normalized.explanation.trim() && !q.normalized.explanation_image_url,
+    ).length;
     const duplicateIdCount = checkedQuestions.filter((q) => q.hasDuplicateId).length;
     const idOrMetaMismatchCount = checkedQuestions.filter((q) => q.hasIdOrMetaMismatch).length;
     const currentCodePrefix = buildQuestionCodePrefix(exam, year, session, paper);
     const embeddedImageCount = checkedQuestions.reduce((acc, q) => {
       const stemCount = getStemImageUrls(q.normalized).filter((u) => isEmbeddedDataImage(u)).length;
       const optCount = (q.normalized.option_image_urls ?? []).filter((u) => isEmbeddedDataImage(u)).length;
-      return acc + stemCount + optCount;
+      const expCount = isEmbeddedDataImage(q.normalized.explanation_image_url) ? 1 : 0;
+      const passCount = isEmbeddedDataImage(q.normalized.passage_image_url) ? 1 : 0;
+      return acc + stemCount + optCount + expCount + passCount;
     }, 0);
     const subjectCounts: Record<string, number> = {};
     checkedQuestions.forEach((q) => {
@@ -1872,6 +1879,25 @@ export function BulkPaperValidator({
       const anyRemaining = nextOptImgs.some((u) => typeof u === 'string' && u.trim().length > 0);
       return { ...prev, option_image_urls: anyRemaining ? nextOptImgs : null };
     });
+  };
+
+  const handleUploadExplanationImage = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file || !editForm) return;
+    setUploadingSlot('explanation');
+    try {
+      const res = await compressImageFileToDataUrl(file, 1200);
+      setEditForm((prev) => (prev ? { ...prev, explanation_image_url: res.dataUrl } : prev));
+      toast.success(`Attached explanation diagram (${res.sizeKb} KB).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach explanation image.');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveExplanationImage = () => {
+    setEditForm((prev) => (prev ? { ...prev, explanation_image_url: null } : prev));
   };
 
   const handleSaveQuickFix = () => {
@@ -3284,9 +3310,38 @@ export function BulkPaperValidator({
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Explanation
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block text-xs font-medium text-muted-foreground">
+                    Explanation
+                  </label>
+                  <div>
+                    <input
+                      ref={explanationImageInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                      onChange={(e) => {
+                        void handleUploadExplanationImage(e.target.files);
+                        e.target.value = '';
+                      }}
+                      className="hidden"
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={uploadingSlot !== null}
+                      onClick={() => explanationImageInputRef.current?.click()}
+                      className="h-7 px-2 text-xs gap-1"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                      {uploadingSlot === 'explanation'
+                        ? 'Compressing...'
+                        : editForm.explanation_image_url
+                          ? 'Replace Explanation Diagram'
+                          : 'Upload Explanation Diagram'}
+                    </Button>
+                  </div>
+                </div>
                 <textarea
                   rows={3}
                   value={editForm.explanation}
@@ -3300,6 +3355,31 @@ export function BulkPaperValidator({
                       : 'border-border'
                   }`}
                 />
+                {editForm.explanation_image_url && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <div className="relative rounded-md border border-border bg-white p-1">
+                      <img
+                        src={getTransformedImageUrl(editForm.explanation_image_url, 400)}
+                        onError={onTransformError}
+                        alt="Explanation diagram"
+                        className="h-20 w-auto max-w-[180px] object-contain rounded"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleRemoveExplanationImage}
+                        aria-label="Remove explanation diagram"
+                        className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:opacity-90"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <span className="text-[11px] text-muted-foreground">
+                      {isEmbeddedDataImage(editForm.explanation_image_url)
+                        ? 'Embedded diagram (auto-hosted on merge)'
+                        : editForm.explanation_image_url}
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Live Math & Diagram Preview */}
@@ -3360,10 +3440,27 @@ export function BulkPaperValidator({
                     );
                   })}
                 </div>
-                {editForm.explanation.trim() && (
-                  <div className="text-xs text-muted-foreground pt-1 border-t border-border/50">
-                    <span className="font-semibold text-foreground">Explanation: </span>
-                    <LatexRenderer content={editForm.explanation} as="span" />
+                {(editForm.explanation.trim() || editForm.explanation_image_url) && (
+                  <div className="text-xs text-muted-foreground pt-2 border-t border-border/50 space-y-2">
+                    <p className="font-semibold text-foreground">Explanation</p>
+                    {editForm.explanation_image_url && (
+                      <div className="space-y-1">
+                        <img
+                          src={getTransformedImageUrl(editForm.explanation_image_url, 600)}
+                          onError={onTransformError}
+                          alt="Explanation diagram"
+                          className="max-h-36 max-w-full rounded border border-border bg-white p-1"
+                        />
+                        <p className="text-[10px] font-mono text-muted-foreground break-all">
+                          {isEmbeddedDataImage(editForm.explanation_image_url)
+                            ? 'Embedded diagram (auto-hosted on merge)'
+                            : editForm.explanation_image_url}
+                        </p>
+                      </div>
+                    )}
+                    {editForm.explanation.trim() && (
+                      <LatexRenderer content={editForm.explanation} />
+                    )}
                   </div>
                 )}
               </div>

@@ -588,9 +588,11 @@ export default function SolutionsPage() {
                       className="max-w-full lg:max-w-2xl rounded-md border border-border bg-white"
                     />
                   )}
-                  {q.explanation
-                    ? <LatexRenderer content={q.explanation} className="text-foreground leading-relaxed" />
-                    : <p className="text-sm text-muted-foreground italic">No explanation available for this question yet.</p>}
+                  {q.explanation ? (
+                    <LatexRenderer content={q.explanation} className="text-foreground leading-relaxed" />
+                  ) : !q.explanation_image_url ? (
+                    <p className="text-sm text-muted-foreground italic">No explanation available for this question yet.</p>
+                  ) : null}
                 </div>
               )}
             </div>

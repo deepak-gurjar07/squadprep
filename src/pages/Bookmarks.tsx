@@ -1306,16 +1306,18 @@ export function BookmarksVaultPanel({
                   <img
                     src={getTransformedImageUrl(selectedQuestion.explanation_image_url, 800)}
                     onError={onTransformError}
-                    alt="Explanation"
+                    alt="Explanation diagram"
                     loading="lazy"
                     decoding="async"
-                    className="max-w-full rounded-md mb-3 bg-white"
+                    className="max-w-full rounded-md border border-border mb-3 bg-white p-1"
                   />
                 )}
-                <LatexRenderer
-                  content={selectedQuestion.explanation}
-                  className="text-sm text-foreground leading-relaxed"
-                />
+                {selectedQuestion.explanation && (
+                  <LatexRenderer
+                    content={selectedQuestion.explanation}
+                    className="text-sm text-foreground leading-relaxed"
+                  />
+                )}
               </div>
             </div>
           ) : (

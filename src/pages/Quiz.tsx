@@ -1151,14 +1151,14 @@ export default function QuizPage() {
                       alt="Explanation diagram"
                       loading="lazy"
                       decoding="async"
-                      className="mb-3 max-w-full rounded-md bg-white"
+                      className="mb-3 max-w-full lg:max-w-2xl rounded-md border border-border bg-white p-1"
                     />
                   )}
                   {q.explanation ? (
                     <LatexRenderer content={q.explanation} className="text-foreground leading-relaxed" />
-                  ) : (
+                  ) : !q.explanation_image_url ? (
                     <p className="text-sm italic text-muted-foreground">No explanation is available for this question yet.</p>
-                  )}
+                  ) : null}
                 </div>
               </section>
             )}

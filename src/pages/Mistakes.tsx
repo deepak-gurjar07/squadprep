@@ -888,12 +888,24 @@ function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: Vault
             })}
           </div>
 
-          {q.explanation && (
+          {(q.explanation || q.explanation_image_url) && (
             <div className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed">
               <p className="font-semibold text-foreground mb-1">Explanation</p>
-              <div className="text-muted-foreground">
-                <LatexRenderer content={q.explanation} />
-              </div>
+              {q.explanation_image_url && (
+                <img
+                  src={getTransformedImageUrl(q.explanation_image_url, 800)}
+                  onError={onTransformError}
+                  alt="Explanation diagram"
+                  loading="lazy"
+                  decoding="async"
+                  className="mb-2 max-w-full rounded-md border border-border bg-white p-1"
+                />
+              )}
+              {q.explanation && (
+                <div className="text-muted-foreground">
+                  <LatexRenderer content={q.explanation} />
+                </div>
+              )}
             </div>
           )}
         </div>

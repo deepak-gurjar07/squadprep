@@ -121,6 +121,8 @@ function createEmptyDraft(exam: ExamType = 'CDS'): LocalQuestionDraft {
     correctAnswer: 0,
     explanation: '',
     image_url: null,
+    passage_image_url: null,
+    explanation_image_url: null,
     question_image_urls: null,
     option_image_urls: null,
     contributorNote: '',
@@ -146,6 +148,8 @@ function draftToCanonicalQuestion(draft: LocalQuestionDraft) {
     difficulty: draft.difficulty,
     passage: draft.passage.trim() || null,
     image_url: stemImages[0] ?? null,
+    passage_image_url: draft.passage_image_url ?? null,
+    explanation_image_url: draft.explanation_image_url ?? null,
     question_image_urls: stemImages.length > 0 ? stemImages : null,
     option_image_urls: hasOptionImages
       ? draft.options.map((_, idx) => draft.option_image_urls?.[idx] ?? null)
@@ -245,6 +249,7 @@ export default function ContributePage() {
   const jsonImportFileRef = useRef<HTMLInputElement | null>(null);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const stemImageInputRef = useRef<HTMLInputElement | null>(null);
+  const explanationImageInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadDrafts = useCallback(async () => {
     const rows = await db.drafts.orderBy('updatedAt').reverse().toArray();
@@ -283,6 +288,8 @@ export default function ContributePage() {
       correctAnswer: q.correctAnswer ?? 0,
       explanation: q.explanation || '',
       image_url: q.image_url ?? null,
+      passage_image_url: q.passage_image_url ?? null,
+      explanation_image_url: q.explanation_image_url ?? null,
       question_image_urls: q.question_image_urls ?? (q.image_url ? [q.image_url] : null),
       option_image_urls: q.option_image_urls ?? null,
       contributorNote: '',
@@ -427,6 +434,35 @@ export default function ContributePage() {
         updatedAt: new Date().toISOString(),
       };
     });
+    setDirty(true);
+  };
+
+  const handleUploadExplanationImage = async (files: FileList | null) => {
+    const file = files?.[0];
+    if (!file) return;
+    setUploadingSlot('explanation');
+    try {
+      const res = await compressImageFileToDataUrl(file, 1200);
+      setActiveDraft((prev) => ({
+        ...prev,
+        explanation_image_url: res.dataUrl,
+        updatedAt: new Date().toISOString(),
+      }));
+      setDirty(true);
+      toast.success(`Attached explanation diagram (${res.sizeKb} KB).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not attach explanation image.');
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveExplanationImage = () => {
+    setActiveDraft((prev) => ({
+      ...prev,
+      explanation_image_url: null,
+      updatedAt: new Date().toISOString(),
+    }));
     setDirty(true);
   };
 
@@ -659,6 +695,14 @@ export default function ContributePage() {
             ? record!.id.trim()
             : prev.questionCode,
       image_url: stemImgs?.[0] ?? null,
+      passage_image_url:
+        typeof record!.passage_image_url === 'string' && record!.passage_image_url.trim()
+          ? record!.passage_image_url.trim()
+          : null,
+      explanation_image_url:
+        typeof record!.explanation_image_url === 'string' && record!.explanation_image_url.trim()
+          ? record!.explanation_image_url.trim()
+          : null,
       question_image_urls: stemImgs && stemImgs.length > 0 ? stemImgs : null,
       option_image_urls: optImgs && optImgs.some(Boolean) ? optImgs : null,
       updatedAt: now,
@@ -783,7 +827,9 @@ export default function ContributePage() {
     const embeddedImageCount = canonicalQuestions.reduce((acc, q) => {
       const stemCnt = getStemImageUrls(q).filter((u) => isEmbeddedDataImage(u)).length;
       const optCnt = (q.option_image_urls ?? []).filter((u) => isEmbeddedDataImage(u)).length;
-      return acc + stemCnt + optCnt;
+      const expCnt = isEmbeddedDataImage(q.explanation_image_url) ? 1 : 0;
+      const passCnt = isEmbeddedDataImage(q.passage_image_url) ? 1 : 0;
+      return acc + stemCnt + optCnt + expCnt + passCnt;
     }, 0);
 
     return {
@@ -1503,9 +1549,38 @@ export default function ContributePage() {
 
                 {/* Explanation */}
                 <div>
-                  <label className="block text-xs font-medium text-muted-foreground mb-1">
-                    Explanation <span className="font-normal opacity-80">(optional)</span>
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-medium text-muted-foreground">
+                      Explanation <span className="font-normal opacity-80">(optional)</span>
+                    </label>
+                    <div>
+                      <input
+                        ref={explanationImageInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                        onChange={(e) => {
+                          void handleUploadExplanationImage(e.target.files);
+                          e.target.value = '';
+                        }}
+                        className="hidden"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={uploadingSlot !== null}
+                        onClick={() => explanationImageInputRef.current?.click()}
+                        className="h-7 px-2 text-xs gap-1"
+                      >
+                        <ImagePlus className="w-3.5 h-3.5 text-primary" />
+                        {uploadingSlot === 'explanation'
+                          ? 'Compressing...'
+                          : activeDraft.explanation_image_url
+                            ? 'Replace diagram'
+                            : 'Add diagram'}
+                      </Button>
+                    </div>
+                  </div>
                   <textarea
                     rows={2}
                     value={activeDraft.explanation}
@@ -1513,6 +1588,31 @@ export default function ContributePage() {
                     placeholder="Short step-by-step solution or reason..."
                     className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background resize-y"
                   />
+                  {activeDraft.explanation_image_url && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <div className="relative rounded-md border border-border bg-white p-1">
+                        <img
+                          src={getTransformedImageUrl(activeDraft.explanation_image_url, 400)}
+                          onError={onTransformError}
+                          alt="Explanation diagram"
+                          className="h-20 w-auto max-w-[180px] object-contain rounded"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleRemoveExplanationImage}
+                          aria-label="Remove explanation diagram"
+                          className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow hover:opacity-90"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <span className="text-[11px] text-muted-foreground">
+                        {isEmbeddedDataImage(activeDraft.explanation_image_url)
+                          ? 'Diagram attached (auto-hosted on merge)'
+                          : activeDraft.explanation_image_url}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </section>
 
@@ -1594,13 +1694,23 @@ export default function ContributePage() {
                     })}
                   </div>
 
-                  {activeDraft.explanation.trim() && (
-                    <div className="bg-muted/50 p-3 rounded-lg space-y-1">
+                  {(activeDraft.explanation.trim() || activeDraft.explanation_image_url) && (
+                    <div className="bg-muted/50 p-3 rounded-lg space-y-2">
                       <p className="text-xs font-semibold text-muted-foreground">Explanation</p>
-                      <LatexRenderer
-                        content={activeDraft.explanation}
-                        className="text-xs text-foreground leading-relaxed"
-                      />
+                      {activeDraft.explanation_image_url && (
+                        <img
+                          src={getTransformedImageUrl(activeDraft.explanation_image_url, 600)}
+                          onError={onTransformError}
+                          alt="Explanation diagram"
+                          className="max-h-40 max-w-full rounded border border-border bg-white p-1"
+                        />
+                      )}
+                      {activeDraft.explanation.trim() && (
+                        <LatexRenderer
+                          content={activeDraft.explanation}
+                          className="text-xs text-foreground leading-relaxed"
+                        />
+                      )}
                     </div>
                   )}
                 </div>

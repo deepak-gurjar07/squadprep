@@ -405,10 +405,12 @@ export default function QuestionDetail() {
                   alt="Explanation diagram"
                   loading="lazy"
                   decoding="async"
-                  className="max-w-full rounded-md mb-3 bg-white"
+                  className="max-w-full lg:max-w-2xl rounded-md border border-border mb-3 bg-white p-1"
                 />
               )}
-              <LatexRenderer content={row.explanation} className="text-sm text-foreground leading-relaxed" />
+              {row.explanation && (
+                <LatexRenderer content={row.explanation} className="text-sm text-foreground leading-relaxed" />
+              )}
             </section>
 
             <div className="flex flex-wrap gap-3 mb-8">
