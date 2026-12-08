@@ -12,6 +12,7 @@ export function getQuizDisplayTitle(config: QuizConfig, currentTopic?: string): 
       year: config.pyqYear,
       session: config.pyqSession ?? null,
       paper: config.pyqPaper,
+      title: config.pyqTitle ?? null,
       subjects: config.subject ? [config.subject] : [],
       totalQuestions: config.count,
     });

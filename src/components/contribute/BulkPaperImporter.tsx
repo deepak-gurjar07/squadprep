@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Code2,
   Copy,
   Download,
   ExternalLink,
@@ -11,6 +12,7 @@ import {
   FileUp,
   GitPullRequest,
   ImagePlus,
+  Layers,
   Mail,
   Pencil,
   Plus,
@@ -31,7 +33,7 @@ import LatexRenderer from '@/components/LatexRenderer';
 import EmailContributionModal, {
   type EmailContributionPayload,
 } from '@/components/contribute/EmailContributionModal';
-import { computeSha256Hex, validatePackPayload } from '@/lib/offline/schema';
+import { computeSha256Hex, validatePackPayload, type CanonicalManifest } from '@/lib/offline/schema';
 import { db } from '@/lib/offline/db';
 import { fetchManifest } from '@/lib/offline/githubSync';
 import {
@@ -48,6 +50,11 @@ import {
   hasUnwrappedMath,
 } from '@/lib/contribute/mathLint';
 import {
+  formatJsonErrorWithContext,
+  repairAiJson,
+  stripMarkdownCodeFences,
+} from '@/lib/contribute/jsonRepair';
+import {
   getOptionImageUrl,
   getStemImageUrls,
   getTransformedImageUrl,
@@ -55,6 +62,11 @@ import {
 } from '@/lib/question-images';
 import type { Difficulty, ExamType, GatPart, Subject } from '@/types/exam';
 import { isGatSubject } from '@/lib/nda-utils';
+import {
+  buildQuestionCodePrefix,
+  formatPyqPaperLabel,
+  isOfficialAfcatSitting,
+} from '@/lib/practice/pyqPaperLabel';
 import { toast } from 'sonner';
 
 const EXAMS: ExamType[] = ['CDS', 'NDA', 'AFCAT', 'CAPF'];
@@ -101,15 +113,53 @@ export interface BulkPackMeta {
 
 const BULK_META_STORAGE_KEY = 'squadprep:contribute:bulkPackMeta:v1';
 const BULK_RAW_JSON_STORAGE_KEY = 'squadprep:contribute:bulkRawJson:v1';
-const BULK_APPEND_TEXT_STORAGE_KEY = 'squadprep:contribute:bulkAppendText:v1';
+const BULK_BATCHES_STORAGE_KEY = 'squadprep:contribute:bulkBatches:v1';
 const BULK_DRAFT_SESSION_KEY = 'contribute:bulkPaperDraft';
 const LOCAL_STORAGE_MAX_CHARS = 1_500_000;
 
+interface JsonBatchSlot {
+  id: string;
+  text: string;
+}
+
 interface SavedBulkDraftPayload {
   rawJson: string;
-  appendText: string;
+  batches?: JsonBatchSlot[];
   meta?: BulkPackMeta;
   updatedAt: string;
+}
+
+function createEmptyBatchSlot(seq = 1): JsonBatchSlot {
+  return {
+    id: `batch-${Date.now().toString(36)}-${seq}-${Math.random().toString(36).slice(2, 6)}`,
+    text: '',
+  };
+}
+
+function sanitizeBatchSlots(raw: unknown): JsonBatchSlot[] {
+  if (!Array.isArray(raw)) return [createEmptyBatchSlot(1)];
+  const valid: JsonBatchSlot[] = [];
+  raw.forEach((item, idx) => {
+    if (item && typeof item === 'object' && !Array.isArray(item)) {
+      const rec = item as Record<string, unknown>;
+      const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id : `batch-restored-${idx + 1}`;
+      const text = typeof rec.text === 'string' ? rec.text : '';
+      valid.push({ id, text });
+    }
+  });
+  return valid.length > 0 ? valid : [createEmptyBatchSlot(1)];
+}
+
+function loadSavedBatchSlotsSync(): JsonBatchSlot[] {
+  try {
+    const raw = window.localStorage.getItem(BULK_BATCHES_STORAGE_KEY);
+    if (raw) {
+      return sanitizeBatchSlots(JSON.parse(raw));
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return [createEmptyBatchSlot(1)];
 }
 
 export function createDefaultBulkPackMeta(): BulkPackMeta {
@@ -122,7 +172,7 @@ export function createDefaultBulkPackMeta(): BulkPackMeta {
     session: 1,
     paper: 1,
     defaultSubject,
-    packTitle: buildDefaultPackTitle(exam, year, 1, defaultSubject),
+    packTitle: buildDefaultPackTitle(exam, year, 1, defaultSubject, 1),
     titleManuallyEdited: false,
   };
 }
@@ -149,9 +199,9 @@ function sanitizeBulkPackMeta(raw: unknown): BulkPackMeta | null {
   const paper = Number.isFinite(rawPaper) && rawPaper >= 1 && rawPaper <= 10 ? rawPaper : 1;
   const titleManuallyEdited = Boolean(obj.titleManuallyEdited);
   const packTitle =
-    typeof obj.packTitle === 'string' && obj.packTitle.trim()
+    titleManuallyEdited && typeof obj.packTitle === 'string' && obj.packTitle.trim()
       ? obj.packTitle
-      : buildDefaultPackTitle(exam, year, session, defaultSubject);
+      : buildDefaultPackTitle(exam, year, session, defaultSubject, paper);
   return {
     exam,
     year,
@@ -192,8 +242,13 @@ function readLocalStorageString(key: string): string {
   }
 }
 
-function persistBulkDraftSyncAndIdb(rawJson: string, appendText: string, meta: BulkPackMeta): void {
+function persistBulkDraftSyncAndIdb(
+  rawJson: string,
+  batches: JsonBatchSlot[],
+  meta: BulkPackMeta,
+): void {
   saveBulkPackMeta(meta);
+  const hasBatchContent = batches.length > 1 || batches.some((b) => b.text.trim().length > 0);
   try {
     if (!rawJson) {
       window.localStorage.removeItem(BULK_RAW_JSON_STORAGE_KEY);
@@ -204,31 +259,35 @@ function persistBulkDraftSyncAndIdb(rawJson: string, appendText: string, meta: B
       window.localStorage.removeItem(BULK_RAW_JSON_STORAGE_KEY);
     }
 
-    if (!appendText) {
-      window.localStorage.removeItem(BULK_APPEND_TEXT_STORAGE_KEY);
-    } else if (appendText.length <= LOCAL_STORAGE_MAX_CHARS) {
-      window.localStorage.setItem(BULK_APPEND_TEXT_STORAGE_KEY, appendText);
+    if (!hasBatchContent) {
+      window.localStorage.removeItem(BULK_BATCHES_STORAGE_KEY);
     } else {
-      window.localStorage.removeItem(BULK_APPEND_TEXT_STORAGE_KEY);
+      const serializedBatches = JSON.stringify(batches);
+      if (serializedBatches.length <= LOCAL_STORAGE_MAX_CHARS) {
+        window.localStorage.setItem(BULK_BATCHES_STORAGE_KEY, serializedBatches);
+      } else {
+        window.localStorage.removeItem(BULK_BATCHES_STORAGE_KEY);
+      }
     }
   } catch {
     // Quota exceeded or restricted storage — IndexedDB below still persists the full pack
     try {
       window.localStorage.removeItem(BULK_RAW_JSON_STORAGE_KEY);
+      window.localStorage.removeItem(BULK_BATCHES_STORAGE_KEY);
     } catch {
       // Ignore
     }
   }
 
   const now = new Date().toISOString();
-  if (!rawJson && !appendText) {
+  if (!rawJson && !hasBatchContent) {
     void db.sessions.delete(BULK_DRAFT_SESSION_KEY).catch(() => {});
     return;
   }
 
   const payload: SavedBulkDraftPayload = {
     rawJson,
-    appendText,
+    batches,
     meta,
     updatedAt: now,
   };
@@ -301,6 +360,8 @@ interface QuestionCheckItem {
   warnings: string[];
   hasLetterAnswer: boolean;
   hasUnwrappedMath: boolean;
+  hasDuplicateId: boolean;
+  hasIdOrMetaMismatch: boolean;
 }
 
 interface ParseResult {
@@ -309,19 +370,20 @@ interface ParseResult {
   detectedTitle?: string;
 }
 
-function toRomanSession(session: number | null): string {
-  if (session === 1) return 'I';
-  if (session === 2) return 'II';
-  if (session === 3) return 'III';
-  if (session === 4) return 'IV';
-  return '';
-}
-
-function buildDefaultPackTitle(exam: ExamType, year: number, session: number | null, subject: Subject): string {
-  const roman = toRomanSession(session);
-  const sessionLabel = roman ? ` (${roman})` : '';
-  const subjectLabel = subject === 'Full' ? 'Full Paper' : subject;
-  return `${exam} ${year}${sessionLabel} — ${subjectLabel}`;
+function buildDefaultPackTitle(
+  exam: ExamType,
+  year: number,
+  session: number | null,
+  subject: Subject,
+  paper = 1,
+): string {
+  return formatPyqPaperLabel(exam, {
+    year,
+    session,
+    paper,
+    subjects: subject === 'Full' ? [] : [subject],
+    totalQuestions: 0,
+  });
 }
 
 function slugifyPackName(exam: ExamType, year: number, session: number | null, paper: number): string {
@@ -335,13 +397,29 @@ function buildPaperId(exam: ExamType, year: number, session: number | null, pape
   return `${exam}-${year}-${session ?? 0}-${paper}`;
 }
 
-function stripMarkdownCodeFences(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed.includes('```')) return trimmed;
-  return trimmed
-    .replace(/```(?:json|JSON)?\s*\n?/g, '\n')
-    .replace(/```/g, '\n')
-    .trim();
+interface ParsedStructuredCodeMeta {
+  exam: ExamType;
+  year: number;
+  session: number;
+  paper: number;
+}
+
+/**
+ * Parses structured question IDs / codes like `AFCAT-2022-1-S1-Q001` or
+ * `AFCAT-2022-1-P2-Q001` so the validator can detect when the AI copied a
+ * shift/paper slot from the PDF header that conflicts with the selected pack.
+ */
+function parseStructuredCodeMeta(code: string): ParsedStructuredCodeMeta | null {
+  const m = code.trim().match(/^(CDS|NDA|AFCAT|CAPF)-(\d{4})-(\d+)-([SP])(\d+)-/i);
+  if (!m) return null;
+  const parsedExam = m[1].toUpperCase() as ExamType;
+  const parsedYear = parseInt(m[2], 10);
+  const parsedSession = parseInt(m[3], 10);
+  const parsedPaper = parseInt(m[5], 10);
+  if (!Number.isFinite(parsedYear) || !Number.isFinite(parsedSession) || !Number.isFinite(parsedPaper)) {
+    return null;
+  }
+  return { exam: parsedExam, year: parsedYear, session: parsedSession, paper: parsedPaper };
 }
 
 function parseRawBulkJson(input: string): ParseResult {
@@ -410,10 +488,10 @@ function parseRawBulkJson(input: string): ParseResult {
       }
       return { items: merged, parseError: null, detectedTitle };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Invalid JSON syntax';
+      const msg = formatJsonErrorWithContext(cleaned, err);
       return {
         items: [],
-        parseError: `Could not read one of the pasted JSON batches (${msg}). Check for missing commas, cut-off text, or single backslashes in math formulas.`,
+        parseError: `Could not read one of the pasted JSON batches (${msg}). Check for missing commas, cut-off text, or unescaped backslashes.`,
       };
     }
   }
@@ -422,7 +500,7 @@ function parseRawBulkJson(input: string): ParseResult {
     JSON.parse(cleaned);
     return { items: [], parseError: null };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Invalid JSON';
+    const msg = formatJsonErrorWithContext(cleaned, err);
     return {
       items: [],
       parseError: `Could not read this JSON (${msg}). Tip: if the AI used math formulas like \\frac or left a trailing comma, tap "Auto-Fix Common AI Typos" below.`,
@@ -465,15 +543,7 @@ function extractItemsFromParsed(parsed: unknown): ParseResult {
 }
 
 function attemptAiJsonRepair(input: string): string {
-  let text = stripMarkdownCodeFences(input);
-  text = text.replace(/,\s*([}\]])/g, '$1');
-
-  const latexCollisionPattern =
-    /(?<!\\)\\(frac|forall|theta|times|tan|text|textbf|therefore|tilde|to|triangle|tau|beta|begin|because|binom|bar|big|bullet|right|rightarrow|Rightarrow|rightleftharpoons|rho|rceil|rfloor|neq|ne|notin|nu|nabla|natural|underline)/g;
-  text = text.replace(latexCollisionPattern, '\\\\$1');
-
-  text = text.replace(/(?<!\\)\\(?!["\\/bfnrtu])/g, '\\\\');
-  return text;
+  return repairAiJson(input);
 }
 
 function letterToAnswerIndex(val: unknown): number | null {
@@ -498,7 +568,7 @@ const SAMPLE_QUESTIONS = (
   subject: Subject,
 ) => {
   const paperId = buildPaperId(exam, year, session, paper);
-  const prefix = `${exam}-${year}-${session ?? 0}-P${paper}`;
+  const prefix = buildQuestionCodePrefix(exam, year, session, paper);
   const isFullAfcat = exam === 'AFCAT' && subject === 'Full';
   const subj1: Subject = isFullAfcat ? 'Mathematics' : subject;
   const subj2: Subject = isFullAfcat ? 'General Knowledge' : subject;
@@ -596,7 +666,7 @@ export function PdfToPackGuide({ meta }: { meta: BulkPackMeta }) {
         defaultSubject: meta.defaultSubject,
         packTitle:
           meta.packTitle.trim() ||
-          buildDefaultPackTitle(meta.exam, meta.year, meta.session, meta.defaultSubject),
+          buildDefaultPackTitle(meta.exam, meta.year, meta.session, meta.defaultSubject, meta.paper),
         manifestTaxonomy,
       }),
     [meta, manifestTaxonomy],
@@ -724,30 +794,76 @@ export function BulkPaperValidator({
   const currentYear = new Date().getFullYear();
   const { exam, year, session, paper, defaultSubject, packTitle, titleManuallyEdited } = meta;
 
-  // Raw JSON input + drop state (restored synchronously from localStorage, hydrated from IndexedDB for large packs)
+  // Merged pack JSON + multi-batch staging boxes (restored synchronously from localStorage, hydrated from IndexedDB for large packs)
   const [rawJson, setRawJson] = useState<string>(() =>
     readLocalStorageString(BULK_RAW_JSON_STORAGE_KEY),
   );
+  const [batches, setBatches] = useState<JsonBatchSlot[]>(() => loadSavedBatchSlotsSync());
+  const [batchComposerOpen, setBatchComposerOpen] = useState<boolean>(() => {
+    const savedRaw = readLocalStorageString(BULK_RAW_JSON_STORAGE_KEY);
+    const savedBatches = loadSavedBatchSlotsSync();
+    const hasPendingBatches =
+      savedBatches.length > 1 || savedBatches.some((b) => b.text.trim().length > 0);
+    return !savedRaw.trim() || hasPendingBatches;
+  });
+  const [showRawJson, setShowRawJson] = useState<boolean>(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [manifest, setManifest] = useState<CanonicalManifest | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Append Batch modal (preserve in-progress batch paste across app-switch reloads)
-  const [appendOpen, setAppendOpen] = useState(false);
-  const [appendText, setAppendText] = useState<string>(() =>
-    readLocalStorageString(BULK_APPEND_TEXT_STORAGE_KEY),
-  );
+  useEffect(() => {
+    let active = true;
+    fetchManifest(false)
+      .then((mf) => {
+        if (active) setManifest(mf);
+      })
+      .catch(() => {
+        // Offline or manifest unavailable — skip live collision hints
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const existingPaperCollision = useMemo(() => {
+    if (!manifest) {
+      return {
+        existingMatch: null,
+        existingCountInSitting: 0,
+        nextAvailablePaper: null as number | null,
+      };
+    }
+    const targetPaperId = buildPaperId(exam, year, session, paper);
+    const existingMatch = manifest.papers.find((p) => p.id === targetPaperId) ?? null;
+    const sameSitting = manifest.papers.filter(
+      (p) => p.exam === exam && p.year === year && (p.session ?? null) === (session ?? null),
+    );
+    const usedPapers = new Set(sameSitting.map((p) => p.paper));
+    let nextAvailablePaper: number | null = null;
+    for (let slot = 1; slot <= 10; slot += 1) {
+      if (!usedPapers.has(slot)) {
+        nextAvailablePaper = slot;
+        break;
+      }
+    }
+    return {
+      existingMatch,
+      existingCountInSitting: sameSitting.length,
+      nextAvailablePaper,
+    };
+  }, [manifest, exam, year, session, paper]);
 
   const rawJsonRef = useRef(rawJson);
-  const appendTextRef = useRef(appendText);
+  const batchesRef = useRef(batches);
   const metaRef = useRef(meta);
   const hydratedRef = useRef(false);
   const userTouchedRef = useRef(false);
 
   rawJsonRef.current = rawJson;
-  appendTextRef.current = appendText;
+  batchesRef.current = batches;
   metaRef.current = meta;
 
-  // Hydrate large packs (e.g. >1.5 MB with diagrams) from IndexedDB if localStorage didn't hold them
+  // Hydrate large packs / batches (e.g. >1.5 MB with diagrams) from IndexedDB if localStorage didn't hold them
   useEffect(() => {
     let active = true;
     db.sessions
@@ -756,11 +872,27 @@ export function BulkPaperValidator({
         if (!active) return;
         const saved = row?.payload as SavedBulkDraftPayload | undefined;
         if (saved && !userTouchedRef.current) {
+          let hydratedRaw = rawJsonRef.current;
           if (!rawJsonRef.current && typeof saved.rawJson === 'string' && saved.rawJson) {
+            hydratedRaw = saved.rawJson;
             setRawJson(saved.rawJson);
           }
-          if (!appendTextRef.current && typeof saved.appendText === 'string' && saved.appendText) {
-            setAppendText(saved.appendText);
+          const currentHasBatches =
+            batchesRef.current.length > 1 ||
+            batchesRef.current.some((b) => b.text.trim().length > 0);
+          if (!currentHasBatches && Array.isArray(saved.batches)) {
+            const restoredBatches = sanitizeBatchSlots(saved.batches);
+            const restoredHasContent =
+              restoredBatches.length > 1 ||
+              restoredBatches.some((b) => b.text.trim().length > 0);
+            if (restoredHasContent) {
+              setBatches(restoredBatches);
+              setBatchComposerOpen(true);
+            } else if (hydratedRaw.trim()) {
+              setBatchComposerOpen(false);
+            }
+          } else if (hydratedRaw.trim() && !currentHasBatches) {
+            setBatchComposerOpen(false);
           }
           if (saved.meta && !readLocalStorageString(BULK_META_STORAGE_KEY)) {
             const safeMeta = sanitizeBulkPackMeta(saved.meta);
@@ -779,19 +911,19 @@ export function BulkPaperValidator({
     };
   }, [onMetaChange]);
 
-  // Persist rawJson / appendText / meta after edits (short debounce for smooth typing + immediate flush on app switch)
+  // Persist rawJson / batches / meta after edits (short debounce for smooth typing + immediate flush on app switch)
   useEffect(() => {
     if (!hydratedRef.current && !userTouchedRef.current) return;
     const timer = window.setTimeout(() => {
-      persistBulkDraftSyncAndIdb(rawJson, appendText, meta);
+      persistBulkDraftSyncAndIdb(rawJson, batches, meta);
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [rawJson, appendText, meta]);
+  }, [rawJson, batches, meta]);
 
   useEffect(() => {
     const flushNow = () => {
       if (!hydratedRef.current && !userTouchedRef.current) return;
-      persistBulkDraftSyncAndIdb(rawJsonRef.current, appendTextRef.current, metaRef.current);
+      persistBulkDraftSyncAndIdb(rawJsonRef.current, batchesRef.current, metaRef.current);
     };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushNow();
@@ -803,6 +935,73 @@ export function BulkPaperValidator({
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, []);
+
+  // Live per-batch validation so each batch box checks its own JSON independently before merging
+  const batchChecks = useMemo(() => {
+    return batches.map((slot, index) => {
+      if (!slot.text.trim()) {
+        return {
+          id: slot.id,
+          index,
+          isEmpty: true,
+          items: [] as RawQuestionRecord[],
+          detectedTitle: undefined as string | undefined,
+          repairedText: undefined as string | undefined,
+          error: null as string | null,
+        };
+      }
+      const direct = parseRawBulkJson(slot.text);
+      if (!direct.parseError && direct.items.length > 0) {
+        return {
+          id: slot.id,
+          index,
+          isEmpty: false,
+          items: direct.items,
+          detectedTitle: direct.detectedTitle,
+          repairedText: undefined as string | undefined,
+          error: null as string | null,
+        };
+      }
+      const repaired = attemptAiJsonRepair(slot.text);
+      const retry = parseRawBulkJson(repaired);
+      if (!retry.parseError && retry.items.length > 0) {
+        return {
+          id: slot.id,
+          index,
+          isEmpty: false,
+          items: retry.items,
+          detectedTitle: retry.detectedTitle,
+          repairedText: repaired,
+          error: null as string | null,
+        };
+      }
+      return {
+        id: slot.id,
+        index,
+        isEmpty: false,
+        items: [] as RawQuestionRecord[],
+        detectedTitle: undefined as string | undefined,
+        repairedText: undefined as string | undefined,
+        error:
+          retry.parseError ||
+          direct.parseError ||
+          'No questions found in this batch. Paste a JSON array [ ... ].',
+      };
+    });
+  }, [batches]);
+
+  const batchSummary = useMemo(() => {
+    const filled = batchChecks.filter((b) => !b.isEmpty);
+    const invalid = filled.filter((b) => b.error !== null);
+    const autoFixable = filled.filter((b) => b.error === null && Boolean(b.repairedText));
+    const totalQuestions = filled.reduce((sum, b) => sum + b.items.length, 0);
+    return {
+      filledCount: filled.length,
+      invalid,
+      autoFixableCount: autoFixable.length,
+      totalQuestions,
+    };
+  }, [batchChecks]);
 
   // Quick-Fix / Preview modal for a single question in the pack
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -833,13 +1032,16 @@ export function BulkPaperValidator({
   // Validate every question at once with plain-English messages
   const checkedQuestions = useMemo<QuestionCheckItem[]>(() => {
     const paperId = buildPaperId(exam, year, session, paper);
-    const codePrefix = `${exam}-${year}-${session ?? 0}-P${paper}`;
+    const codePrefix = buildQuestionCodePrefix(exam, year, session, paper);
+    const expectedCodeSession = exam === 'AFCAT' ? (session ?? 1) : (session ?? 0);
     const seenIds = new Set<string>();
 
     return parsed.items.map((raw, idx) => {
       const qNum = idx + 1;
       const errors: string[] = [];
       const warnings: string[] = [];
+      let hasDuplicateId = false;
+      let hasIdOrMetaMismatch = false;
 
       const rawId =
         typeof raw.id === 'string' && raw.id.trim()
@@ -853,9 +1055,33 @@ export function BulkPaperValidator({
         typeof raw.paperId === 'string' && raw.paperId.trim() ? raw.paperId.trim() : paperId;
 
       if (seenIds.has(rawId)) {
-        errors.push(`Question #${qNum}: duplicate question ID (${rawId})`);
+        hasDuplicateId = true;
+        errors.push(`Question #${qNum}: duplicate question ID (${rawId}) — tap "Sync All IDs & Codes" above`);
       }
       seenIds.add(rawId);
+
+      // Detect stale/mismatched paperId or structured questionCode (e.g. AI wrote S1 from PDF header on Paper #2)
+      const parsedIdMeta = parseStructuredCodeMeta(rawId);
+      const parsedCodeMeta = parseStructuredCodeMeta(rawCode);
+      const codeTarget = parsedCodeMeta ?? parsedIdMeta;
+      const codeSlotMismatch = Boolean(
+        codeTarget &&
+          (codeTarget.exam !== exam ||
+            codeTarget.year !== year ||
+            codeTarget.session !== expectedCodeSession ||
+            codeTarget.paper !== paper),
+      );
+      if (rawPaperId !== paperId) {
+        hasIdOrMetaMismatch = true;
+        errors.push(
+          `Question #${qNum}: paperId "${rawPaperId}" does not match selected pack "${paperId}" — tap "Sync All IDs & Codes" above`,
+        );
+      } else if (codeSlotMismatch && codeTarget) {
+        hasIdOrMetaMismatch = true;
+        errors.push(
+          `Question #${qNum}: question code "${rawCode}" targets ${codeTarget.exam} ${codeTarget.year} Paper #${codeTarget.paper} instead of Paper #${paper} — tap "Sync All IDs & Codes" above`,
+        );
+      }
 
       // Exam
       let resolvedExam: ExamType = exam;
@@ -1030,6 +1256,15 @@ export function BulkPaperValidator({
           ? raw.pyqPaper
           : paper;
 
+      if (pyqYear !== year || pyqSession !== session || pyqPaper !== paper) {
+        hasIdOrMetaMismatch = true;
+        if (rawPaperId === paperId && !codeSlotMismatch) {
+          errors.push(
+            `Question #${qNum}: question metadata (${pyqYear}, Paper #${pyqPaper}) does not match selected pack (${year}, Paper #${paper}) — tap "Sync All IDs & Codes" above`,
+          );
+        }
+      }
+
       const normalized: NormalizedQuestion = {
         id: rawId,
         questionCode: rawCode,
@@ -1072,6 +1307,8 @@ export function BulkPaperValidator({
         warnings,
         hasLetterAnswer,
         hasUnwrappedMath: questionHasUnwrappedMath,
+        hasDuplicateId,
+        hasIdOrMetaMismatch,
       };
     });
   }, [parsed.items, exam, year, session, paper, defaultSubject]);
@@ -1084,6 +1321,9 @@ export function BulkPaperValidator({
     const fullyValid = checkedQuestions.filter((q) => q.errors.length === 0 && q.warnings.length === 0);
     const letterAnswerCount = checkedQuestions.filter((q) => q.hasLetterAnswer).length;
     const unwrappedMathCount = checkedQuestions.filter((q) => q.hasUnwrappedMath).length;
+    const duplicateIdCount = checkedQuestions.filter((q) => q.hasDuplicateId).length;
+    const idOrMetaMismatchCount = checkedQuestions.filter((q) => q.hasIdOrMetaMismatch).length;
+    const currentCodePrefix = buildQuestionCodePrefix(exam, year, session, paper);
     const embeddedImageCount = checkedQuestions.reduce((acc, q) => {
       const stemCount = getStemImageUrls(q.normalized).filter((u) => isEmbeddedDataImage(u)).length;
       const optCount = (q.normalized.option_image_urls ?? []).filter((u) => isEmbeddedDataImage(u)).length;
@@ -1113,6 +1353,9 @@ export function BulkPaperValidator({
       fullyValid,
       letterAnswerCount,
       unwrappedMathCount,
+      duplicateIdCount,
+      idOrMetaMismatchCount,
+      currentCodePrefix,
       embeddedImageCount,
       subjectCounts,
       tooMany,
@@ -1120,26 +1363,38 @@ export function BulkPaperValidator({
       missingTitle,
       canExport,
     };
-  }, [checkedQuestions, parsed.parseError, year, packTitle]);
+  }, [checkedQuestions, parsed.parseError, exam, year, session, paper, packTitle]);
 
   // Build canonical pack JSON string eagerly when exportable so SHA-256 is precomputed
   const canonicalPackBuild = useMemo(() => {
     if (!summary.canExport) return null;
     const packSlug = slugifyPackName(exam, year, session, paper);
     const paperId = buildPaperId(exam, year, session, paper);
-    const cleanTitle = packTitle.trim() || buildDefaultPackTitle(exam, year, session, defaultSubject);
+    const defaultTitle = buildDefaultPackTitle(exam, year, session, defaultSubject, paper);
+    const cleanTitle = packTitle.trim() || defaultTitle;
+    const isCustomTitle = titleManuallyEdited && cleanTitle !== defaultTitle;
     const payload = {
       version: 1,
       packId: packSlug,
       paperId,
       pool: 'pyq' as const,
-      title: cleanTitle,
+      ...(isCustomTitle ? { title: cleanTitle } : {}),
       questions: checkedQuestions.map((c) => c.normalized),
     };
     const jsonString = JSON.stringify(payload, null, 2) + '\n';
     const filename = `${packSlug}.json`;
     return { payload, jsonString, filename, packSlug, paperId, cleanTitle };
-  }, [summary.canExport, exam, year, session, paper, packTitle, defaultSubject, checkedQuestions]);
+  }, [
+    summary.canExport,
+    exam,
+    year,
+    session,
+    paper,
+    packTitle,
+    titleManuallyEdited,
+    defaultSubject,
+    checkedQuestions,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -1164,7 +1419,13 @@ export function BulkPaperValidator({
     for (const file of Array.from(files)) {
       try {
         const text = await file.text();
-        const res = parseRawBulkJson(text);
+        let res = parseRawBulkJson(text);
+        if (res.parseError) {
+          const retry = parseRawBulkJson(repairAiJson(text));
+          if (!retry.parseError && retry.items.length > 0) {
+            res = retry;
+          }
+        }
         if (res.parseError) {
           toast.error(`${file.name}: ${res.parseError}`);
           return;
@@ -1181,9 +1442,23 @@ export function BulkPaperValidator({
     const nextRaw = JSON.stringify(combined, null, 2);
     userTouchedRef.current = true;
     setRawJson(nextRaw);
-    persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
+    setBatchComposerOpen(false);
+    persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, metaRef.current);
     if (detectedTitle && !titleManuallyEdited) {
-      onMetaChange((prev) => ({ ...prev, packTitle: detectedTitle }));
+      onMetaChange((prev) => {
+        const defTitle = buildDefaultPackTitle(
+          prev.exam,
+          prev.year,
+          prev.session,
+          prev.defaultSubject,
+          prev.paper,
+        );
+        return {
+          ...prev,
+          packTitle: detectedTitle,
+          titleManuallyEdited: detectedTitle.trim() !== defTitle,
+        };
+      });
     }
     toast.success(
       existingItems.length > 0
@@ -1192,39 +1467,97 @@ export function BulkPaperValidator({
     );
   };
 
-  const handleAppendBatch = () => {
-    const res = parseRawBulkJson(appendText);
-    if (res.parseError) {
-      const repaired = attemptAiJsonRepair(appendText);
-      const retry = parseRawBulkJson(repaired);
-      if (retry.parseError || retry.items.length === 0) {
-        toast.error(res.parseError);
-        return;
+  const handleAddBatchSlot = () => {
+    userTouchedRef.current = true;
+    const nextBatches = [...batchesRef.current, createEmptyBatchSlot(batchesRef.current.length + 1)];
+    setBatches(nextBatches);
+    setBatchComposerOpen(true);
+    persistBulkDraftSyncAndIdb(rawJsonRef.current, nextBatches, metaRef.current);
+  };
+
+  const handleUpdateBatchText = (id: string, text: string) => {
+    userTouchedRef.current = true;
+    setBatches((prev) => prev.map((b) => (b.id === id ? { ...b, text } : b)));
+  };
+
+  const handleApplyBatchAutoFix = (id: string, repairedText: string) => {
+    userTouchedRef.current = true;
+    const nextBatches = batchesRef.current.map((b) =>
+      b.id === id ? { ...b, text: repairedText } : b,
+    );
+    setBatches(nextBatches);
+    persistBulkDraftSyncAndIdb(rawJsonRef.current, nextBatches, metaRef.current);
+    toast.success('Repaired JSON escape typos in this batch.');
+  };
+
+  const handleRemoveBatchSlot = (id: string) => {
+    userTouchedRef.current = true;
+    const remaining = batchesRef.current.filter((b) => b.id !== id);
+    const nextBatches = remaining.length > 0 ? remaining : [createEmptyBatchSlot(1)];
+    setBatches(nextBatches);
+    persistBulkDraftSyncAndIdb(rawJsonRef.current, nextBatches, metaRef.current);
+  };
+
+  const handleMergeBatches = () => {
+    const filled = batchChecks.filter((b) => !b.isEmpty);
+    if (filled.length === 0) {
+      toast.error('Paste JSON into at least one batch box first.');
+      return;
+    }
+
+    const broken = filled.filter((b) => b.error !== null);
+    if (broken.length > 0) {
+      const labels = broken.map((b) => `Batch ${b.index + 1}`).join(', ');
+      toast.error(`Fix the JSON syntax error in ${labels} before merging.`);
+      return;
+    }
+
+    const incomingItems: RawQuestionRecord[] = [];
+    let detectedTitle: string | undefined;
+    for (const batch of filled) {
+      if (!detectedTitle && batch.detectedTitle) {
+        detectedTitle = batch.detectedTitle;
       }
-      const base = parsed.parseError ? [] : parsed.items;
-      const merged = [...base, ...retry.items];
-      const nextRaw = JSON.stringify(merged, null, 2);
-      userTouchedRef.current = true;
-      setRawJson(nextRaw);
-      setAppendText('');
-      setAppendOpen(false);
-      persistBulkDraftSyncAndIdb(nextRaw, '', metaRef.current);
-      toast.success(`Appended ${retry.items.length} questions (total: ${merged.length}).`);
-      return;
+      incomingItems.push(...batch.items);
     }
-    if (res.items.length === 0) {
-      toast.error('Paste a JSON batch first.');
-      return;
-    }
-    const base = parsed.parseError ? [] : parsed.items;
-    const merged = [...base, ...res.items];
-    const nextRaw = JSON.stringify(merged, null, 2);
+
+    const existingItems = parsed.parseError ? [] : parsed.items;
+    const combined =
+      existingItems.length > 0 ? [...existingItems, ...incomingItems] : incomingItems;
+    const nextRaw = JSON.stringify(combined, null, 2);
+    const freshBatches = [createEmptyBatchSlot(1)];
+
     userTouchedRef.current = true;
     setRawJson(nextRaw);
-    setAppendText('');
-    setAppendOpen(false);
-    persistBulkDraftSyncAndIdb(nextRaw, '', metaRef.current);
-    toast.success(`Appended ${res.items.length} questions (total: ${merged.length}).`);
+    setBatches(freshBatches);
+    setBatchComposerOpen(false);
+    setShowRawJson(false);
+    persistBulkDraftSyncAndIdb(nextRaw, freshBatches, metaRef.current);
+
+    if (detectedTitle && !titleManuallyEdited) {
+      onMetaChange((prev) => {
+        const defTitle = buildDefaultPackTitle(
+          prev.exam,
+          prev.year,
+          prev.session,
+          prev.defaultSubject,
+          prev.paper,
+        );
+        return {
+          ...prev,
+          packTitle: detectedTitle,
+          titleManuallyEdited: detectedTitle.trim() !== defTitle,
+        };
+      });
+    }
+
+    const autoFixedNote =
+      batchSummary.autoFixableCount > 0 ? ' (auto-repaired AI escape typos)' : '';
+    toast.success(
+      existingItems.length > 0
+        ? `Merged ${filled.length} batch${filled.length === 1 ? '' : 'es'} (+${incomingItems.length} Qs, total: ${combined.length})${autoFixedNote}.`
+        : `Merged ${filled.length} batch${filled.length === 1 ? '' : 'es'} (${combined.length} questions)${autoFixedNote}.`,
+    );
   };
 
   const handleAutoRepairJson = () => {
@@ -1232,7 +1565,7 @@ export function BulkPaperValidator({
     const check = parseRawBulkJson(repaired);
     userTouchedRef.current = true;
     setRawJson(repaired);
-    persistBulkDraftSyncAndIdb(repaired, appendTextRef.current, metaRef.current);
+    persistBulkDraftSyncAndIdb(repaired, batchesRef.current, metaRef.current);
     if (!check.parseError) {
       toast.success(`Fixed formatting! Found ${check.items.length} questions.`);
     } else {
@@ -1257,7 +1590,7 @@ export function BulkPaperValidator({
       const nextRaw = JSON.stringify(updated, null, 2);
       userTouchedRef.current = true;
       setRawJson(nextRaw);
-      persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
+      persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, metaRef.current);
       toast.success(`Converted ${fixedCount} letter answer${fixedCount === 1 ? '' : 's'} (A–D → 0–3).`);
     }
   };
@@ -1301,13 +1634,71 @@ export function BulkPaperValidator({
       const nextRaw = JSON.stringify(updated, null, 2);
       userTouchedRef.current = true;
       setRawJson(nextRaw);
-      persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
+      persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, metaRef.current);
       toast.success(
         `Wrapped equations, formulas, and tables in $...$ across ${fixedQuestions} question${fixedQuestions === 1 ? '' : 's'}.`,
       );
     } else {
       toast.info('All equations and formulas are already wrapped in $...$.');
     }
+  };
+
+  const handleSyncIdsAndMetadata = (override?: {
+    exam?: ExamType;
+    year?: number;
+    session?: number | null;
+    paper?: number;
+  }) => {
+    if (parsed.parseError || parsed.items.length === 0) return;
+    const targetExam = override?.exam ?? exam;
+    const targetYear = override?.year ?? year;
+    const targetSession = override?.session !== undefined ? override.session : session;
+    const targetPaper = override?.paper ?? paper;
+    const targetPaperId = buildPaperId(targetExam, targetYear, targetSession, targetPaper);
+    const targetCodePrefix = buildQuestionCodePrefix(
+      targetExam,
+      targetYear,
+      targetSession,
+      targetPaper,
+    );
+
+    const updated = parsed.items.map((item, idx) => {
+      const code = `${targetCodePrefix}-Q${String(idx + 1).padStart(3, '0')}`;
+      return {
+        ...item,
+        id: code,
+        questionCode: code,
+        paperId: targetPaperId,
+        exam: targetExam,
+        pyqYear: targetYear,
+        pyqSession: targetSession,
+        pyqPaper: targetPaper,
+      };
+    });
+
+    const nextRaw = JSON.stringify(updated, null, 2);
+    userTouchedRef.current = true;
+    setRawJson(nextRaw);
+    const nextMeta: BulkPackMeta = {
+      ...metaRef.current,
+      exam: targetExam,
+      year: targetYear,
+      session: targetSession,
+      paper: targetPaper,
+      packTitle: metaRef.current.titleManuallyEdited
+        ? metaRef.current.packTitle
+        : buildDefaultPackTitle(
+            targetExam,
+            targetYear,
+            targetSession,
+            metaRef.current.defaultSubject,
+            targetPaper,
+          ),
+    };
+    persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, nextMeta);
+    toast.success(
+      `Synced ${updated.length} question IDs & codes to ${targetCodePrefix}-Q001… (${targetPaperId}).`,
+    );
   };
 
   const openQuickFix = (index: number) => {
@@ -1438,7 +1829,7 @@ export function BulkPaperValidator({
     const nextRaw = JSON.stringify(nextItems, null, 2);
     userTouchedRef.current = true;
     setRawJson(nextRaw);
-    persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
+    persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, metaRef.current);
     setEditingIndex(null);
     setEditForm(null);
     toast.success(`Updated Question #${editingIndex + 1}.`);
@@ -1449,7 +1840,8 @@ export function BulkPaperValidator({
     const nextRaw = nextItems.length > 0 ? JSON.stringify(nextItems, null, 2) : '';
     userTouchedRef.current = true;
     setRawJson(nextRaw);
-    persistBulkDraftSyncAndIdb(nextRaw, appendTextRef.current, metaRef.current);
+    if (!nextRaw) setBatchComposerOpen(true);
+    persistBulkDraftSyncAndIdb(nextRaw, batchesRef.current, metaRef.current);
     toast.success(`Removed Question #${index + 1}.`);
   };
 
@@ -1621,20 +2013,56 @@ export function BulkPaperValidator({
       {/* Pack Metadata Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
         <div className="sm:col-span-2 md:col-span-2">
-          <label className="block text-xs font-medium text-muted-foreground mb-1">
-            Pack Title *
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="block text-xs font-medium text-muted-foreground">
+              Pack Title *{' '}
+              <span className="font-normal opacity-80">
+                ({titleManuallyEdited ? 'custom label' : 'auto default'})
+              </span>
+            </label>
+            {titleManuallyEdited && (
+              <button
+                type="button"
+                onClick={() =>
+                  onMetaChange((prev) => ({
+                    ...prev,
+                    packTitle: buildDefaultPackTitle(
+                      prev.exam,
+                      prev.year,
+                      prev.session,
+                      prev.defaultSubject,
+                      prev.paper,
+                    ),
+                    titleManuallyEdited: false,
+                  }))
+                }
+                className="text-[11px] font-medium text-primary hover:underline"
+              >
+                Reset to default
+              </button>
+            )}
+          </div>
           <input
             type="text"
             value={packTitle}
-            onChange={(e) =>
-              onMetaChange((prev) => ({
-                ...prev,
-                packTitle: e.target.value,
-                titleManuallyEdited: true,
-              }))
-            }
-            placeholder="e.g. CDS 2026 (I) — English"
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              onMetaChange((prev) => {
+                const defTitle = buildDefaultPackTitle(
+                  prev.exam,
+                  prev.year,
+                  prev.session,
+                  prev.defaultSubject,
+                  prev.paper,
+                );
+                return {
+                  ...prev,
+                  packTitle: nextVal,
+                  titleManuallyEdited: nextVal.trim() !== '' && nextVal.trim() !== defTitle,
+                };
+              });
+            }}
+            placeholder="e.g. AFCAT 1 2022 — 13 Feb Shift 1 (Memory Based)"
             className="w-full px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
           />
         </div>
@@ -1652,7 +2080,7 @@ export function BulkPaperValidator({
                 defaultSubject: nextSubj,
                 packTitle: prev.titleManuallyEdited
                   ? prev.packTitle
-                  : buildDefaultPackTitle(nextExam, prev.year, prev.session, nextSubj),
+                  : buildDefaultPackTitle(nextExam, prev.year, prev.session, nextSubj, prev.paper),
               }));
             }}
             className="w-full px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
@@ -1678,7 +2106,7 @@ export function BulkPaperValidator({
                 defaultSubject: nextSubj,
                 packTitle: prev.titleManuallyEdited
                   ? prev.packTitle
-                  : buildDefaultPackTitle(prev.exam, prev.year, prev.session, nextSubj),
+                  : buildDefaultPackTitle(prev.exam, prev.year, prev.session, nextSubj, prev.paper),
               }));
             }}
             className="w-full px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
@@ -1705,7 +2133,13 @@ export function BulkPaperValidator({
                 year: nextYear,
                 packTitle: prev.titleManuallyEdited
                   ? prev.packTitle
-                  : buildDefaultPackTitle(prev.exam, nextYear, prev.session, prev.defaultSubject),
+                  : buildDefaultPackTitle(
+                      prev.exam,
+                      nextYear,
+                      prev.session,
+                      prev.defaultSubject,
+                      prev.paper,
+                    ),
               }));
             }}
             className="w-full px-2.5 py-1.5 text-sm border border-border rounded-md bg-background"
@@ -1724,7 +2158,13 @@ export function BulkPaperValidator({
                   session: nextSession,
                   packTitle: prev.titleManuallyEdited
                     ? prev.packTitle
-                    : buildDefaultPackTitle(prev.exam, prev.year, nextSession, prev.defaultSubject),
+                    : buildDefaultPackTitle(
+                        prev.exam,
+                        prev.year,
+                        nextSession,
+                        prev.defaultSubject,
+                        prev.paper,
+                      ),
                 }));
               }}
               className="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background"
@@ -1737,26 +2177,108 @@ export function BulkPaperValidator({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-muted-foreground mb-1">Paper #</label>
+            <label className="block text-xs font-medium text-muted-foreground mb-1">
+              {exam === 'AFCAT' && isOfficialAfcatSitting(year, session) ? 'Shift #' : 'Paper #'}
+            </label>
             <input
               type="number"
               min={1}
               max={10}
               value={paper}
-              onChange={(e) =>
+              onChange={(e) => {
+                const nextPaper = Math.max(1, Math.min(10, Number(e.target.value) || 1));
                 onMetaChange((prev) => ({
                   ...prev,
-                  paper: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
-                }))
-              }
+                  paper: nextPaper,
+                  packTitle: prev.titleManuallyEdited
+                    ? prev.packTitle
+                    : buildDefaultPackTitle(
+                        prev.exam,
+                        prev.year,
+                        prev.session,
+                        prev.defaultSubject,
+                        nextPaper,
+                      ),
+                }));
+              }}
               className="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background"
             />
           </div>
         </div>
       </div>
 
-      {/* Unified Drop + Paste JSON Input */}
-      <div className="space-y-2">
+      {/* Live bank collision guard: warns if this Paper # is already published */}
+      {existingPaperCollision.existingMatch && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <p className="text-foreground leading-relaxed">
+              <span className="font-semibold">
+                {formatPyqPaperLabel(exam, {
+                  year: existingPaperCollision.existingMatch.year ?? year,
+                  session: existingPaperCollision.existingMatch.session ?? null,
+                  paper: existingPaperCollision.existingMatch.paper ?? paper,
+                  title: existingPaperCollision.existingMatch.title,
+                  subjects: existingPaperCollision.existingMatch.subjects,
+                  totalQuestions: existingPaperCollision.existingMatch.count,
+                })}
+              </span>{' '}
+              ({existingPaperCollision.existingMatch.count} Qs) already exists in the bank. Adding a different shift/day with{' '}
+              <span className="font-mono font-medium">Paper #{paper}</span> will overwrite it.
+            </p>
+          </div>
+          {existingPaperCollision.nextAvailablePaper !== null && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const nextSlot = existingPaperCollision.nextAvailablePaper!;
+                onMetaChange((prev) => ({
+                  ...prev,
+                  paper: nextSlot,
+                  packTitle: prev.titleManuallyEdited
+                    ? prev.packTitle
+                    : buildDefaultPackTitle(
+                        prev.exam,
+                        prev.year,
+                        prev.session,
+                        prev.defaultSubject,
+                        nextSlot,
+                      ),
+                }));
+                if (!parsed.parseError && parsed.items.length > 0) {
+                  handleSyncIdsAndMetadata({ paper: nextSlot });
+                } else {
+                  toast.success(`Switched to unused Paper #${nextSlot} for this sitting.`);
+                }
+              }}
+              className="h-7 text-xs shrink-0 border-amber-500/40 hover:bg-amber-500/10"
+            >
+              {!parsed.parseError && parsed.items.length > 0
+                ? `Switch to Paper #${existingPaperCollision.nextAvailablePaper} & Sync IDs`
+                : `Use Paper #${existingPaperCollision.nextAvailablePaper}`}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Multi-Batch JSON Boxes + Merge + Optional Raw JSON View */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        }}
+        onDragLeave={() => setIsDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          void handleFilesSelected(e.dataTransfer.files);
+        }}
+        className={`space-y-3 rounded-lg transition-colors ${
+          isDragging ? 'ring-2 ring-primary/40 bg-primary/5 p-2 -m-2' : ''
+        }`}
+      >
         <input
           ref={fileInputRef}
           type="file"
@@ -1769,7 +2291,11 @@ export function BulkPaperValidator({
           className="hidden"
         />
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="text-xs font-medium text-foreground">Questions JSON</label>
+          <label className="text-xs font-medium text-foreground">
+            {summary.total > 0 && !batchComposerOpen
+              ? `Merged Pack (${summary.total} Question${summary.total === 1 ? '' : 's'})`
+              : 'Question JSON Batches'}
+          </label>
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
@@ -1781,19 +2307,31 @@ export function BulkPaperValidator({
               <FileUp className="w-3.5 h-3.5" />
               Upload .json
             </Button>
-            {summary.total > 0 && !parsed.parseError && (
+            {summary.total > 0 && !batchComposerOpen && (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setAppendOpen(true)}
+                onClick={() => setBatchComposerOpen(true)}
                 className="h-7 text-xs gap-1 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Batch
+                Add Batches
               </Button>
             )}
-            {!rawJson.trim() && (
+            {rawJson.trim() && (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setShowRawJson((prev) => !prev)}
+                className="h-7 text-xs text-muted-foreground hover:text-foreground gap-1 whitespace-nowrap"
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                {showRawJson ? 'Hide Raw JSON' : 'Raw JSON'}
+              </Button>
+            )}
+            {!rawJson.trim() && batchSummary.filledCount === 0 && (
               <Button
                 type="button"
                 size="sm"
@@ -1806,66 +2344,217 @@ export function BulkPaperValidator({
                     2,
                   );
                   setRawJson(sample);
-                  persistBulkDraftSyncAndIdb(sample, appendTextRef.current, metaRef.current);
+                  setBatchComposerOpen(false);
+                  persistBulkDraftSyncAndIdb(sample, batchesRef.current, metaRef.current);
                 }}
                 className="h-7 text-xs text-primary whitespace-nowrap"
               >
                 Try Sample
               </Button>
             )}
-            {rawJson.trim() && (
+            {(rawJson.trim() || batchSummary.filledCount > 0 || batches.length > 1) && (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
                 onClick={() => {
                   userTouchedRef.current = true;
+                  const freshBatches = [createEmptyBatchSlot(1)];
                   setRawJson('');
-                  setAppendText('');
-                  persistBulkDraftSyncAndIdb('', '', metaRef.current);
+                  setBatches(freshBatches);
+                  setBatchComposerOpen(true);
+                  setShowRawJson(false);
+                  persistBulkDraftSyncAndIdb('', freshBatches, metaRef.current);
                 }}
                 className="h-7 text-xs text-muted-foreground hover:text-destructive gap-1 whitespace-nowrap"
               >
                 <Trash2 className="w-3 h-3" />
-                Clear
+                Clear All
               </Button>
             )}
           </div>
         </div>
 
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setIsDragging(false);
-            void handleFilesSelected(e.dataTransfer.files);
-          }}
-          className={`rounded-lg transition-colors ${
-            isDragging ? 'ring-2 ring-primary/40 bg-primary/5' : ''
-          }`}
-        >
-          <textarea
-            rows={8}
-            value={rawJson}
-            onChange={(e) => {
-              userTouchedRef.current = true;
-              setRawJson(e.target.value);
-            }}
-            placeholder={`Paste the JSON list from ChatGPT / Gemini / Claude or drop .json file(s) here...\n\nExample:\n[\n  {\n    "topic": "Trigonometry",\n    "question": "If $\\\\sin\\\\theta = \\\\frac{3}{5}$, find $\\\\cos\\\\theta$.",\n    "options": ["4/5", "3/4", "5/4", "1/2"],\n    "correctAnswer": 0,\n    "explanation": "Using $\\\\sin^2\\\\theta + \\\\cos^2\\\\theta = 1$, we get $\\\\cos\\\\theta = 4/5$."\n  }\n]`}
-            spellCheck={false}
-            className={`w-full px-3 py-2.5 text-xs font-mono border rounded-lg bg-background resize-y leading-relaxed ${
-              isDragging ? 'border-primary' : 'border-border'
-            }`}
-          />
-        </div>
+        {/* Multi-Batch Boxes */}
+        {batchComposerOpen && (
+          <div className="space-y-3">
+            {batches.map((slot, idx) => {
+              const check = batchChecks[idx];
+              const isInvalid = Boolean(check && !check.isEmpty && check.error);
+              const isAutoFixable = Boolean(check && !check.isEmpty && !check.error && check.repairedText);
+              const isValid = Boolean(check && !check.isEmpty && !check.error && !check.repairedText);
 
-        <p className="text-[11px] text-muted-foreground">
-          Drop multiple batch files or paste batches one after another — markdown fences are stripped automatically.
-        </p>
+              return (
+                <div
+                  key={slot.id}
+                  className={`rounded-lg border p-3 space-y-2 transition-colors ${
+                    isInvalid
+                      ? 'border-destructive/50 bg-destructive/5'
+                      : isValid || isAutoFixable
+                        ? 'border-border bg-background'
+                        : 'border-border/80 bg-background'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xs font-semibold text-foreground">
+                        Batch {idx + 1}
+                      </span>
+                      {isValid && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          {check.items.length} question{check.items.length === 1 ? '' : 's'} valid
+                        </span>
+                      )}
+                      {isAutoFixable && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                          <Wand2 className="w-3 h-3 shrink-0" />
+                          {check.items.length} Qs (escape typos auto-fixable)
+                        </span>
+                      )}
+                      {isInvalid && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-destructive">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          Invalid JSON
+                        </span>
+                      )}
+                      {check?.isEmpty && (
+                        <span className="text-[11px] text-muted-foreground">
+                          Empty
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1">
+                      {isAutoFixable && check.repairedText && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleApplyBatchAutoFix(slot.id, check.repairedText!)}
+                          className="h-6 px-2 text-[11px] text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 gap-1"
+                        >
+                          <Wand2 className="w-3 h-3" />
+                          Fix
+                        </Button>
+                      )}
+                      {slot.text.trim() && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleUpdateBatchText(slot.id, '')}
+                          className="h-6 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                        >
+                          Clear
+                        </Button>
+                      )}
+                      {batches.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveBatchSlot(slot.id)}
+                          aria-label={`Remove Batch ${idx + 1}`}
+                          className="p-1 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={4}
+                    value={slot.text}
+                    onChange={(e) => handleUpdateBatchText(slot.id, e.target.value)}
+                    placeholder={
+                      idx === 0
+                        ? `Paste Batch 1 JSON array [ ... ] from ChatGPT / Gemini / Claude (e.g. Q1–25)...`
+                        : `Paste Batch ${idx + 1} JSON array [ ... ] (e.g. Q${idx * 25 + 1}–${(idx + 1) * 25})...`
+                    }
+                    spellCheck={false}
+                    className={`w-full px-2.5 py-2 text-xs font-mono border rounded-md bg-background resize-y leading-relaxed ${
+                      isInvalid ? 'border-destructive/60' : 'border-border'
+                    }`}
+                  />
+
+                  {isInvalid && check.error && (
+                    <p className="text-[11px] text-destructive leading-relaxed break-words">
+                      {check.error}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+
+            {/* Add Batch + Merge Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAddBatchSlot}
+                  className="gap-1.5 text-xs whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Batch
+                </Button>
+                {summary.total > 0 && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setBatchComposerOpen(false)}
+                    className="text-xs text-muted-foreground"
+                  >
+                    Hide batches
+                  </Button>
+                )}
+              </div>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleMergeBatches}
+                disabled={batchSummary.filledCount === 0}
+                className="gap-1.5 text-xs whitespace-nowrap"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                {summary.total > 0
+                  ? batchSummary.filledCount > 0
+                    ? `Merge & Append (+${batchSummary.totalQuestions} Qs)`
+                    : 'Merge & Append Batches'
+                  : batchSummary.filledCount > 1
+                    ? `Merge ${batchSummary.filledCount} Batches (${batchSummary.totalQuestions} Qs)`
+                    : batchSummary.filledCount === 1
+                      ? `Validate Batch (${batchSummary.totalQuestions} Qs)`
+                      : 'Merge & Validate'}
+              </Button>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground">
+              Paste each AI batch in its own box — every batch checks JSON syntax live and saves automatically if you switch apps. Tap{' '}
+              <span className="font-medium text-foreground">Merge</span> once ready.
+            </p>
+          </div>
+        )}
+
+        {/* Collapsible Merged Raw JSON Editor (for power users or syntax fixes on rawJson) */}
+        {(showRawJson || (rawJson.trim() && parsed.parseError)) && (
+          <div className="space-y-1.5">
+            <textarea
+              rows={8}
+              value={rawJson}
+              onChange={(e) => {
+                userTouchedRef.current = true;
+                setRawJson(e.target.value);
+              }}
+              placeholder="Merged JSON array..."
+              spellCheck={false}
+              className="w-full px-3 py-2.5 text-xs font-mono border border-border rounded-lg bg-background resize-y leading-relaxed"
+            />
+          </div>
+        )}
       </div>
 
       {/* Live Validation Results (only shown once JSON is entered) */}
@@ -1933,8 +2622,23 @@ export function BulkPaperValidator({
                 </div>
               </div>
 
-              {(summary.letterAnswerCount > 0 || summary.unwrappedMathCount > 0) && (
+              {(summary.idOrMetaMismatchCount > 0 ||
+                summary.duplicateIdCount > 0 ||
+                summary.letterAnswerCount > 0 ||
+                summary.unwrappedMathCount > 0) && (
                 <div className="flex flex-wrap items-center gap-2">
+                  {(summary.idOrMetaMismatchCount > 0 || summary.duplicateIdCount > 0) && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleSyncIdsAndMetadata()}
+                      className="h-7 text-xs gap-1.5"
+                    >
+                      <Wand2 className="w-3.5 h-3.5" />
+                      Sync All IDs &amp; Codes ({summary.currentCodePrefix}-Q001…)
+                    </Button>
+                  )}
                   {summary.letterAnswerCount > 0 && (
                     <Button
                       type="button"
@@ -2136,38 +2840,6 @@ export function BulkPaperValidator({
           </Button>
         </div>
       </div>
-
-      {/* ── Append Another Batch Modal ── */}
-      <Dialog open={appendOpen} onOpenChange={setAppendOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Add Next Batch of Questions</DialogTitle>
-            <DialogDescription>
-              Paste the next 25–30 question JSON array from your AI chat. We&apos;ll append it to your existing {summary.total} questions automatically.
-            </DialogDescription>
-          </DialogHeader>
-          <textarea
-            rows={10}
-            value={appendText}
-            onChange={(e) => {
-              userTouchedRef.current = true;
-              setAppendText(e.target.value);
-            }}
-            placeholder="Paste the next [ ... ] batch here..."
-            spellCheck={false}
-            className="w-full px-3 py-2 text-xs font-mono border border-border rounded-md bg-background resize-y"
-          />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setAppendOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="button" onClick={handleAppendBatch} className="gap-1.5">
-              <Plus className="w-4 h-4" />
-              Append Batch
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* ── Inline Quick-Fix & Preview Modal ── */}
       <Dialog

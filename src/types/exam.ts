@@ -86,6 +86,7 @@ export interface QuizConfig {
   pyqYears?: number[];
   pyqSession?: number | null;
   pyqPaper?: number;
+  pyqTitle?: string | null;
   difficulty?: Difficulty;
   mode?: 'topic' | 'subject' | 'mixed' | 'full-length' | 'full-length-dynamic' | 'pyq';
   pyqVariant?: 'full' | 'custom';

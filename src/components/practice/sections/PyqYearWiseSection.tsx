@@ -101,6 +101,7 @@ export default function PyqYearWiseSection({
                 year: p.year,
                 session,
                 paper: p.paper,
+                title: p.title ?? null,
                 subjects: [matchingSubj],
                 totalQuestions: countForSubj,
               });
@@ -113,6 +114,7 @@ export default function PyqYearWiseSection({
               year: p.year,
               session,
               paper: p.paper,
+              title: p.title ?? null,
               subjects: [...p.subjects],
               totalQuestions: p.count,
             });
@@ -187,6 +189,7 @@ export default function PyqYearWiseSection({
         pyqYear: paper.year,
         pyqSession: paper.session,
         pyqPaper: paper.paper,
+        pyqTitle: paper.title ?? undefined,
         isTimed,
         count: paper.totalQuestions,
         pyqVariant: 'full',

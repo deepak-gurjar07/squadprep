@@ -4,6 +4,7 @@ export type PyqPaperGroup = {
   year: number;
   session: number | null;
   paper: number;
+  title?: string | null;
   subjects: string[];
   totalQuestions: number;
 };
@@ -32,34 +33,67 @@ export function countShiftsInSitting(papers: PyqPaperGroup[], paper: PyqPaperGro
 }
 
 /**
- * `shiftsInSitting` lets AFCAT 2026+ omit a meaningless "Shift 1" when the
- * sitting had only one paper. Optional so existing callers keep working: when
- * it is absent the shift number is always shown, which is the safe default —
- * it can look redundant, but it never hides that other shifts exist.
+ * AFCAT began releasing official question papers from AFCAT 2 2025 onwards.
+ * AFCAT 1 2025 and all earlier sittings were computer-based tests without
+ * official paper releases, so all questions from those sittings are memory based.
+ */
+export function isOfficialAfcatSitting(year: number, session: number | null): boolean {
+  return year > 2025 || (year === 2025 && (session ?? 0) >= 2);
+}
+
+/**
+ * Canonical question ID / questionCode prefix for a given paper slot.
+ * - Official AFCAT sittings (AFCAT 2 2025+) use `-S<shift>` (e.g. AFCAT-2026-2-S1).
+ * - Pre-AFCAT 2 2025 memory-based sittings spanned multiple days with repeated
+ *   "Shift 1 / Shift 2" headers, so they use `-P<paper>` (e.g. AFCAT-2022-1-P2)
+ *   to keep every paper slot globally unique and avoid shift-number collisions.
+ * - All other exams (CDS, NDA, CAPF) use `-P<paper>`.
+ */
+export function buildQuestionCodePrefix(
+  exam: ExamType,
+  year: number,
+  session: number | null,
+  paper: number,
+): string {
+  if (exam === 'AFCAT') {
+    const slotTag = isOfficialAfcatSitting(year, session) ? `S${paper}` : `P${paper}`;
+    return `AFCAT-${year}-${session ?? 1}-${slotTag}`;
+  }
+  return `${exam}-${year}-${session ?? 0}-P${paper}`;
+}
+
+/**
+ * `shiftsInSitting` lets single-paper sittings omit a redundant paper/shift
+ * number when only one paper exists for that sitting. When absent, numbering
+ * is shown by default so separate papers/shifts are never confused.
  */
 export function formatPyqPaperLabel(
   exam: ExamType,
   paper: PyqPaperGroup,
   shiftsInSitting?: number,
 ): string {
+  const customTitle = paper.title?.trim();
+  if (customTitle) {
+    return customTitle;
+  }
+
   const sessionLabel = paper.session === null ? '' : ` ${paper.session}`;
 
   if (exam === 'AFCAT') {
-    if (paper.year >= 2026) {
-      // 2026 onwards are official releases. A sitting known to have exactly one
-      // paper drops the shift number; otherwise every shift is numbered, so
-      // shift 1 is not mistaken for the whole sitting.
-      const single = shiftsInSitting !== undefined && shiftsInSitting <= 1;
+    const single = shiftsInSitting !== undefined && shiftsInSitting <= 1;
+    if (isOfficialAfcatSitting(paper.year, paper.session)) {
       return single
         ? `AFCAT${sessionLabel} ${paper.year} Official Paper`
         : `AFCAT${sessionLabel} ${paper.year} Shift ${paper.paper} Official Paper`;
-    } else {
-      // Pre-2026 are memory based
-      if (paper.paper === 10) {
-        return `AFCAT${sessionLabel} ${paper.year} Memory Based Paper`;
-      }
-      return `AFCAT${sessionLabel} ${paper.year} Shift ${paper.paper} (Memory Based)`;
     }
+
+    // Pre-AFCAT 2 2025 sittings ran across multiple days/shifts and are all memory based.
+    // Number them as Memory Based Paper 1, 2, 3... so multi-day sittings (up to 9 papers)
+    // stay distinct without showing misleading "Shift 3 / Shift 4" labels.
+    if (paper.paper === 10 || single) {
+      return `AFCAT${sessionLabel} ${paper.year} Memory Based Paper`;
+    }
+    return `AFCAT${sessionLabel} ${paper.year} Memory Based Paper ${paper.paper}`;
   }
 
   const subject = getPyqPaperSubject(exam, paper.paper);
@@ -76,7 +110,8 @@ export function formatPyqPaperLabel(
 
 /**
  * Formats a short PYQ source badge for displaying alongside individual
- * questions during practice or solution review (e.g. "CDS 2 2026", "NDA 1 2025", "AFCAT 2 2026 (Shift 1)").
+ * questions during practice or solution review (e.g. "CDS 2 2026", "NDA 1 2025",
+ * "AFCAT 2 2026 (Shift 1)", or "AFCAT 1 2022 (Memory Based · Paper 1)").
  */
 export function formatPyqQuestionSource(q?: {
   exam?: ExamType;
@@ -92,7 +127,7 @@ export function formatPyqQuestionSource(q?: {
   let session = q.pyqSession ?? null;
   let paper = q.pyqPaper ?? null;
 
-  // Fallback: parse from questionCode if year is missing (e.g. "CDS-2025-1-ENG-Q001" or "AFCAT-2026-2-S1-Q001")
+  // Fallback: parse from questionCode if year is missing (e.g. "CDS-2025-1-ENG-Q001", "AFCAT-2026-2-S1-Q001", or "AFCAT-2022-1-P2-Q001")
   if (!year && q.questionCode) {
     const parts = q.questionCode.trim().split('-');
     if (parts.length >= 3) {
@@ -104,7 +139,7 @@ export function formatPyqQuestionSource(q?: {
         year = parsedYear;
         if (!isNaN(parsedSession)) session = parsedSession;
       }
-      if (!paper && parts[3] && /^S\d+$/i.test(parts[3])) {
+      if (!paper && parts[3] && /^[SP]\d+$/i.test(parts[3])) {
         paper = parseInt(parts[3].replace(/\D/g, ''), 10);
       }
     }
@@ -116,10 +151,13 @@ export function formatPyqQuestionSource(q?: {
   const sessionStr = session !== null ? ` ${session}` : '';
 
   if (exam === 'AFCAT') {
-    if (paper) {
-      return `AFCAT${sessionStr} ${year} (Shift ${paper})`;
+    if (isOfficialAfcatSitting(year, session)) {
+      return paper ? `AFCAT${sessionStr} ${year} (Shift ${paper})` : `AFCAT${sessionStr} ${year}`;
     }
-    return `AFCAT${sessionStr} ${year}`;
+    if (paper && paper !== 10) {
+      return `AFCAT${sessionStr} ${year} (Memory Based · Paper ${paper})`;
+    }
+    return `AFCAT${sessionStr} ${year} (Memory Based)`;
   }
 
   if (exam === 'NDA' && year === 2020) {

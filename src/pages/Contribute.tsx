@@ -62,6 +62,11 @@ import {
   hasUnwrappedMath,
 } from '@/lib/contribute/mathLint';
 import {
+  formatJsonErrorWithContext,
+  repairAiJson,
+  stripMarkdownCodeFences,
+} from '@/lib/contribute/jsonRepair';
+import {
   getOptionImageUrl,
   getStemImageUrls,
   getTransformedImageUrl,
@@ -469,36 +474,21 @@ export default function ContributePage() {
   };
 
   const parseAndLoadSingleJson = (rawInput: string, wrapMath: boolean) => {
-    let cleaned = rawInput.trim();
+    const cleaned = stripMarkdownCodeFences(rawInput);
     if (!cleaned) {
       toast.error('Paste a question JSON object or array first.');
       return false;
-    }
-    if (cleaned.includes('```')) {
-      cleaned = cleaned
-        .replace(/```(?:json|JSON)?\s*\n?/g, '\n')
-        .replace(/```/g, '\n')
-        .trim();
     }
 
     let parsed: unknown;
     try {
       parsed = JSON.parse(cleaned);
     } catch {
-      // Retry after repairing common trailing commas & unescaped LaTeX backslashes
-      const repaired = cleaned
-        .replace(/,\s*([}\]])/g, '$1')
-        .replace(
-          /(?<!\\)\\(frac|forall|theta|times|tan|text|textbf|therefore|tilde|to|triangle|tau|beta|begin|because|binom|bar|big|bullet|right|rightarrow|Rightarrow|rightleftharpoons|rho|rceil|rfloor|neq|ne|notin|nu|nabla|natural|underline)/g,
-          '\\\\$1',
-        )
-        .replace(/(?<!\\)\\(?!["\\/bfnrtu])/g, '\\\\');
+      const repaired = repairAiJson(cleaned);
       try {
         parsed = JSON.parse(repaired);
       } catch (err) {
-        toast.error(
-          `Invalid JSON: ${err instanceof Error ? err.message : 'check commas and quotes.'}`,
-        );
+        toast.error(`Invalid JSON: ${formatJsonErrorWithContext(repaired, err)}`);
         return false;
       }
     }

@@ -1,4 +1,5 @@
 import type { CanonicalManifest } from '@/lib/offline/schema';
+import { buildQuestionCodePrefix, isOfficialAfcatSitting } from '@/lib/practice/pyqPaperLabel';
 import type { ExamType, Subject } from '@/types/exam';
 
 export interface TopicTaxonomyEntry {
@@ -132,9 +133,13 @@ export function buildAiExtractionPrompt(params: {
   const allowedSubjects = SUBJECTS_BY_EXAM[exam].map((s) => `"${s}"`).join(', ');
   const paperId = `${exam}-${year}-${session ?? 0}-${paper}`;
   const isAfcat = exam === 'AFCAT';
-  const codePrefix = isAfcat
-    ? `AFCAT-${year}-${session ?? 1}-S${paper}`
-    : `${exam}-${year}-${session ?? 0}-P${paper}`;
+  const isOfficialAfcat = isAfcat && isOfficialAfcatSitting(year, session);
+  const codePrefix = buildQuestionCodePrefix(exam, year, session, paper);
+  const paperSlotLabel = isOfficialAfcat
+    ? 'Shift #'
+    : isAfcat
+      ? 'Memory Based Paper # (unique slot for this sitting)'
+      : 'Paper #';
   const imageFolder = `/question-images/pyq_${exam.toLowerCase()}`;
 
   const isFullAfcat = isAfcat && defaultSubject === 'Full';
@@ -169,7 +174,7 @@ PAPER METADATA:
 - Exam: "${exam}"
 - Year: ${year}
 - Session: ${session ?? 'N/A'}
-- ${isAfcat ? 'Shift / Paper #' : 'Paper #'}: ${paper}
+- ${paperSlotLabel}: ${paper}
 - Paper ID: "${paperId}"
 - Code Prefix: "${codePrefix}"
 
@@ -215,7 +220,7 @@ ${examSpecificNotes.join('\n')}
 - "correctAnswer" MUST be a 0-based integer: 0 = Option A, 1 = Option B, 2 = Option C, 3 = Option D. Verify EVERY answer strictly against the attached Official Answer Key PDF.
 - Repeat the full shared passage text in "passage" on EVERY question belonging to a Reading Comprehension or Cloze Test set (do not put it only on the first question).
 - "explanation" must be filled in for every question (2–4 helpful sentences or math steps).
-- "id" and "questionCode" must be unique per question ("${codePrefix}-Q001", "${codePrefix}-Q002", ...).
+- STRICT UNIQUE ID RULE (NO DUPLICATES ACROSS MULTI-DAY SHIFTS): ALWAYS use the exact "paperId": "${paperId}", "pyqPaper": ${paper}, and sequential "id" / "questionCode" values with prefix "${codePrefix}" ("${codePrefix}-Q001", "${codePrefix}-Q002", ..., continuing the sequence across batches: Q026–Q050, Q051–Q075, Q076–Q100). NEVER derive "S1"/"S2", "Shift 1", or an exam date from the PDF header into "id", "questionCode", "paperId", or "pyqPaper" — multiple exam days share the same shift label and would collide with other papers from the same sitting.
 
 DIAGRAM & IMAGE-OPTION RULES:
 - If a question has a figure/diagram in the stem:
@@ -226,13 +231,14 @@ DIAGRAM & IMAGE-OPTION RULES:
 - For text-only questions, leave all 5 image fields as null.
 
 KATEX MATH, SCIENCE FORMULA, SPECIAL SYMBOL & TABLE RULES (MANDATORY):
+- STRICT JSON ESCAPING RULE (CRITICAL — PREVENTS "BAD ESCAPE CHARACTER" ERRORS): Because the output is raw JSON, EVERY LaTeX backslash inside a JSON string MUST be doubled! Write \`"\\\\frac{3}{4}"\`, \`"\\\\sqrt{2}"\`, \`"\\\\text{H}_2\\\\text{O}"\`, \`"\\\\times"\`, \`"\\\\theta"\`, \`"\\\\begin{array}{|l|l|}"\`, \`"\\\\hline"\`, \`"\\\\end{array}"\`, and \`"\\\\\\\\"\` (four backslashes) for LaTeX table row breaks. NEVER emit a single backslash like \`"\\frac"\`, \`"\\sqrt"\`, \`"\\theta"\`, or \`"\\hline"\` inside JSON strings.
 - ALWAYS wrap EVERY mathematical term, equation, science formula, special symbol, and table in \`$ ... $\` (inline) or \`$$ ... $$\` (display) — across "question", "options", "passage", AND "explanation". Never leave raw LaTeX or bare superscripts/subscripts outside \`$ ... $\`.
-- Maths & Equations: wrap fractions, roots, powers, inequalities, angles, and expressions in \`$ ... $\` — e.g. \`$x^2 + y^2 = r^2$\`, \`$\\frac{3}{4}$\`, \`$\\sqrt{2}$\`, \`$45^\\circ$\`, \`$\\angle ABC$\`, \`$\\triangle PQR$\`, \`$a \\le b$\`, \`$x \\neq 0$\`, display \`$$\\frac{a+b}{2}$$\`.
-- Science & Chemistry Formulas / Units: wrap chemical formulas, ions, reactions, physics equations, and scientific notation in \`$ ... $\` — e.g. \`$\\text{H}_2\\text{SO}_4$\`, \`$\\text{CO}_2$\`, \`$\\text{Fe}^{3+}$\`, \`$2\\text{H}_2 + \\text{O}_2 \\rightarrow 2\\text{H}_2\\text{O}$\`, \`$F = ma$\`, \`$9.8\\text{ m/s}^2$\`, \`$3 \\times 10^8\\text{ m/s}$\`, \`$10\\,\\Omega$\`.
-- Special & Reasoning Symbols: wrap math/logic/reasoning symbols in \`$ ... $\` — e.g. \`$\\times$\`, \`$\\div$\`, \`$\\pm$\`, \`$\\theta$\`, \`$\\pi$\`, \`$\\alpha$\`, \`$\\beta$\`, \`$\\Delta$\`, \`$\\infty$\`, \`$\\oplus$\`, \`$\\star$\`, \`$\\rightarrow$\`.
-- Tables & Match-the-Following Lists: NEVER use Markdown \`|---|---| \` pipe tables or unwrapped \`\\begin{array}\`. Format every table inside \`$ ... $\` using \`\\begin{array}\` with \`\\textbf{...}\` headers and \`\\text{...}\` cells:
-  \`"$\\begin{array}{|l|l|} \\hline \\textbf{List I} & \\textbf{List II} \\\\ \\hline \\text{A. Item 1} & \\text{1. Match 1} \\\\ \\hline \\end{array}$"\`
-- IMPORTANT FOR VALID JSON: Always double-escape backslashes inside JSON strings! Write \`"\\\\frac{3}{4}"\`, \`"\\\\sqrt{2}"\`, \`"\\\\text{H}_2\\\\text{O}"\`, \`"\\\\times"\`, \`"\\\\theta"\`, \`"\\\\begin{array}{|l|l|}"\`, and \`"\\\\\\\\"\` for table row breaks (NOT single backslashes like \`"\\frac"\` or \`"\\theta"\`).
+- Maths & Equations (shown as valid JSON string values): \`"$x^2 + y^2 = r^2$"\`, \`"$\\\\frac{3}{4}$"\`, \`"$\\\\sqrt{2}$"\`, \`"$45^\\\\circ$"\`, \`"$\\\\angle ABC$"\`, \`"$\\\\triangle PQR$"\`, \`"$a \\\\le b$"\`, \`"$x \\\\neq 0$"\`, display \`"$$\\\\frac{a+b}{2}$$"\`.
+- Science & Chemistry Formulas / Units (shown as valid JSON string values): \`"$\\\\text{H}_2\\\\text{SO}_4$"\`, \`"$\\\\text{CO}_2$"\`, \`"$\\\\text{Fe}^{3+}$"\`, \`"$2\\\\text{H}_2 + \\\\text{O}_2 \\\\rightarrow 2\\\\text{H}_2\\\\text{O}$"\`, \`"$F = ma$"\`, \`"$9.8\\\\text{ m/s}^2$"\`, \`"$3 \\\\times 10^8\\\\text{ m/s}$"\`, \`"$10\\\\,\\\\Omega$"\`.
+- Special & Reasoning Symbols (shown as valid JSON string values): \`"$\\\\times$"\`, \`"$\\\\div$"\`, \`"$\\\\pm$"\`, \`"$\\\\theta$"\`, \`"$\\\\pi$"\`, \`"$\\\\alpha$"\`, \`"$\\\\beta$"\`, \`"$\\\\Delta$"\`, \`"$\\\\infty$"\`, \`"$\\\\oplus$"\`, \`"$\\\\star$"\`, \`"$\\\\rightarrow$"\`.
+- Tables & Match-the-Following Lists: NEVER use Markdown \`|---|---|\` pipe tables or unwrapped \`\\\\begin{array}\`. Format every table inside \`$ ... $\` using double-escaped \`\\\\begin{array}\` with \`\\\\textbf{...}\` headers, \`\\\\text{...}\` cells, and \`\\\\\\\\\` row breaks:
+  \`"$\\\\begin{array}{|l|l|} \\\\hline \\\\textbf{List I} & \\\\textbf{List II} \\\\\\\\ \\\\hline \\\\text{A. Item 1} & \\\\text{1. Match 1} \\\\\\\\ \\\\hline \\\\end{array}$"\`
+- Escape any literal double quotes inside question/option text as \`\\"\` (or use single quotes \`'\` instead).
 
 Please extract Questions 1 to 25 now as a valid raw JSON array.`;
 }

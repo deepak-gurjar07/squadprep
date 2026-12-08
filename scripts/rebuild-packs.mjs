@@ -186,6 +186,9 @@ function extractImagesFromQuestion(q, fallbackIdx) {
 }
 
 function inferPaperMeta(parsed, questions, filename, existingEntry) {
+  const parsedTitle =
+    typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim() : undefined;
+
   if (existingEntry) {
     return {
       id: existingEntry.id,
@@ -194,7 +197,7 @@ function inferPaperMeta(parsed, questions, filename, existingEntry) {
       session: existingEntry.session ?? null,
       paper: existingEntry.paper ?? 1,
       pool: existingEntry.pool,
-      title: existingEntry.title,
+      title: existingEntry.title ?? parsedTitle,
       baseSlug: stripHashSuffix(path.basename(existingEntry.file)),
     };
   }
@@ -232,7 +235,7 @@ function inferPaperMeta(parsed, questions, filename, existingEntry) {
     session: session ?? null,
     paper,
     pool: parsed.pool,
-    title: undefined,
+    title: parsedTitle,
     baseSlug,
   };
 }
@@ -404,6 +407,9 @@ for (const group of orderedGroups) {
       for (const q of patch.questions) {
         byId.set(q.id, q);
       }
+      if (patch.meta?.title) {
+        meta.title = patch.meta.title;
+      }
       filesToDeleteAfterWrite.push(patch.fullPath);
     }
     mergedQuestions = Array.from(byId.values());
@@ -414,6 +420,9 @@ for (const group of orderedGroups) {
     for (const patch of patchRecords) {
       for (const q of patch.questions) {
         byId.set(q.id, q);
+      }
+      if (patch.meta?.title) {
+        meta.title = patch.meta.title;
       }
       filesToDeleteAfterWrite.push(patch.fullPath);
     }
@@ -440,7 +449,11 @@ for (const group of orderedGroups) {
     finalRelFile = existingRecord.relFile;
     finalSha = existingRecord.actualSha;
   } else {
-    const canonicalPayload = JSON.stringify({ version: 1, questions: mergedQuestions });
+    const canonicalPayload = JSON.stringify({
+      version: 1,
+      ...(meta.title ? { title: meta.title } : {}),
+      questions: mergedQuestions,
+    });
     const buf = Buffer.from(canonicalPayload, 'utf8');
     finalSha = sha256Buffer(buf);
     const shortHash = finalSha.slice(0, 12);

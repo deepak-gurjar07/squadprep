@@ -73,6 +73,7 @@ export const PackFileSchema = z.object({
   packId: z.string().min(1).optional(),
   paperId: z.string().min(1).optional(),
   pool: z.enum(['pyq', 'mock', 'practice']).optional(),
+  title: z.string().min(1).optional(),
   questions: z.array(QuestionItemSchema).min(1, 'Pack must contain at least one question'),
 });
 
