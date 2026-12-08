@@ -22,6 +22,7 @@ import { deleteSession, getSessionKey, loadSession, saveSession } from '@/lib/qu
 import SEO from '@/components/SEO';
 import { getOfflineQuiz } from '@/lib/offline-storage';
 import { db } from '@/lib/offline/db';
+import { ensurePaperQuestions, ensureQuestionsForExamSubject } from '@/lib/offline/githubSync';
 import { requestPersistentStorage } from '@/lib/offline/storageHealth';
 import { toast } from 'sonner';
 import {
@@ -201,7 +202,32 @@ export default function QuizPage() {
 
         const session = loadSession(getSessionKey(activeConfig));
         if (session) {
-          setQuestions(session.questions);
+          const mergeWithLiveRows = (items: Question[], rows: Array<Question | undefined>) => {
+            const liveMap = new Map<string, Question>();
+            rows.forEach((row) => {
+              if (row) liveMap.set(row.id, row);
+            });
+            return items.map((item) => {
+              const live = liveMap.get(item.id);
+              if (!live) return item;
+              return {
+                ...item,
+                question: live.question ?? item.question,
+                options: Array.isArray(live.options) && live.options.length > 0 ? live.options : item.options,
+                explanation: live.explanation ?? item.explanation,
+                passage: live.passage ?? item.passage,
+                image_url: live.image_url ?? item.image_url,
+                passage_image_url: live.passage_image_url ?? item.passage_image_url,
+                explanation_image_url: live.explanation_image_url ?? item.explanation_image_url,
+                question_image_urls: live.question_image_urls ?? item.question_image_urls,
+                option_image_urls: live.option_image_urls ?? item.option_image_urls,
+              };
+            });
+          };
+
+          const liveRows = await db.questions.bulkGet(session.questions.map((item) => item.id));
+          const refreshedQuestions = mergeWithLiveRows(session.questions, liveRows);
+          setQuestions(refreshedQuestions);
           setAnswers(session.answers);
           setCurrent(session.current);
           setTimeLeft(session.timeLeft);
@@ -211,6 +237,27 @@ export default function QuizPage() {
           // Resuming a paused test: skip instructions, timer resumes.
           setStarted(true);
           setLoading(false);
+
+          // Non-blocking check for newly updated pack content (e.g. newly added explanation images)
+          void (async () => {
+            try {
+              if (activeConfig.mode === 'pyq' && activeConfig.pyqYear && activeConfig.pyqVariant !== 'custom') {
+                await ensurePaperQuestions({
+                  exam: activeConfig.exam,
+                  pyqYear: activeConfig.pyqYear,
+                  pyqSession: activeConfig.pyqSession,
+                  pyqPaper: activeConfig.pyqPaper,
+                  subject: activeConfig.subject,
+                });
+              } else {
+                await ensureQuestionsForExamSubject(activeConfig.exam, activeConfig.subject);
+              }
+              const updatedRows = await db.questions.bulkGet(session.questions.map((item) => item.id));
+              setQuestions((prev) => mergeWithLiveRows(prev, updatedRows));
+            } catch {
+              // Offline or unchanged — keep cached session questions
+            }
+          })();
           return;
         }
 
@@ -233,12 +280,10 @@ export default function QuizPage() {
       // Custom question set (e.g. from Mistake & Speed Vault or Weak-Topic Drill)
       let qs: Question[] = [];
       if (stateCustomQuestions && stateCustomQuestions.length > 0) {
-        const missingIds = stateCustomQuestions
-          .filter((item) => !item.question || !Array.isArray(item.options) || item.options.length === 0)
-          .map((item) => item.id);
+        const allIds = stateCustomQuestions.map((item) => item.id);
         let hydratedMap = new Map<string, Question>();
-        if (missingIds.length > 0) {
-          const rows = await db.questions.bulkGet(missingIds);
+        if (allIds.length > 0) {
+          const rows = await db.questions.bulkGet(allIds);
           rows.forEach((row) => {
             if (row) hydratedMap.set(row.id, row);
           });
@@ -254,6 +299,8 @@ export default function QuizPage() {
                   explanation: live.explanation ?? item.explanation,
                   passage: live.passage ?? item.passage,
                   image_url: live.image_url ?? item.image_url,
+                  passage_image_url: live.passage_image_url ?? item.passage_image_url,
+                  explanation_image_url: live.explanation_image_url ?? item.explanation_image_url,
                   question_image_urls: live.question_image_urls ?? item.question_image_urls,
                   option_image_urls: live.option_image_urls ?? item.option_image_urls,
                 }
@@ -267,7 +314,24 @@ export default function QuizPage() {
         // Try loading from offline storage first
         const offlineQuiz = await getOfflineQuiz(config!);
         if (offlineQuiz) {
-          qs = offlineQuiz.questions;
+          const liveRows = await db.questions.bulkGet(offlineQuiz.questions.map((item) => item.id));
+          const liveMap = new Map<string, Question>();
+          liveRows.forEach((row) => {
+            if (row) liveMap.set(row.id, row);
+          });
+          qs = offlineQuiz.questions.map((item) => {
+            const live = liveMap.get(item.id);
+            if (!live) return item;
+            return {
+              ...item,
+              explanation: live.explanation ?? item.explanation,
+              passage_image_url: live.passage_image_url ?? item.passage_image_url,
+              explanation_image_url: live.explanation_image_url ?? item.explanation_image_url,
+              image_url: live.image_url ?? item.image_url,
+              question_image_urls: live.question_image_urls ?? item.question_image_urls,
+              option_image_urls: live.option_image_urls ?? item.option_image_urls,
+            };
+          });
           toast.success('Loaded test from offline download.');
         } else {
           qs = await generateQuiz(config!);

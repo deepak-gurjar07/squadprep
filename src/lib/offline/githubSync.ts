@@ -124,7 +124,7 @@ export async function fetchManifest(forceRefresh = false): Promise<CanonicalMani
     }
 
     try {
-      const raw = await fetchJsonWithFallback(urls, forceRefresh ? 'no-store' : 'default');
+      const raw = await fetchJsonWithFallback(urls, forceRefresh ? 'no-store' : 'no-cache');
       const parsed = ManifestSchema.parse(raw);
       cachedManifest = parsed;
       await persistManifestIndex(parsed);
