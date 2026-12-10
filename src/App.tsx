@@ -10,6 +10,7 @@ import { AttemptHistoryProvider } from "@/context/AttemptHistoryProvider";
 import { ExamProvider } from "@/context/ExamContext";
 import Header from "@/components/Header";
 import OfflineBanner from "@/components/OfflineBanner";
+import MigrationBanner from "@/components/MigrationBanner";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ScrollToTop from "@/components/ScrollToTop";
 import Home from "./pages/Home";
@@ -51,6 +52,7 @@ function LayoutWithHeader() {
         <Header />
         <div className="h-14 shrink-0" aria-hidden="true" />
         <OfflineBanner />
+        <MigrationBanner />
         <main className="min-w-0 max-w-full flex-1">
           <Outlet />
         </main>

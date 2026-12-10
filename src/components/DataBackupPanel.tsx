@@ -42,9 +42,10 @@ import {
 
 interface DataBackupPanelProps {
   onRestored?: () => void;
+  highlightImport?: boolean;
 }
 
-export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
+export default function DataBackupPanel({ onRestored, highlightImport = false }: DataBackupPanelProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -162,17 +163,23 @@ export default function DataBackupPanel({ onRestored }: DataBackupPanelProps) {
         </div>
       </div>
 
+      {highlightImport && (
+        <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-foreground leading-relaxed">
+          Moving from the old SquadPrep? Select your exported <span className="font-mono">.json</span> file using <strong>Restore / Merge Backup</strong> below—your test history, bookmarks, folders, and streak will be merged safely.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <Button onClick={handleExport} disabled={exporting} className="gap-2">
+        <Button onClick={handleExport} disabled={exporting} variant={highlightImport ? 'outline' : 'default'} className="gap-2">
           {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
           Save Backup File (.json)
         </Button>
 
         <Button
           type="button"
-          variant="outline"
+          variant={highlightImport ? 'default' : 'outline'}
           onClick={() => fileInputRef.current?.click()}
-          className="gap-2"
+          className={`gap-2 ${highlightImport ? 'bg-cta text-cta-foreground hover:bg-cta/90 ring-2 ring-cta/30' : ''}`}
         >
           <Upload className="w-4 h-4" />
           Restore / Merge Backup

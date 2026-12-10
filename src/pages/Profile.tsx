@@ -78,13 +78,17 @@ export default function ProfilePage() {
   const [stats, setStats] = useState<ProfileStats | null>(null);
 
   const rawTab = searchParams.get('tab');
-  const activeTab: ProfileTab = (PROFILE_TABS as readonly string[]).includes(rawTab ?? '')
-    ? (rawTab as ProfileTab)
-    : 'backup';
+  const highlightImport = searchParams.get('import') === '1';
+  const activeTab: ProfileTab = highlightImport
+    ? 'backup'
+    : (PROFILE_TABS as readonly string[]).includes(rawTab ?? '')
+      ? (rawTab as ProfileTab)
+      : 'backup';
 
   const setActiveTab = (next: string) => {
     const params = new URLSearchParams(searchParams);
     params.set('tab', next);
+    if (next !== 'backup') params.delete('import');
     setSearchParams(params, { replace: true });
   };
 
@@ -265,7 +269,17 @@ export default function ProfilePage() {
 
           {/* ─── TAB 1: BACKUP & DATA ───────────────────────────────────────── */}
           <TabsContent value="backup" className="space-y-6 mt-0">
-            <DataBackupPanel onRestored={refreshStats} />
+            <DataBackupPanel
+              highlightImport={highlightImport}
+              onRestored={() => {
+                refreshStats();
+                if (highlightImport) {
+                  const next = new URLSearchParams(searchParams);
+                  next.delete('import');
+                  setSearchParams(next, { replace: true });
+                }
+              }}
+            />
 
             <div className="border border-destructive/30 bg-destructive/5 rounded-xl p-5">
               <div className="flex items-center gap-2.5 mb-3">
