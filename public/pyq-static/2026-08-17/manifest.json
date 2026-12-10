@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2026-12-10T07:43:39.780Z",
+  "generatedAt": "2026-12-10T07:56:07.516Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
@@ -29,8 +29,8 @@
         "Reasoning": 25
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-2-paper-1.5fdf3abdff2f.json",
-      "sha256": "5fdf3abdff2ff5510c9069dbf7e6df12b124330a60cd2a3e735062f90bf715b2"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-2-paper-1.361a8abb9def.json",
+      "sha256": "361a8abb9def0ccb825d059ee33d0de2248aad8aa8e5e164c536ef2870d7eabd"
     },
     {
       "id": "AFCAT-2026-2-2",
@@ -1725,8 +1725,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.07925a87a75f.json",
-      "sha256": "07925a87a75f9c36b919c242cfc5c478dd36734a597f20e387923a45d598a5b6"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.662c2bf6ca2e.json",
+      "sha256": "662c2bf6ca2ee503b146875380696ef10fce16b9a836cd82504eebce8bd9490a"
     },
     {
       "id": "CDS-elementary-mathematics",
