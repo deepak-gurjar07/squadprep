@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes, Outlet } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -70,6 +71,7 @@ export default function App() {
         <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Loading static PYQ practice…</p>}>
           <StaticPyqPractice />
         </Suspense>
+        <Analytics />
       </ThemeProvider>
     );
   }
@@ -176,6 +178,7 @@ export default function App() {
               </StreakProvider>
             </AuthProvider>
           </BrowserRouter>
+          <Analytics />
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
