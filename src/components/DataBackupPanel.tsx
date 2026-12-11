@@ -39,6 +39,7 @@ import {
   type BackupHealth,
   type StorageHealth,
 } from '@/lib/offline/storageHealth';
+import { isMigrationGuideEnabled, openMigrationGuide } from '@/components/MigrationBanner';
 
 interface DataBackupPanelProps {
   onRestored?: () => void;
@@ -264,6 +265,19 @@ export default function DataBackupPanel({ onRestored, highlightImport = false }:
           )}
         </div>
       </div>
+
+      {isMigrationGuideEnabled() && (
+        <div className="mt-4 pt-3.5 border-t border-border/60 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>Moving your history from the old SquadPrep account?</span>
+          <button
+            type="button"
+            onClick={openMigrationGuide}
+            className="font-medium text-primary hover:underline whitespace-nowrap"
+          >
+            View Migration Guide
+          </button>
+        </div>
+      )}
 
       {/* Preview & Merge Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

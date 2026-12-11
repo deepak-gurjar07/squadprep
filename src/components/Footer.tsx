@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
 import InstallPWAButton from "@/components/InstallPWAButton";
+import { isMigrationGuideEnabled, openMigrationGuide } from "@/components/MigrationBanner";
 
 const SOCIAL_LINKS = [
   {
@@ -68,6 +69,15 @@ const Footer = () => {
             <Link to="/faq" className="hover:text-primary transition-colors">
               FAQ
             </Link>
+            {isMigrationGuideEnabled() && (
+              <button
+                type="button"
+                onClick={openMigrationGuide}
+                className="hover:text-primary transition-colors whitespace-nowrap"
+              >
+                Migration Guide
+              </button>
+            )}
             <Link to="/support" className="inline-flex items-center gap-1 text-cta hover:text-cta/80 transition-colors">
               <Heart className="w-3.5 h-3.5" fill="currentColor" />
               Support

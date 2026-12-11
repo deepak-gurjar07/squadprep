@@ -338,11 +338,11 @@ export default function ResultPage() {
         {flags.support && (
           <div className="mb-6 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-lg border border-cta/20 bg-cta/5 px-4 py-2.5 text-center text-xs text-foreground/80">
             <Heart className="w-3.5 h-3.5 text-cta shrink-0" fill="currentColor" />
-            <span>SquadPrep is free and has no ads.</span>
+            <span>SquadPrep is free, independent, and has no ads.</span>
             <Link to="/support" className="font-semibold text-cta hover:underline">
-              Chip in towards server costs
+              Support adding more PYQs &amp; updates
             </Link>
-            <span>if it is helping your prep.</span>
+            <span>if it&apos;s helping your prep.</span>
           </div>
         )}
 

@@ -13,6 +13,7 @@ import SEO from '@/components/SEO';
 import MasteryTimeline from '@/components/dashboard/MasteryTimeline';
 import SmartInsights from '@/components/dashboard/SmartInsights';
 import TimeEfficiency from '@/components/dashboard/TimeEfficiency';
+import DashboardBackupNote from '@/components/dashboard/DashboardBackupNote';
 import DashboardGoalsStrip from '@/components/goals/DashboardGoalsStrip';
 import { useExam } from '@/context/ExamContext';
 import { useAttemptHistory } from '@/hooks/useAttemptHistory';
@@ -674,6 +675,9 @@ export default function DashboardPage() {
             </TabsContent>
           </Tabs>
         )}
+
+        {/* Subtle permanent reminder to export local backups regularly */}
+        <DashboardBackupNote totalAttempts={allResults.length} />
       </div>
     </div>
   );

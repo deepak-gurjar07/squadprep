@@ -21,13 +21,20 @@ import {
 
 const DISMISS_KEY = 'squadprep_migration_banner_dismissed_v1';
 const DEFAULT_LEGACY_URL = 'https://legacy-squadprep.vercel.app';
+const OPEN_GUIDE_EVENT = 'squadprep:open-migration-guide';
 
-function isBannerEnabledByEnv(): boolean {
+export function isMigrationGuideEnabled(): boolean {
   const raw = import.meta.env.VITE_MIGRATION_BANNER_ENABLED;
   if (typeof raw === 'string' && raw.trim().toLowerCase() === 'false') {
     return false;
   }
   return true;
+}
+
+export function openMigrationGuide(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(OPEN_GUIDE_EVENT));
+  }
 }
 
 function getLegacyExportUrl(): string {
@@ -40,7 +47,7 @@ function getLegacyExportUrl(): string {
 }
 
 export default function MigrationBanner() {
-  const enabled = isBannerEnabledByEnv();
+  const enabled = isMigrationGuideEnabled();
   const legacyUrl = getLegacyExportUrl();
 
   const [dismissed, setDismissed] = useState<boolean>(() => {
@@ -53,7 +60,7 @@ export default function MigrationBanner() {
   });
   const [guideOpen, setGuideOpen] = useState(false);
 
-  // Auto-dismiss once a user successfully restores/imports a backup file
+  // Auto-dismiss top banner once a user restores/imports a backup file
   useEffect(() => {
     const onRestored = () => {
       setDismissed(true);
@@ -63,11 +70,15 @@ export default function MigrationBanner() {
         // ignore storage errors
       }
     };
-    window.addEventListener('squadprep:data-restored', onRestored);
-    return () => window.removeEventListener('squadprep:data-restored', onRestored);
-  }, []);
+    const onOpenGuide = () => setGuideOpen(true);
 
-  if (!enabled || dismissed) return null;
+    window.addEventListener('squadprep:data-restored', onRestored);
+    window.addEventListener(OPEN_GUIDE_EVENT, onOpenGuide);
+    return () => {
+      window.removeEventListener('squadprep:data-restored', onRestored);
+      window.removeEventListener(OPEN_GUIDE_EVENT, onOpenGuide);
+    };
+  }, []);
 
   const handleDismiss = () => {
     setDismissed(true);
@@ -80,73 +91,76 @@ export default function MigrationBanner() {
 
   return (
     <>
-      <div
-        role="region"
-        aria-label="Offline-first transition notice"
-        className="border-b-2 border-amber-400/80 dark:border-amber-500/50 bg-amber-100/95 dark:bg-amber-950/75 text-amber-950 dark:text-amber-50 shadow-sm"
-      >
-        <div className="container mx-auto px-4 py-4 sm:py-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 flex-1 min-w-0">
-              {/* Message block */}
-              <div className="flex items-start gap-3.5 min-w-0">
-                <div className="w-10 h-10 rounded-lg bg-amber-500/20 dark:bg-amber-400/20 border border-amber-600/25 dark:border-amber-400/30 flex items-center justify-center shrink-0 mt-0.5">
-                  <ArrowRightLeft className="w-5 h-5 text-amber-900 dark:text-amber-300" />
+      {enabled && !dismissed && (
+        <div
+          role="region"
+          aria-label="Offline-first transition notice"
+          className="border-b-2 border-amber-400/80 dark:border-amber-500/50 bg-amber-100/95 dark:bg-amber-950/75 text-amber-950 dark:text-amber-50 shadow-sm"
+        >
+          <div className="container mx-auto px-4 py-4 sm:py-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 flex-1 min-w-0">
+                {/* Message block */}
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-10 h-10 rounded-lg bg-amber-500/20 dark:bg-amber-400/20 border border-amber-600/25 dark:border-amber-400/30 flex items-center justify-center shrink-0 mt-0.5">
+                    <ArrowRightLeft className="w-5 h-5 text-amber-900 dark:text-amber-300" />
+                  </div>
+
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-sm sm:text-base font-bold leading-snug text-amber-950 dark:text-amber-50">
+                      Important Update: SquadPrep is now 100% offline-first — no login required
+                    </p>
+                    <p className="text-xs sm:text-sm leading-relaxed text-amber-900/90 dark:text-amber-100/85">
+                      Had an account on the old SquadPrep? Export your test history, bookmarks, and streaks from{' '}
+                      <a
+                        href={legacyUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold underline underline-offset-2 hover:text-amber-950 dark:hover:text-white inline-flex items-center gap-0.5"
+                      >
+                        legacy-squadprep.vercel.app
+                        <ExternalLink className="w-3 h-3 inline shrink-0" />
+                      </a>{' '}
+                      before <strong className="font-semibold text-amber-950 dark:text-white">31 Dec 2026</strong> and import them here in 1 click.
+                    </p>
+                  </div>
                 </div>
 
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm sm:text-base font-bold leading-snug text-amber-950 dark:text-amber-50">
-                    Important Update: SquadPrep is now 100% offline-first — no login required
-                  </p>
-                  <p className="text-xs sm:text-sm leading-relaxed text-amber-900/90 dark:text-amber-100/85">
-                    Had an account on the old SquadPrep? Export your test history, bookmarks, and streaks from{' '}
-                    <a
-                      href={legacyUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold underline underline-offset-2 hover:text-amber-950 dark:hover:text-white inline-flex items-center gap-0.5"
-                    >
-                      legacy-squadprep.vercel.app
-                      <ExternalLink className="w-3 h-3 inline shrink-0" />
-                    </a>{' '}
-                    before <strong className="font-semibold text-amber-950 dark:text-white">31 Dec 2026</strong> and import them here in 1 click.
-                  </p>
+                {/* Action controls */}
+                <div className="flex flex-wrap items-center gap-2.5 pl-13 lg:pl-0 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setGuideOpen(true)}
+                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md text-xs sm:text-sm font-semibold border border-amber-900/25 dark:border-amber-300/30 bg-white/80 dark:bg-amber-900/50 text-amber-950 dark:text-amber-50 hover:bg-white dark:hover:bg-amber-900/80 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    Migration Guide
+                  </button>
+
+                  <Link
+                    to="/profile?tab=backup&import=1"
+                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md text-xs sm:text-sm font-semibold bg-amber-950 text-amber-50 hover:bg-amber-900 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300 shadow-sm transition-colors whitespace-nowrap shrink-0"
+                  >
+                    Import Backup
+                    <ArrowRight className="w-4 h-4 shrink-0" />
+                  </Link>
                 </div>
               </div>
 
-              {/* Action controls */}
-              <div className="flex flex-wrap items-center gap-2.5 pl-13 lg:pl-0 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setGuideOpen(true)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-md text-xs sm:text-sm font-semibold border border-amber-900/25 dark:border-amber-300/30 bg-white/80 dark:bg-amber-900/50 text-amber-950 dark:text-amber-50 hover:bg-white dark:hover:bg-amber-900/80 transition-colors whitespace-nowrap shrink-0"
-                >
-                  <BookOpen className="w-4 h-4 shrink-0" />
-                  Migration Guide
-                </button>
-
-                <Link
-                  to="/profile?tab=backup&import=1"
-                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md text-xs sm:text-sm font-semibold bg-amber-950 text-amber-50 hover:bg-amber-900 dark:bg-amber-400 dark:text-amber-950 dark:hover:bg-amber-300 shadow-sm transition-colors whitespace-nowrap shrink-0"
-                >
-                  Import Backup
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </Link>
-              </div>
+              <button
+                type="button"
+                onClick={handleDismiss}
+                aria-label="Dismiss transition notice"
+                className="p-1.5 rounded-md text-amber-900/75 dark:text-amber-200/75 hover:text-amber-950 dark:hover:text-white hover:bg-amber-950/10 dark:hover:bg-white/10 transition-colors shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={handleDismiss}
-              aria-label="Dismiss transition notice"
-              className="p-1.5 rounded-md text-amber-900/75 dark:text-amber-200/75 hover:text-amber-950 dark:hover:text-white hover:bg-amber-950/10 dark:hover:bg-white/10 transition-colors shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
           </div>
         </div>
-      </div>
+      )}
 
+      {/* Always mounted so Footer, Profile, and Dashboard can reopen the guide even after banner dismissal */}
       <Dialog open={guideOpen} onOpenChange={setGuideOpen}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
