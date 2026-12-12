@@ -13,6 +13,12 @@ export interface RecallQuestion {
   options: string[];
   /** Index into `options` of the correct choice (mirrors Question.correctAnswer). */
   correctAnswer: number;
+  /** Readable text of the correct option for unambiguous AI context. */
+  correctOptionText?: string;
+  /** Whether the user answered wrongly or left the question unattempted. */
+  status?: 'wrong' | 'skipped';
+  /** The exact wrong option text the user picked (when status === 'wrong'). */
+  userSelectedAnswer?: string;
   explanation: string;
   exam?: string;
   subject?: string;
@@ -33,13 +39,30 @@ export interface BuildRecallOptions {
   include?: 'wrong' | 'wrong+skipped';
 }
 
-function buildItem(q: Question): RecallQuestion {
+function buildItem(
+  q: Question,
+  missContext?: { status: 'wrong' | 'skipped'; selectedIndex?: number | null },
+): RecallQuestion {
+  const options = Array.isArray(q.options) ? q.options : [];
   const item: RecallQuestion = {
     question: q.question,
-    options: Array.isArray(q.options) ? q.options : [],
+    options,
     correctAnswer: q.correctAnswer,
     explanation: q.explanation || '',
   };
+  if (options[q.correctAnswer] != null) {
+    item.correctOptionText = options[q.correctAnswer];
+  }
+  if (missContext) {
+    item.status = missContext.status;
+    if (
+      missContext.status === 'wrong' &&
+      missContext.selectedIndex != null &&
+      options[missContext.selectedIndex] != null
+    ) {
+      item.userSelectedAnswer = options[missContext.selectedIndex];
+    }
+  }
   if (q.exam) item.exam = q.exam;
   if (q.subject) item.subject = q.subject;
   if (q.topic) item.topic = q.topic;
@@ -51,7 +74,7 @@ export function buildRecallItemsFromQuestions(questions: Question[]): {
   json: string;
   count: number;
 } {
-  const items = questions.map(buildItem);
+  const items = questions.map((q) => buildItem(q));
   return {
     items,
     json: JSON.stringify(items, null, 2),
@@ -89,7 +112,12 @@ export function buildRecallExport(
 
     if (!(wrong || (include === 'wrong+skipped' && skipped))) continue;
 
-    items.push(buildItem(q));
+    items.push(
+      buildItem(q, {
+        status: wrong ? 'wrong' : 'skipped',
+        selectedIndex: wrong ? a?.selectedAnswer : null,
+      }),
+    );
   }
 
   const json = JSON.stringify(items, null, 2);

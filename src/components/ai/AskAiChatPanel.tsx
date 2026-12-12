@@ -120,6 +120,7 @@ function buildQuestionSystemPrompt(
     'Answer the student’s follow-up doubts strictly using the question context below.',
     'Guidelines:',
     `- ${buildLanguageDirective(language)}`,
+    '- Keep the tone direct, clear, encouraging, and strictly exam-focused.',
     '- Keep explanations crisp, exam-focused, and easy to read on small screens.',
     '- Use LaTeX ($...$ for inline math, $$...$$ for display math) for formulas and calculations.',
     '- Use **bold** for key concepts and concise bullet points or numbered steps when helpful.',
@@ -291,11 +292,12 @@ export default function AskAiChatPanel({
     const baseHistory = overrideBaseHistory ?? messages;
     const hasPriorAssistantTurn = baseHistory.some((m) => m.role === 'assistant');
     const nextHistory: ByokChatMessage[] = [...baseHistory, { role: 'user', content: trimmed }];
+    const outgoingUserContent = appendTurnLanguageHint(trimmed, language, hasPriorAssistantTurn);
     const apiMessages: ByokChatMessage[] = [
       ...baseHistory,
       {
         role: 'user',
-        content: appendTurnLanguageHint(trimmed, language, hasPriorAssistantTurn),
+        content: outgoingUserContent,
       },
     ];
     setMessages(nextHistory);
@@ -473,25 +475,27 @@ export default function AskAiChatPanel({
             </span>
           </button>
 
-          <label
-            className="inline-flex items-center gap-1 shrink-0 rounded-md border border-border/80 bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground hover:border-primary/40 transition-colors"
-            title={`AI reply language: ${languageMeta.label}`}
-          >
-            <Languages className="w-3 h-3 text-primary shrink-0" />
-            <span className="sr-only">Reply language</span>
-            <select
-              value={language}
-              onChange={(e) => handleLanguageChange(e.target.value as AskAiLanguageId)}
-              aria-label="Reply language"
-              className="bg-transparent text-[11px] font-medium text-foreground outline-none cursor-pointer pr-0.5 max-w-[6.75rem]"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <label
+              className="inline-flex items-center gap-1 shrink-0 rounded-md border border-border/80 bg-background/80 px-1.5 py-0.5 text-[11px] text-foreground hover:border-primary/40 transition-colors"
+              title={`AI reply language: ${languageMeta.label}`}
             >
-              {ASK_AI_LANGUAGES.map((opt) => (
-                <option key={opt.id} value={opt.id} className="bg-background text-foreground">
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-          </label>
+              <Languages className="w-3 h-3 text-primary shrink-0" />
+              <span className="sr-only">Reply language</span>
+              <select
+                value={language}
+                onChange={(e) => handleLanguageChange(e.target.value as AskAiLanguageId)}
+                aria-label="Reply language"
+                className="bg-transparent text-[11px] font-medium text-foreground outline-none cursor-pointer pr-0.5 max-w-[5.75rem] sm:max-w-[6.75rem]"
+              >
+                {ASK_AI_LANGUAGES.map((opt) => (
+                  <option key={opt.id} value={opt.id} className="bg-background text-foreground">
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </div>
         {showContext && (
           <div className="px-3.5 sm:px-4 pb-3 pt-2 max-h-44 overflow-y-auto overscroll-contain text-xs space-y-1.5 border-t border-border/50 bg-background/80">

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { DAY, GRADE_KEYS, GRADE_NUM, activeWeights, maturity, projectFSRS } from '@/lib/recall/fsrs';
 import { buildQueue, deckName, scopeCards } from '@/lib/recall/store';
-import { rich } from '@/lib/recall/richtext';
+import { parseAnswerSections, parseQuestionParts, rich } from '@/lib/recall/richtext';
 import type { GradeKey, RecallData } from '@/lib/recall/types';
 import { BADGE, OLIVE_TEXT, RICH_BODY, RICH_NEUTRAL } from './ui';
 import DeckPicker from './DeckPicker';
@@ -185,6 +185,8 @@ export default function StudyTab({
   const m = maturity(card);
   const projections = flipped ? projectFSRS(card, now, data.settings.retention, aw) : null;
   const backTag = `S ${card.S ? card.S.toFixed(1) : '—'}d · D ${card.D ? card.D.toFixed(1) : '—'}`;
+  const qParts = parseQuestionParts(card.question);
+  const aParts = parseAnswerSections(card.answer);
 
   return (
     <div>
@@ -223,10 +225,17 @@ export default function StudyTab({
                 ))}
               </span>
             </div>
-            <div
-              className={cn('my-auto font-heading text-[21px] font-medium leading-[1.35] text-heading sm:text-[23px]', RICH_NEUTRAL)}
-              dangerouslySetInnerHTML={{ __html: rich(card.question) }}
-            />
+            <div className="my-auto">
+              {qParts.context && (
+                <div className={cn('mb-2 text-[11px] font-bold uppercase tracking-[0.14em]', OLIVE_TEXT)}>
+                  {qParts.context}
+                </div>
+              )}
+              <div
+                className={cn('font-heading text-[21px] font-medium leading-[1.35] text-heading sm:text-[23px]', RICH_NEUTRAL)}
+                dangerouslySetInnerHTML={{ __html: rich(qParts.body) }}
+              />
+            </div>
             <div className="mt-auto flex items-center gap-2.5 pt-4">
               <span className={METER_TAG}>{m.label}</span>
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
@@ -247,9 +256,32 @@ export default function StudyTab({
             </div>
             <div
               className="mb-3 font-heading text-base italic leading-snug text-muted-foreground [&_strong]:text-foreground"
-              dangerouslySetInnerHTML={{ __html: rich(card.question) }}
+              dangerouslySetInnerHTML={{ __html: rich(qParts.body) }}
             />
-            <div className={cn('text-[16px] leading-[1.62] text-foreground', RICH_BODY)} dangerouslySetInnerHTML={{ __html: rich(card.answer) }} />
+            <div
+              className={cn('text-[16px] leading-[1.62] text-foreground', RICH_BODY)}
+              dangerouslySetInnerHTML={{ __html: rich(aParts.core) }}
+            />
+            {(aParts.memory || aParts.trap) && (
+              <div className="mt-3.5 space-y-2">
+                {aParts.memory && (
+                  <div className="rounded-lg border border-secondary/30 bg-secondary/10 px-3 py-2 text-[13.5px] leading-relaxed text-foreground">
+                    <span className={cn('mr-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em]', OLIVE_TEXT)}>
+                      Memory
+                    </span>
+                    <span className={RICH_NEUTRAL} dangerouslySetInnerHTML={{ __html: rich(aParts.memory) }} />
+                  </div>
+                )}
+                {aParts.trap && (
+                  <div className="rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[13.5px] leading-relaxed text-foreground">
+                    <span className="mr-1.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-warning">
+                      Trap
+                    </span>
+                    <span className={RICH_NEUTRAL} dangerouslySetInnerHTML={{ __html: rich(aParts.trap) }} />
+                  </div>
+                )}
+              </div>
+            )}
             {card.explanation ? (
               // Reading or toggling the explanation must never flip the card.
               <div className="mt-4 cursor-auto border-t border-dashed border-border pt-3.5" onClick={(e) => e.stopPropagation()}>

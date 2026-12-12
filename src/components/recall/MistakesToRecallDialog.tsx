@@ -42,7 +42,7 @@ import {
   mergeCards,
   persistRecallState,
 } from '@/lib/recall/store';
-import { rich } from '@/lib/recall/richtext';
+import { parseAnswerSections, parseQuestionParts, rich } from '@/lib/recall/richtext';
 import {
   BYOK_CONFIG_EVENT,
   BYOK_PROVIDERS,
@@ -351,7 +351,7 @@ export default function MistakesToRecallDialog({
             Turn Mistakes into Recall Cards
           </DialogTitle>
           <DialogDescription>
-            Recall uses crisp, atomic flashcards (rule + answer + trap) rather than raw MCQs. Convert your mistakes with your own AI key or paste into any free AI chat.
+            Recall builds context-anchored flashcards (context cue + bold answer + Memory hook + personalized Trap) using the exact options you missed.
           </DialogDescription>
         </DialogHeader>
 
@@ -706,7 +706,7 @@ export default function MistakesToRecallDialog({
                         </div>
                         <div>
                           <label className="block text-[11px] font-medium text-muted-foreground mb-1">
-                            Answer (supports **bold** and Trap:)
+                            Answer (supports **bold**, Memory:, and Trap:)
                           </label>
                           <Textarea
                             value={card.answer}
@@ -786,11 +786,40 @@ export default function MistakesToRecallDialog({
                               </button>
                             </div>
                           </div>
-                          <p className="text-sm font-medium text-foreground leading-snug">{card.question}</p>
-                          <div
-                            className="text-xs text-primary/90 bg-primary/5 border border-primary/15 rounded px-2.5 py-1.5 leading-relaxed"
-                            dangerouslySetInnerHTML={{ __html: rich(card.answer) }}
-                          />
+                          {(() => {
+                            const qParts = parseQuestionParts(card.question);
+                            const aParts = parseAnswerSections(card.answer);
+                            return (
+                              <>
+                                {qParts.context && (
+                                  <span className="inline-block text-[10.5px] font-bold uppercase tracking-wider text-secondary dark:text-[hsl(70_40%_52%)]">
+                                    {qParts.context}
+                                  </span>
+                                )}
+                                <p className="text-sm font-medium text-foreground leading-snug">{qParts.body}</p>
+                                <div
+                                  className="text-xs text-primary/90 bg-primary/5 border border-primary/15 rounded px-2.5 py-1.5 leading-relaxed"
+                                  dangerouslySetInnerHTML={{ __html: rich(aParts.core) }}
+                                />
+                                {aParts.memory && (
+                                  <div className="text-xs bg-secondary/10 border border-secondary/25 rounded px-2.5 py-1.5 leading-relaxed text-foreground">
+                                    <span className="font-bold uppercase text-[10px] tracking-wider text-secondary dark:text-[hsl(70_40%_52%)] mr-1.5">
+                                      Memory
+                                    </span>
+                                    <span dangerouslySetInnerHTML={{ __html: rich(aParts.memory) }} />
+                                  </div>
+                                )}
+                                {aParts.trap && (
+                                  <div className="text-xs bg-warning/10 border border-warning/30 rounded px-2.5 py-1.5 leading-relaxed text-foreground">
+                                    <span className="font-bold uppercase text-[10px] tracking-wider text-warning mr-1.5">
+                                      Trap
+                                    </span>
+                                    <span dangerouslySetInnerHTML={{ __html: rich(aParts.trap) }} />
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                           {card.explanation && (
                             <p className="text-xs text-muted-foreground leading-relaxed">{card.explanation}</p>
                           )}

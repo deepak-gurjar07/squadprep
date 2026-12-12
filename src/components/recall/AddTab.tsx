@@ -29,10 +29,10 @@ interface AddTabProps {
 
 const PLACEHOLDER = `[
   {
-    "question": "A clear, self-contained recall prompt.",
-    "answer": "The answer, with **bold** key term.\\nTrap: the mistake to avoid.",
-    "explanation": "A sentence or two on why this is correct.",
-    "category": "Subject > Topic",
+    "question": "[Polity · 1976 Emergency] Which Amendment added the Fundamental Duties?",
+    "answer": "**42nd Amendment (1976)**\\nMemory: 4+2 = 6 -> 197**6**; 4+4 = 8 -> 197**8** (44th).\\nTrap: 44th Amendment (1978) moved Right to Property, not Duties.",
+    "explanation": "Inserted Article 51A under Part IV-A on the Swaran Singh Committee's recommendation.",
+    "category": "Polity > Amendments",
     "difficulty": 3
   }
 ]`;

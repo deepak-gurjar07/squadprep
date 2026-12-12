@@ -93,9 +93,24 @@ export default function SolutionsPage() {
   const stateResult = (location.state as { result?: QuizResult } | null)?.result;
   const [result, setResult] = useState<QuizResult | null>(stateResult ?? null);
   const [loading, setLoading] = useState(!stateResult);
-  const bookmarkQuestionIds = useMemo(
-    () => result?.questions.map(question => question.id) || [],
+  const [rehydrating, setRehydrating] = useState(() =>
+    Boolean(
+      stateResult &&
+        Array.isArray(stateResult.questions) &&
+        stateResult.questions.some((item) => !item || !Array.isArray(item.options)),
+    ),
+  );
+  const questions = useMemo(
+    () => (Array.isArray(result?.questions) ? result.questions : []),
     [result],
+  );
+  const answers = useMemo(
+    () => (Array.isArray(result?.answers) ? result.answers : []),
+    [result],
+  );
+  const bookmarkQuestionIds = useMemo(
+    () => questions.map(question => question.id),
+    [questions],
   );
   const bookmarkExam = result?.config?.exam ?? 'CDS';
   const bookmarkSource = result
@@ -144,24 +159,36 @@ export default function SolutionsPage() {
     if (!result || refreshedFor.current === result.id) return;
     refreshedFor.current = result.id;
     let cancelled = false;
+    const isSlimmed = questions.some((item) => !item || !Array.isArray(item.options));
+    if (isSlimmed) setRehydrating(true);
     (async () => {
-      const fresh = await refreshResultContent(result);
-      // Identity comparison: refreshResultContent returns the same object when
-      // nothing changed, so this skips a pointless re-render.
-      if (!cancelled && fresh && fresh !== result) setResult(fresh);
+      try {
+        let base: QuizResult = result;
+        if (isSlimmed && resultId) {
+          const fullStored = await getResultByIdAsync(resultId, user?.id);
+          if (fullStored && Array.isArray(fullStored.questions) && fullStored.questions.length > 0) {
+            base = fullStored;
+          }
+        }
+        const fresh = await refreshResultContent(base);
+        const resolved = fresh ?? base;
+        if (!cancelled && resolved !== result) setResult(resolved);
+      } finally {
+        if (!cancelled) setRehydrating(false);
+      }
     })();
     return () => { cancelled = true; };
-  }, [result]);
+  }, [result, questions, resultId, user?.id]);
 
   // Per-question outcome, computed once per result.
   const statuses = useMemo<Status[]>(() => {
-    if (!result) return [];
-    return result.questions.map((q, i) => {
-      const sel = result.answers[i]?.selectedAnswer ?? null;
+    if (questions.length === 0) return [];
+    return questions.map((q, i) => {
+      const sel = answers[i]?.selectedAnswer ?? null;
       if (sel === null) return 'unattempted';
-      return sel === q.correctAnswer ? 'correct' : 'incorrect';
+      return sel === q?.correctAnswer ? 'correct' : 'incorrect';
     });
-  }, [result]);
+  }, [questions, answers]);
 
   const counts = useMemo(() => ({
     all: statuses.length,
@@ -180,15 +207,15 @@ export default function SolutionsPage() {
   // per-question links (?q=12 is 1-based, matching the visible numbering).
   useEffect(() => {
     const raw = searchParams.get('q');
-    if (raw === null || !result) return;
+    if (raw === null || questions.length === 0) return;
     const n = parseInt(raw, 10);
-    if (Number.isFinite(n) && n >= 1 && n <= result.questions.length) setCurrent(n - 1);
+    if (Number.isFinite(n) && n >= 1 && n <= questions.length) setCurrent(n - 1);
     // Consume it so later palette clicks aren't yanked back to this question.
     const next = new URLSearchParams(searchParams);
     next.delete('q');
     setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result]);
+  }, [questions.length]);
 
   // Keep `current` inside the active filter. When the filter excludes it, snap
   // to the nearest following match (or the last one) rather than jumping home,
@@ -224,14 +251,14 @@ export default function SolutionsPage() {
 
   // Quietly preload and decode diagrams for the next 2 filtered solutions
   useEffect(() => {
-    if (!result || result.questions.length === 0 || posInFilter < 0) return;
+    if (questions.length === 0 || posInFilter < 0) return;
     const upcoming = visibleIdx
       .slice(posInFilter + 1, posInFilter + 3)
-      .map((idx) => result.questions[idx]);
+      .map((idx) => questions[idx]);
     return preloadQuestionsDiagrams(upcoming, { includeExplanation: true });
-  }, [result, visibleIdx, posInFilter]);
+  }, [questions, visibleIdx, posInFilter]);
 
-  if (loading) {
+  if (loading || rehydrating) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -239,7 +266,7 @@ export default function SolutionsPage() {
     );
   }
 
-  if (!result || result.questions.length === 0) {
+  if (!result || questions.length === 0) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center px-4">
         <div className="text-center">
@@ -250,13 +277,19 @@ export default function SolutionsPage() {
     );
   }
 
-  const q = result.questions[current];
-  const a = result.answers[current];
-  const status = statuses[current];
+  const safeCurrent = Math.min(Math.max(0, current), questions.length - 1);
+  const q = questions[safeCurrent];
+  const a = answers[safeCurrent];
+  const status = statuses[safeCurrent] ?? 'unattempted';
   const selected = a?.selectedAnswer ?? null;
   const timeTaken = a?.timeTaken || 0;
-  const hasTimeData = result.answers.some(x => (x.timeTaken || 0) > 0);
+  const hasTimeData = answers.some(x => (x?.timeTaken || 0) > 0);
   const fontSizeRem = QUIZ_FONT_SIZES[fontSizeIdx];
+  const safeOptions = Array.isArray(q?.options) ? q.options : [];
+  const optionCount = Math.max(
+    safeOptions.length,
+    Array.isArray(q?.option_image_urls) ? q.option_image_urls.length : 0,
+  );
 
   const exam = result.config?.exam ?? 'CDS';
   const sectionLabel = `${exam} ${result.config?.mode === 'pyq' ? 'PYQ' : 'Mock'}`;
@@ -502,7 +535,7 @@ export default function SolutionsPage() {
                   </div>
                 );
               })()}
-              <LatexRenderer content={q.question} className="text-foreground leading-relaxed" />
+              <LatexRenderer content={q.question || ''} className="text-foreground leading-relaxed" />
               {getStemImageUrls(q).map((url, i) => (
                 <img
                   key={i}
@@ -520,7 +553,8 @@ export default function SolutionsPage() {
                 up with the outcome: correct answer always green; the
                 candidate's wrong pick red. */}
             <div className="mt-5 space-y-1" style={{ fontSize: fontSizeRem }}>
-              {q.options.map((opt, i) => {
+              {Array.from({ length: optionCount }).map((_, i) => {
+                const opt = safeOptions[i] ?? '';
                 const optImg = getOptionImageUrl(q, i);
                 const isCorrect = i === q.correctAnswer;
                 const isChosen = i === selected;
