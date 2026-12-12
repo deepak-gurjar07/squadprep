@@ -9,6 +9,8 @@ import LatexRenderer from '@/components/LatexRenderer';
 import ReportModal from '@/components/ReportModal';
 import ExamInstructions from '@/components/ExamInstructions';
 import BookmarkButton from '@/components/BookmarkButton';
+import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
+import AskAiChatPanel from '@/components/ai/AskAiChatPanel';
 import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
 import { useAuth } from '@/context/AuthContext';
 import { useStreak } from '@/hooks/useStreak';
@@ -119,14 +121,20 @@ export default function QuizPage() {
   // Palette (question panel) collapsed by default; the candidate opens it via
   // the edge tab. On desktop it pushes the question area (doesn't overlay).
   const [showQuestionPanel, setShowQuestionPanel] = useState(false);
+  const [showAiPanel, setShowAiPanel] = useState(false);
   const [visited, setVisited] = useState<Set<number>>(new Set([0]));
   const [checkedQuestions, setCheckedQuestions] = useState<Set<number>>(new Set());
   const [fontSizeIdx, setFontSizeIdx] = useState<number>(loadQuizFontIdx);
   const [passageExpanded, setPassageExpanded] = useState(false);
   const [showShortcutHint, setShowShortcutHint] = useState(false);
   useEffect(() => { saveQuizFontIdx(fontSizeIdx); }, [fontSizeIdx]);
-  // Reset passage expansion when navigating between questions.
-  useEffect(() => { setPassageExpanded(false); }, [current]);
+  // Reset passage expansion and close AI sidebar if moving to an unchecked question.
+  useEffect(() => {
+    setPassageExpanded(false);
+    if (!checkedQuestions.has(current)) {
+      setShowAiPanel(false);
+    }
+  }, [current, checkedQuestions]);
   const fontSizeRem = QUIZ_FONT_SIZES[fontSizeIdx];
   const timeSpentRef = useRef<number>(Date.now());
   const exitingRef = useRef(false);
@@ -608,7 +616,7 @@ export default function QuizPage() {
   // ── Keyboard Shortcuts ──────────────────────────────────────────────────
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
     // Skip if any dialog is open, quiz is done, or still loading
-    if (submitted || loading || showConfirm || showExitConfirm || showReport) return;
+    if (submitted || loading || showConfirm || showExitConfirm || showReport || document.querySelector('[role="dialog"]')) return;
     // Skip if user is typing in an input/textarea
     const tag = (e.target as HTMLElement)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -935,10 +943,10 @@ export default function QuizPage() {
                 </div>
               );
             })()}
-            {!showQuestionPanel && (
+            {!showQuestionPanel && !showAiPanel && (
               <button
                 type="button"
-                onClick={() => setShowQuestionPanel(true)}
+                onClick={() => { setShowAiPanel(false); setShowQuestionPanel(true); }}
                 title="Show question palette"
                 aria-label="Show question palette"
                 className="inline-flex lg:hidden h-8 w-8 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -1207,7 +1215,19 @@ export default function QuizPage() {
                 </div>
 
                 <div className="mt-4">
-                  <h3 className="mb-2 text-sm font-semibold text-foreground">Explanation</h3>
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-foreground">Explanation</h3>
+                    <AskAiQuestionButton
+                      question={{ ...q, exam: q.exam || config.exam }}
+                      selectedAnswer={a.selectedAnswer}
+                      questionNumber={current + 1}
+                      isChatOpen={showAiPanel}
+                      onOpenChat={() => {
+                        setShowQuestionPanel(false);
+                        setShowAiPanel(v => !v);
+                      }}
+                    />
+                  </div>
                   {q.explanation_image_url && (
                     <img
                       src={getTransformedImageUrl(q.explanation_image_url, 800)}
@@ -1318,11 +1338,11 @@ export default function QuizPage() {
           )}
         </div>
 
-        {/* Opener tab — shown only when the palette is CLOSED, flush to the
+        {/* Opener tab — shown only when the right sidebar is CLOSED, flush to the
             right edge of the quiz area. Clicking it reveals the palette. */}
-        {!showQuestionPanel && (
+        {!showQuestionPanel && !showAiPanel && (
           <button
-            onClick={() => setShowQuestionPanel(true)}
+            onClick={() => { setShowAiPanel(false); setShowQuestionPanel(true); }}
             title="Show question palette"
             className="absolute top-1/2 right-0 -translate-y-1/2 z-30 hidden h-14 w-6 items-center justify-center rounded-l-md bg-foreground text-background shadow-md lg:flex"
           >
@@ -1420,6 +1440,38 @@ export default function QuizPage() {
                   </Button>
                 </div>
               ) : null}
+            </aside>
+          </>
+        )}
+
+        {/* Ask AI sidebar — Learn Mode only (after checking the question),
+            bottom sheet on mobile, right drawer on tablet, docked sidebar on desktop. */}
+        {showAiPanel && isLearnMode && isCurrentChecked && (
+          <>
+            <div
+              className="lg:hidden fixed inset-0 bg-foreground/25 backdrop-blur-[2px] z-20"
+              onClick={() => setShowAiPanel(false)}
+            />
+            <aside className="fixed inset-x-0 bottom-0 h-[82dvh] max-h-[86dvh] rounded-t-2xl border-t border-border shadow-2xl z-30 bg-card flex flex-col min-h-0 overflow-hidden md:overflow-visible md:inset-y-0 md:left-auto md:right-0 md:h-auto md:max-h-none md:w-[26rem] md:max-w-[88vw] md:rounded-none md:border-t-0 md:border-l lg:relative lg:inset-auto lg:z-20 lg:w-[24rem] xl:w-[27rem] 2xl:w-[29rem] lg:shadow-none shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowAiPanel(false)}
+                title="Hide Ask AI sidebar"
+                className="hidden md:flex absolute top-1/2 -left-6 -translate-y-1/2 z-30 w-6 h-14 rounded-l-md bg-foreground text-background items-center justify-center shadow-md"
+              >
+                <ChevronsRight className="w-4 h-4" />
+              </button>
+              <AskAiChatPanel
+                question={{ ...q, exam: q.exam || config.exam }}
+                selectedAnswer={a.selectedAnswer}
+                questionNumber={current + 1}
+                onClose={() => setShowAiPanel(false)}
+                onSwitchToPalette={() => {
+                  setShowAiPanel(false);
+                  setShowQuestionPanel(true);
+                }}
+                mobileBottomSheet
+              />
             </aside>
           </>
         )}

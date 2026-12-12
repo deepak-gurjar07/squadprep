@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import LatexRenderer from '@/components/LatexRenderer';
 import SEO from '@/components/SEO';
+import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import { CheckCircle, XCircle, ChevronRight, Loader2, BookOpen, Pencil } from 'lucide-react';
 import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
 import {
@@ -395,9 +396,27 @@ export default function QuestionDetail() {
             </div>
 
             <section className="bg-muted p-4 rounded-md mb-6">
-              <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wider">
-                Explanation
-              </p>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Explanation
+                </p>
+                <AskAiQuestionButton
+                  question={{
+                    id: row.id,
+                    questionCode: row.question_code,
+                    exam: row.exam,
+                    subject: row.subject,
+                    topic: row.topic,
+                    subtopic: row.subtopic,
+                    passage: row.passage,
+                    question: row.question,
+                    options: row.options,
+                    correctAnswer: row.correct_answer,
+                    explanation: row.explanation,
+                  }}
+                  selectedAnswer={selected}
+                />
+              </div>
               {row.explanation_image_url && (
                 <img
                   src={getTransformedImageUrl(row.explanation_image_url, 800)}
@@ -408,9 +427,11 @@ export default function QuestionDetail() {
                   className="max-w-full lg:max-w-2xl rounded-md border border-border mb-3 bg-white p-1"
                 />
               )}
-              {row.explanation && (
+              {row.explanation ? (
                 <LatexRenderer content={row.explanation} className="text-sm text-foreground leading-relaxed" />
-              )}
+              ) : !row.explanation_image_url ? (
+                <p className="text-sm italic text-muted-foreground">No explanation available for this question yet.</p>
+              ) : null}
             </section>
 
             <div className="flex flex-wrap gap-3 mb-8">

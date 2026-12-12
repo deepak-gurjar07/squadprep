@@ -214,7 +214,7 @@ async function persistManifestIndex(manifest: CanonicalManifest): Promise<void> 
 
 export async function syncSubjectPack(
   subjectPack: CanonicalManifestSubject,
-  options?: { force?: boolean },
+  options?: { force?: boolean; waitForImages?: boolean },
 ): Promise<{ synced: boolean; count: number; imagesCached: number; imagesTotal: number }> {
   const packId = `subject:${subjectPack.id}`;
   const existing = await db.packs.get(packId);
@@ -276,7 +276,12 @@ export async function syncSubjectPack(
   });
 
   void requestPersistentStorage();
-  const imgResult = await precacheImagesNonBlocking(rows);
+  let imgResult = { cached: 0, total: 0 };
+  if (options?.waitForImages === false) {
+    void precacheQuestionImages(rows).catch(() => undefined);
+  } else {
+    imgResult = await precacheImagesNonBlocking(rows);
+  }
 
   window.dispatchEvent(new CustomEvent('squadprep:packs-updated'));
   return {
@@ -420,28 +425,51 @@ export async function deleteCachedPack(packId: string): Promise<void> {
   window.dispatchEvent(new CustomEvent('squadprep:packs-updated'));
 }
 
-export async function ensureQuestionsForExamSubject(
+/**
+ * Ensures the IndexedDB question packs for `(exam, subject)` are downloaded
+ * and up to date WITHOUT loading thousands of rows into JS memory.
+ * Falls back to syncing all subjects for the exam if `subject` doesn't match a
+ * manifest subject name (e.g., NDA GAT sub-subjects or legacy labels).
+ */
+export async function warmPacksForExamSubject(
   exam: ExamType,
   subject?: string,
-): Promise<StoredQuestion[]> {
+): Promise<boolean> {
   const manifest = await fetchManifest(false);
-  const matchingSubjects = manifest.subjects.filter((s) => {
-    if (s.exam !== exam) return false;
-    if (!subject || subject === 'Full') return true;
-    return s.subject.toLowerCase() === subject.toLowerCase();
-  });
+  const examSubjects = manifest.subjects.filter((s) => s.exam === exam);
+  if (examSubjects.length === 0) return false;
 
+  let matchingSubjects = examSubjects;
+  if (subject && subject !== 'Full') {
+    const lower = subject.toLowerCase();
+    const exact = examSubjects.filter((s) => s.subject.toLowerCase() === lower);
+    if (exact.length > 0) {
+      matchingSubjects = exact;
+    }
+  }
+
+  let downloadedAny = false;
   for (const s of matchingSubjects) {
     const packId = `subject:${s.id}`;
     const existing = await db.packs.get(packId);
     if (!existing || existing.sha256 !== s.sha256) {
       try {
-        await syncSubjectPack(s);
+        const res = await syncSubjectPack(s, { waitForImages: false });
+        if (res.synced) downloadedAny = true;
       } catch {
         // Offline: proceed with whatever is already cached
       }
     }
   }
+
+  return downloadedAny;
+}
+
+export async function ensureQuestionsForExamSubject(
+  exam: ExamType,
+  subject?: string,
+): Promise<StoredQuestion[]> {
+  await warmPacksForExamSubject(exam, subject);
 
   let rows = await db.questions.where('exam').equals(exam).toArray();
   if (subject && subject !== 'Full') {

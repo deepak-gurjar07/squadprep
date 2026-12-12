@@ -22,17 +22,24 @@ import {
 import SEO from '@/components/SEO';
 import LatexRenderer from '@/components/LatexRenderer';
 import MistakesToRecallDialog from '@/components/recall/MistakesToRecallDialog';
+import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import { BookmarksVaultPanel } from '@/pages/Bookmarks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
 import { useAttemptHistory } from '@/hooks/useAttemptHistory';
 import { getUserBookmarks } from '@/lib/bookmark-utils';
-import { getStemImageUrls, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
+import {
+  getOptionImageUrl,
+  getStemImageUrls,
+  getTransformedImageUrl,
+  onTransformError,
+} from '@/lib/question-images';
 import {
   buildMistakeVault,
   filterMistakeVault,
   formatDurationShort,
+  getCachedHydratedVault,
   getVaultCounts,
   hydrateVaultItems,
   isQuestionHydrated,
@@ -123,10 +130,14 @@ export default function MistakesPage() {
   };
 
   // Build deduplicated vault across all local attempts, then rehydrate slimmed
-  // question snapshots from Dexie so full stems, options, and explanations load.
+  // question snapshots from in-memory cache + Dexie so repeat visits are instant.
   const rawVaultItems = useMemo(() => buildMistakeVault(results), [results]);
-  const [allVaultItems, setAllVaultItems] = useState<VaultItem[]>([]);
-  const [hydrating, setHydrating] = useState(false);
+  const [allVaultItems, setAllVaultItems] = useState<VaultItem[]>(
+    () => getCachedHydratedVault(rawVaultItems) ?? [],
+  );
+  const [hydrating, setHydrating] = useState<boolean>(
+    () => rawVaultItems.length > 0 && getCachedHydratedVault(rawVaultItems) === null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -135,6 +146,14 @@ export default function MistakesPage() {
       setHydrating(false);
       return;
     }
+
+    const cached = getCachedHydratedVault(rawVaultItems);
+    if (cached) {
+      setAllVaultItems(cached);
+      setHydrating(false);
+      return;
+    }
+
     setHydrating(true);
     hydrateVaultItems(rawVaultItems)
       .then((hydrated) => {
@@ -804,8 +823,34 @@ function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: Vault
         </div>
 
         {/* Question stem */}
-        <div className="text-sm text-foreground leading-relaxed">
-          <LatexRenderer content={q.question || ''} />
+        <div className="text-sm text-foreground leading-relaxed space-y-2">
+          {q.question && q.question.trim().length > 0 ? (
+            <LatexRenderer content={q.question} />
+          ) : stemImages.length === 0 ? (
+            <p className="text-xs italic text-muted-foreground">
+              Full question text isn&apos;t cached locally for this attempt yet.{' '}
+              <Link to="/offline-exams" className="text-primary not-italic font-medium hover:underline">
+                Sync packs in Offline Library
+              </Link>{' '}
+              to load it.
+            </p>
+          ) : null}
+
+          {!expanded && stemImages.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-0.5">
+              {stemImages.map((src, i) => (
+                <img
+                  key={i}
+                  src={getTransformedImageUrl(src, 800)}
+                  onError={onTransformError}
+                  alt={`Question figure ${i + 1}`}
+                  loading="lazy"
+                  decoding="async"
+                  className="max-h-44 rounded-md border border-border bg-white object-contain"
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Expand footer */}
@@ -836,6 +881,17 @@ function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: Vault
       {/* Expanded Options & Worked Explanation */}
       {expanded && (
         <div className="border-t border-border bg-muted/20 p-4 space-y-3">
+          {q.passage_image_url && (
+            <img
+              src={getTransformedImageUrl(q.passage_image_url, 800)}
+              onError={onTransformError}
+              alt="Passage diagram"
+              loading="lazy"
+              decoding="async"
+              className="max-h-56 rounded-md border border-border bg-white object-contain"
+            />
+          )}
+
           {q.passage && (
             <div className="rounded-lg border border-border bg-background p-3 text-xs text-muted-foreground leading-relaxed">
               <p className="font-semibold text-foreground mb-1">Passage</p>
@@ -851,63 +907,92 @@ function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: Vault
                   src={getTransformedImageUrl(src, 800)}
                   onError={onTransformError}
                   alt={`Question figure ${i + 1}`}
+                  loading="lazy"
+                  decoding="async"
                   className="max-h-56 rounded-md border border-border bg-white object-contain"
                 />
               ))}
             </div>
           )}
 
-          <div className="space-y-1.5">
-            {(Array.isArray(q.options) ? q.options : []).map((opt, idx) => {
-              const isCorrect = idx === q.correctAnswer;
-              const wasPickedWrong =
-                item.lastOutcome === 'wrong' && item.lastSelectedAnswer === idx && !isCorrect;
-              return (
-                <div
-                  key={idx}
-                  className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs ${
-                    isCorrect
-                      ? 'border-success/40 bg-success/10 text-foreground font-medium'
-                      : wasPickedWrong
-                        ? 'border-destructive/40 bg-destructive/10 text-foreground'
-                        : 'border-border bg-background text-muted-foreground'
-                  }`}
-                >
-                  <span className="font-bold shrink-0">{OPTION_LETTERS[idx] || idx + 1}.</span>
-                  <div className="flex-1 min-w-0">
-                    <LatexRenderer content={opt || ''} />
-                  </div>
-                  {isCorrect && (
-                    <span className="text-[10px] font-semibold text-success shrink-0">Correct</span>
-                  )}
-                  {wasPickedWrong && (
-                    <span className="text-[10px] font-semibold text-destructive shrink-0">Your pick</span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          {(() => {
+            const optionCount = Math.max(
+              Array.isArray(q.options) ? q.options.length : 0,
+              Array.isArray(q.option_image_urls) ? q.option_image_urls.length : 0,
+            );
+            if (optionCount === 0) return null;
+            return (
+              <div className="space-y-1.5">
+                {Array.from({ length: optionCount }).map((_, idx) => {
+                  const opt = Array.isArray(q.options) ? q.options[idx] : '';
+                  const optImg = getOptionImageUrl(q, idx);
+                  const isCorrect = idx === q.correctAnswer;
+                  const wasPickedWrong =
+                    item.lastOutcome === 'wrong' && item.lastSelectedAnswer === idx && !isCorrect;
+                  return (
+                    <div
+                      key={idx}
+                      className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs ${
+                        isCorrect
+                          ? 'border-success/40 bg-success/10 text-foreground font-medium'
+                          : wasPickedWrong
+                            ? 'border-destructive/40 bg-destructive/10 text-foreground'
+                            : 'border-border bg-background text-muted-foreground'
+                      }`}
+                    >
+                      <span className="font-bold shrink-0">{OPTION_LETTERS[idx] || idx + 1}.</span>
+                      <div className="flex-1 min-w-0 space-y-1.5">
+                        {optImg && (
+                          <img
+                            src={getTransformedImageUrl(optImg, 600)}
+                            onError={onTransformError}
+                            alt={`Option ${OPTION_LETTERS[idx] || idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="max-h-28 max-w-full rounded border border-border bg-white p-0.5 object-contain"
+                          />
+                        )}
+                        {opt && opt.trim().length > 0 && <LatexRenderer content={opt} />}
+                      </div>
+                      {isCorrect && (
+                        <span className="text-[10px] font-semibold text-success shrink-0">Correct</span>
+                      )}
+                      {wasPickedWrong && (
+                        <span className="text-[10px] font-semibold text-destructive shrink-0">Your pick</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
 
-          {(q.explanation || q.explanation_image_url) && (
-            <div className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed">
-              <p className="font-semibold text-foreground mb-1">Explanation</p>
-              {q.explanation_image_url && (
-                <img
-                  src={getTransformedImageUrl(q.explanation_image_url, 800)}
-                  onError={onTransformError}
-                  alt="Explanation diagram"
-                  loading="lazy"
-                  decoding="async"
-                  className="mb-2 max-w-full rounded-md border border-border bg-white p-1"
-                />
-              )}
-              {q.explanation && (
-                <div className="text-muted-foreground">
-                  <LatexRenderer content={q.explanation} />
-                </div>
-              )}
+          <div className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <p className="font-semibold text-foreground">Explanation</p>
+              <AskAiQuestionButton
+                question={q}
+                selectedAnswer={item.lastSelectedAnswer ?? null}
+              />
             </div>
-          )}
+            {q.explanation_image_url && (
+              <img
+                src={getTransformedImageUrl(q.explanation_image_url, 800)}
+                onError={onTransformError}
+                alt="Explanation diagram"
+                loading="lazy"
+                decoding="async"
+                className="mb-2 max-w-full rounded-md border border-border bg-white p-1"
+              />
+            )}
+            {q.explanation ? (
+              <div className="text-muted-foreground">
+                <LatexRenderer content={q.explanation} />
+              </div>
+            ) : !q.explanation_image_url ? (
+              <p className="italic text-muted-foreground">No explanation available for this question yet.</p>
+            ) : null}
+          </div>
         </div>
       )}
     </div>

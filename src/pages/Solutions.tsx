@@ -11,6 +11,8 @@ import { useTheme } from '@/context/ThemeContext';
 import LatexRenderer from '@/components/LatexRenderer';
 import ReportModal from '@/components/ReportModal';
 import BookmarkButton from '@/components/BookmarkButton';
+import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
+import AskAiChatPanel from '@/components/ai/AskAiChatPanel';
 import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
 import { getResultByIdAsync } from '@/lib/quiz-utils';
 import { refreshResultContent } from '@/lib/refresh-result-content';
@@ -102,7 +104,7 @@ export default function SolutionsPage() {
   const questionBookmarks = useQuestionBookmarks(user?.id, bookmarkSource, bookmarkQuestionIds);
 
   const [current, setCurrent] = useState(0);
-  const [showQuestionPanel, setShowQuestionPanel] = useState(false);
+  const [rightPanel, setRightPanel] = useState<'none' | 'palette' | 'ai'>('none');
   const [reportingQuestion, setReportingQuestion] = useState<Question | null>(null);
   const [passageExpanded, setPassageExpanded] = useState(false);
   const [showExplanation, setShowExplanation] = useState(true);
@@ -209,7 +211,7 @@ export default function SolutionsPage() {
   // answers are locked here.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (reportingQuestion) return;
+      if (reportingQuestion || document.querySelector('[role="dialog"]')) return;
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'ArrowRight') { e.preventDefault(); goNext(); }
@@ -566,16 +568,26 @@ export default function SolutionsPage() {
             {/* Explanation — collapsible so the question can be re-attempted
                 mentally before the answer is read. */}
             <div className="mt-6 mb-2 border border-border rounded-md overflow-hidden">
-              <button
-                onClick={() => setShowExplanation(v => !v)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 bg-muted/60 hover:bg-muted transition-colors text-left"
-              >
-                <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Lightbulb className="w-4 h-4 text-primary" />
-                  Explanation
-                </span>
-                <span className="text-xs text-muted-foreground">{showExplanation ? 'Hide' : 'Show'}</span>
-              </button>
+              <div className="flex items-center justify-between gap-2 px-3 py-2 bg-muted/60">
+                <button
+                  type="button"
+                  onClick={() => setShowExplanation(v => !v)}
+                  className="flex-1 min-w-0 flex items-center justify-between gap-2 text-left hover:opacity-80 transition-opacity"
+                >
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Lightbulb className="w-4 h-4 text-primary shrink-0" />
+                    Explanation
+                  </span>
+                  <span className="text-xs text-muted-foreground">{showExplanation ? 'Hide' : 'Show'}</span>
+                </button>
+                <AskAiQuestionButton
+                  question={{ ...q, exam: q.exam || exam }}
+                  selectedAnswer={selected}
+                  questionNumber={current + 1}
+                  isChatOpen={rightPanel === 'ai'}
+                  onOpenChat={() => setRightPanel(p => (p === 'ai' ? 'none' : 'ai'))}
+                />
+              </div>
               {showExplanation && (
                 <div className="p-3 flex flex-col gap-3" style={{ fontSize: fontSizeRem }}>
                   {q.explanation_image_url && (
@@ -614,10 +626,10 @@ export default function SolutionsPage() {
           </div>
         </div>
 
-        {/* Opener tab — shown only when the palette is CLOSED. */}
-        {!showQuestionPanel && (
+        {/* Opener tab — shown only when the right sidebar is CLOSED. */}
+        {rightPanel === 'none' && (
           <button
-            onClick={() => setShowQuestionPanel(true)}
+            onClick={() => setRightPanel('palette')}
             title="Show question palette"
             className="absolute top-1/2 right-0 -translate-y-1/2 z-30 w-6 h-14 rounded-l-md bg-foreground text-background flex items-center justify-center shadow-md"
           >
@@ -627,15 +639,15 @@ export default function SolutionsPage() {
 
         {/* Palette sidebar — same behaviour as the exam console (pushes on
             desktop, overlays on mobile), but colour-coded by outcome. */}
-        {showQuestionPanel && (
+        {rightPanel === 'palette' && (
           <>
             <div
               className="lg:hidden fixed inset-0 bg-foreground/30 z-20"
-              onClick={() => setShowQuestionPanel(false)}
+              onClick={() => setRightPanel('none')}
             />
             <aside className="fixed lg:relative inset-y-0 right-0 z-20 w-[18rem] sm:w-[19rem] shrink-0 bg-card border-l border-border flex flex-col min-h-0">
               <button
-                onClick={() => setShowQuestionPanel(false)}
+                onClick={() => setRightPanel('none')}
                 title="Hide question palette"
                 className="absolute top-1/2 -left-6 -translate-y-1/2 z-30 w-6 h-14 rounded-l-md bg-foreground text-background flex items-center justify-center shadow-md"
               >
@@ -693,7 +705,7 @@ export default function SolutionsPage() {
                     {visibleIdx.map(i => (
                       <button
                         key={i}
-                        onClick={() => { setCurrent(i); if (window.innerWidth < 1024) setShowQuestionPanel(false); }}
+                        onClick={() => { setCurrent(i); if (window.innerWidth < 1024) setRightPanel('none'); }}
                         title={`Question ${i + 1} — ${statuses[i]}`}
                         className={`relative h-9 w-full text-xs font-semibold flex items-center justify-center transition-all ${statusShape(statuses[i])} ${i === current ? 'ring-2 ring-primary ring-offset-1 ring-offset-card' : ''}`}
                       >
@@ -710,6 +722,35 @@ export default function SolutionsPage() {
                   Back to Result
                 </Button>
               </div>
+            </aside>
+          </>
+        )}
+
+        {/* Ask AI sidebar — bottom sheet on mobile, slide-over drawer on tablet,
+            and docked right-hand sidebar (matching Question Palette) on desktop. */}
+        {rightPanel === 'ai' && (
+          <>
+            <div
+              className="lg:hidden fixed inset-0 bg-foreground/25 backdrop-blur-[2px] z-20"
+              onClick={() => setRightPanel('none')}
+            />
+            <aside className="fixed inset-x-0 bottom-0 h-[82dvh] max-h-[86dvh] rounded-t-2xl border-t border-border shadow-2xl z-30 bg-card flex flex-col min-h-0 overflow-hidden md:overflow-visible md:inset-y-0 md:left-auto md:right-0 md:h-auto md:max-h-none md:w-[26rem] md:max-w-[88vw] md:rounded-none md:border-t-0 md:border-l lg:relative lg:inset-auto lg:z-20 lg:w-[24rem] xl:w-[27rem] 2xl:w-[29rem] lg:shadow-none shrink-0">
+              <button
+                type="button"
+                onClick={() => setRightPanel('none')}
+                title="Hide Ask AI sidebar"
+                className="hidden md:flex absolute top-1/2 -left-6 -translate-y-1/2 z-30 w-6 h-14 rounded-l-md bg-foreground text-background items-center justify-center shadow-md"
+              >
+                <ChevronsRight className="w-4 h-4" />
+              </button>
+              <AskAiChatPanel
+                question={{ ...q, exam: q.exam || exam }}
+                selectedAnswer={selected}
+                questionNumber={current + 1}
+                onClose={() => setRightPanel('none')}
+                onSwitchToPalette={() => setRightPanel('palette')}
+                mobileBottomSheet
+              />
             </aside>
           </>
         )}

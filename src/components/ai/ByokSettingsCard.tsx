@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
   Eye,
   EyeOff,
   ExternalLink,
+  HelpCircle,
   KeyRound,
   Loader2,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Trash2,
@@ -18,13 +21,18 @@ import {
   BYOK_CONFIG_EVENT,
   BYOK_PROVIDERS,
   clearByokConfig,
+  fetchProviderModels,
   getByokConfig,
   isByokConfigured,
   saveByokConfig,
   testByokConnection,
   type ByokConfig,
+  type ByokErrorDetails,
+  type ByokModelOption,
   type ByokProvider,
 } from '@/lib/ai/byokClient';
+import ApiKeySetupGuide from '@/components/ai/ApiKeySetupGuide';
+import AiErrorBanner from '@/components/ai/AiErrorBanner';
 
 interface ByokSettingsCardProps {
   /** Compact layout for embedding inside dialogs or drawers. */
@@ -44,7 +52,12 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
     return Boolean(initial.model && !presets.includes(initial.model));
   });
   const [testing, setTesting] = useState(false);
-  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [liveModels, setLiveModels] = useState<ByokModelOption[] | null>(null);
+  const [testResult, setTestResult] = useState<
+    { ok: true; message: string } | { ok: false; message: string; errorDetails?: ByokErrorDetails } | null
+  >(null);
+  const [showGuide, setShowGuide] = useState(() => !compact && !isByokConfigured(getByokConfig()));
 
   useEffect(() => {
     const sync = () => {
@@ -58,6 +71,7 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
   }, []);
 
   const meta = BYOK_PROVIDERS[config.provider];
+  const modelOptions = liveModels ?? meta.models;
   const savedOnDevice = isByokConfigured(getByokConfig());
 
   const handleProviderSelect = (nextProvider: ByokProvider) => {
@@ -67,8 +81,29 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
       provider: nextProvider,
       model: nextMeta.defaultModel,
     }));
+    setLiveModels(null);
     setCustomModelMode(false);
     setTestResult(null);
+  };
+
+  const handleFetchModels = async () => {
+    setLoadingModels(true);
+    const res = await fetchProviderModels(config);
+    setLoadingModels(false);
+    if (!res.ok) {
+      toast.error(res.error);
+      return;
+    }
+    setLiveModels(res.models);
+    const values = res.models.map((m) => m.value);
+    if (!values.includes(config.model)) {
+      setConfig((prev) => ({ ...prev, model: res.models[0].value }));
+      setCustomModelMode(false);
+    } else {
+      setCustomModelMode(false);
+    }
+    setTestResult(null);
+    toast.success(`Loaded ${res.models.length} live models from ${meta.shortLabel}.`);
   };
 
   const handleSave = () => {
@@ -104,7 +139,7 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
       });
       onSaved?.(saved);
     } else {
-      setTestResult({ ok: false, message: res.error });
+      setTestResult({ ok: false, message: res.error, errorDetails: res.errorDetails });
     }
   };
 
@@ -136,7 +171,7 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
               Bring Your Own AI Key (Optional)
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Connect your own free personal key to turn test mistakes into Recall flashcards in 1 click—zero server cost.
+              Connect your own free personal key to chat with AI while reviewing quiz explanations and turn mistakes into Recall flashcards—zero server cost.
             </p>
           </div>
         </div>
@@ -210,9 +245,20 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
       {/* Model Selector */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div>
-          <label htmlFor="byok-model-select" className="block text-xs font-medium text-foreground mb-1">
-            Model
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label htmlFor="byok-model-select" className="block text-xs font-medium text-foreground">
+              Model{liveModels ? ` (${liveModels.length} live)` : ''}
+            </label>
+            <button
+              type="button"
+              onClick={() => void handleFetchModels()}
+              disabled={loadingModels}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3 h-3 ${loadingModels ? 'animate-spin' : ''}`} />
+              {loadingModels ? 'Loading…' : 'Load live models'}
+            </button>
+          </div>
           <select
             id="byok-model-select"
             value={customModelMode ? '__custom__' : config.model}
@@ -228,7 +274,7 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
             }}
             className="w-full h-9 rounded-md border border-border bg-background px-3 text-xs text-foreground outline-none focus:ring-2 focus:ring-primary/20"
           >
-            {meta.models.map((m) => (
+            {modelOptions.map((m) => (
               <option key={m.value} value={m.value}>
                 {m.label}
               </option>
@@ -288,22 +334,20 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
       )}
 
       {/* Test status feedback */}
-      {testResult && (
-        <div
-          className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
-            testResult.ok
-              ? 'border-success/30 bg-success/10 text-success'
-              : 'border-destructive/30 bg-destructive/10 text-destructive'
-          }`}
-        >
-          {testResult.ok ? (
+      {testResult &&
+        (testResult.ok ? (
+          <div className="flex items-start gap-2 rounded-lg border border-success/30 bg-success/10 px-3 py-2 text-xs text-success">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-          ) : (
+            <span>{testResult.message}</span>
+          </div>
+        ) : testResult.errorDetails ? (
+          <AiErrorBanner error={testResult.errorDetails} onRetry={handleTest} compact />
+        ) : (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
             <XCircle className="w-4 h-4 shrink-0 mt-0.5" />
-          )}
-          <span>{testResult.message}</span>
-        </div>
-      )}
+            <span>{testResult.message}</span>
+          </div>
+        ))}
 
       {/* Actions */}
       <div className="flex flex-wrap items-center gap-2">
@@ -325,6 +369,30 @@ export default function ByokSettingsCard({ compact = false, onSaved }: ByokSetti
             <Trash2 className="w-3.5 h-3.5" />
             Remove Key
           </Button>
+        )}
+      </div>
+
+      {/* Collapsible Step-by-Step Setup Guide */}
+      <div className="rounded-lg border border-border/70 bg-muted/20 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setShowGuide((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-muted/40 transition-colors"
+        >
+          <span className="inline-flex items-center gap-2 text-xs font-semibold text-foreground">
+            <HelpCircle className="w-3.5 h-3.5 text-primary shrink-0" />
+            How to get &amp; add a {meta.shortLabel} API key (1-minute guide)
+          </span>
+          <ChevronDown
+            className={`w-4 h-4 text-muted-foreground shrink-0 transition-transform ${
+              showGuide ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+        {showGuide && (
+          <div className="px-3.5 pb-3.5 pt-2 border-t border-border/60">
+            <ApiKeySetupGuide provider={config.provider} compact={compact} />
+          </div>
         )}
       </div>
 

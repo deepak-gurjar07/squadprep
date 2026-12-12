@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Heart } from "lucide-react";
 import InstallPWAButton from "@/components/InstallPWAButton";
 import { isMigrationGuideEnabled, openMigrationGuide } from "@/components/MigrationBanner";
+import { openQuickTour } from "@/components/QuickTourDialog";
 
 const SOCIAL_LINKS = [
   {
@@ -69,6 +70,13 @@ const Footer = () => {
             <Link to="/faq" className="hover:text-primary transition-colors">
               FAQ
             </Link>
+            <button
+              type="button"
+              onClick={openQuickTour}
+              className="hover:text-primary transition-colors whitespace-nowrap"
+            >
+              Quick Tour
+            </button>
             {isMigrationGuideEnabled() && (
               <button
                 type="button"

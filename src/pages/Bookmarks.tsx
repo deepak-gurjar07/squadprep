@@ -37,6 +37,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import LatexRenderer from '@/components/LatexRenderer';
+import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import {
   Dialog,
   DialogContent,
@@ -1301,7 +1302,10 @@ export function BookmarksVaultPanel({
               </div>
 
               <div className="bg-muted/60 border border-border/70 p-4 rounded-lg">
-                <p className="text-xs font-semibold text-muted-foreground mb-2">Explanation</p>
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <p className="text-xs font-semibold text-muted-foreground">Explanation</p>
+                  <AskAiQuestionButton question={selectedQuestion} />
+                </div>
                 {selectedQuestion.explanation_image_url && (
                   <img
                     src={getTransformedImageUrl(selectedQuestion.explanation_image_url, 800)}
@@ -1312,12 +1316,14 @@ export function BookmarksVaultPanel({
                     className="max-w-full rounded-md border border-border mb-3 bg-white p-1"
                   />
                 )}
-                {selectedQuestion.explanation && (
+                {selectedQuestion.explanation ? (
                   <LatexRenderer
                     content={selectedQuestion.explanation}
                     className="text-sm text-foreground leading-relaxed"
                   />
-                )}
+                ) : !selectedQuestion.explanation_image_url ? (
+                  <p className="text-sm italic text-muted-foreground">No explanation available for this question yet.</p>
+                ) : null}
               </div>
             </div>
           ) : (

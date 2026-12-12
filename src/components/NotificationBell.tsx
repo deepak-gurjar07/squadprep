@@ -56,11 +56,6 @@ export default function NotificationBell() {
     }
   };
 
-  const handleViewAll = () => {
-    setOpen(false);
-    navigate('/notifications');
-  };
-
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
@@ -196,26 +191,18 @@ export default function NotificationBell() {
           )}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
-          {notifications.length > 0 ? (
+        {notifications.length > 0 && (
+          <div className="flex items-center justify-end border-t border-border px-4 py-2.5">
             <button
               type="button"
               onClick={markAllRead}
               disabled={unreadCount === 0}
-              className="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+              className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
             >
               Mark all as read
             </button>
-          ) : <span />}
-          <button
-            type="button"
-            onClick={handleViewAll}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-primary transition-colors hover:text-primary/80"
-          >
-            View all
-            <ArrowRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

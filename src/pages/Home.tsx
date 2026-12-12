@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Target, BarChart3, ChevronRight, ShieldCheck } from 'lucide-react';
+import { Target, BarChart3, ChevronRight, ShieldCheck, Compass } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/AuthContext';
 import SEO from '@/components/SEO';
+import { openQuickTour } from '@/components/QuickTourDialog';
 
 const EXAMS = [
   { slug: 'cds', title: 'CDS', subtitle: 'Combined Defence Services' },
@@ -60,6 +61,17 @@ export default function HomePage() {
                 </Button>
               )
             )}
+          </div>
+
+          <div className="mt-5">
+            <button
+              type="button"
+              onClick={openQuickTour}
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-muted-foreground hover:text-primary transition-colors"
+            >
+              <Compass className="w-4 h-4 text-primary/80" />
+              New here? Take a 30-sec Quick Tour
+            </button>
           </div>
         </div>
       </section>

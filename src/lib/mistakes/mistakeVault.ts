@@ -1,6 +1,7 @@
 import type { ExamType, Question, QuizAnswer, QuizResult } from '@/types/exam';
 import { db } from '@/lib/offline/db';
-import { ensureQuestionsForExamSubject } from '@/lib/offline/githubSync';
+import { warmPacksForExamSubject } from '@/lib/offline/githubSync';
+import { getStoredResults } from '@/lib/quiz-utils';
 
 export type MistakeCategory = 'wrong' | 'skipped' | 'slow' | 'all';
 export type MistakeSort = 'recent' | 'slowest' | 'most-missed';
@@ -264,13 +265,15 @@ export function formatDurationShort(seconds: number): string {
 }
 
 export function isQuestionHydrated(q: Question | undefined | null): boolean {
-  return Boolean(
-    q &&
-      typeof q.question === 'string' &&
-      q.question.trim().length > 0 &&
-      Array.isArray(q.options) &&
-      q.options.length >= 2,
-  );
+  if (!q) return false;
+  const hasStem =
+    (typeof q.question === 'string' && q.question.trim().length > 0) ||
+    Boolean(q.image_url) ||
+    (Array.isArray(q.question_image_urls) && q.question_image_urls.length > 0);
+  const hasOptions =
+    (Array.isArray(q.options) && q.options.length >= 2) ||
+    (Array.isArray(q.option_image_urls) && q.option_image_urls.filter(Boolean).length >= 2);
+  return hasStem && hasOptions;
 }
 
 function mergeHydratedQuestion(snapshot: Question, live: Question): Question {
@@ -297,61 +300,206 @@ function mergeHydratedQuestion(snapshot: Question, live: Question): Question {
   };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Session-level in-memory caches so revisiting Revision Vault renders instantly
+// without re-scanning IndexedDB or repeatedly warming packs for unresolvable IDs.
+// ─────────────────────────────────────────────────────────────────────────────
+const RESOLVED_QUESTION_CACHE = new Map<string, Question>();
+const WARMED_EXAM_SUBJECT_PAIRS = new Set<string>();
+let cachedVaultSignature: string | null = null;
+let cachedVaultItems: VaultItem[] | null = null;
+
+if (typeof window !== 'undefined') {
+  const invalidateVaultCache = () => {
+    cachedVaultSignature = null;
+    cachedVaultItems = null;
+    WARMED_EXAM_SUBJECT_PAIRS.clear();
+  };
+  window.addEventListener('squadprep:packs-updated', invalidateVaultCache);
+  window.addEventListener('squadprep:data-restored', invalidateVaultCache);
+  window.addEventListener('sp:attempt-saved', () => {
+    cachedVaultSignature = null;
+    cachedVaultItems = null;
+  });
+}
+
+function computeVaultSignature(items: VaultItem[]): string {
+  if (items.length === 0) return 'empty';
+  let latest = '';
+  let attemptsSum = 0;
+  for (const it of items) {
+    attemptsSum += it.attemptsCount;
+    if (it.lastAttemptDate > latest) latest = it.lastAttemptDate;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  return `${items.length}|${attemptsSum}|${latest}|${first.questionId}|${last.questionId}`;
+}
+
 /**
- * Saved attempts in IndexedDB store slimmed question snapshots (id + metadata
- * without full stem/options/explanation). This rehydrates every VaultItem from
- * the local Dexie question store—and loads missing bundled subject packs on
- * demand—so cards, Practice Drills, and Recall exports always have complete text.
+ * Synchronously returns cached hydrated vault items if the underlying attempt
+ * history hasn't changed, letting Revision Vault mount instantaneously with 0ms
+ * loading flicker on repeat visits.
+ */
+export function getCachedHydratedVault(rawItems: VaultItem[]): VaultItem[] | null {
+  if (rawItems.length === 0) return [];
+  const sig = computeVaultSignature(rawItems);
+  if (cachedVaultSignature === sig && cachedVaultItems) {
+    return cachedVaultItems;
+  }
+  return null;
+}
+
+/**
+ * Saved attempts loaded by AttemptHistoryProvider are slimmed for dashboard
+ * speed (id + metadata without full stem/options/explanation). This rehydrates
+ * every VaultItem using a fast 3-tier cache:
+ *   1. In-memory resolved question cache
+ *   2. Local Dexie `db.questions` primary-key lookup
+ *   3. Full question snapshots already saved in `db.attempts` / localStorage
+ *      (essential for mock tests or imported legacy attempts)
+ *   4. On-demand pack warming (only once per `(exam, subject)` per session)
+ *      followed by ID + questionCode lookup.
  */
 export async function hydrateVaultItems(items: VaultItem[]): Promise<VaultItem[]> {
   if (items.length === 0) return items;
 
-  const missingIds = items
-    .filter((item) => !isQuestionHydrated(item.question))
-    .map((item) => item.questionId);
-
-  if (missingIds.length === 0) return items;
+  const sig = computeVaultSignature(items);
+  if (cachedVaultSignature === sig && cachedVaultItems) {
+    return cachedVaultItems;
+  }
 
   const liveById = new Map<string, Question>();
+  const missingIds: string[] = [];
+
+  for (const item of items) {
+    if (isQuestionHydrated(item.question)) {
+      RESOLVED_QUESTION_CACHE.set(item.questionId, item.question);
+      continue;
+    }
+    const memHit = RESOLVED_QUESTION_CACHE.get(item.questionId);
+    if (memHit && isQuestionHydrated(memHit)) {
+      liveById.set(item.questionId, memHit);
+    } else {
+      missingIds.push(item.questionId);
+    }
+  }
 
   try {
-    const firstPass = await db.questions.bulkGet(missingIds);
-    firstPass.forEach((row) => {
-      if (row) liveById.set(row.id, row);
-    });
+    // Tier 1: fast primary-key lookup in Dexie question cache
+    if (missingIds.length > 0) {
+      const firstPass = await db.questions.bulkGet(missingIds);
+      firstPass.forEach((row) => {
+        if (row && isQuestionHydrated(row)) {
+          liveById.set(row.id, row);
+          RESOLVED_QUESTION_CACHE.set(row.id, row);
+        }
+      });
+    }
 
-    // If any questions weren't cached in Dexie yet, warm their (exam, subject) packs once.
-    const stillMissingPairs = new Map<string, { exam: ExamType; subject?: string }>();
-    for (const item of items) {
-      if (isQuestionHydrated(item.question) || liveById.has(item.questionId)) continue;
-      const exam = item.question.exam;
-      const subject = item.question.subject;
-      if (!exam) continue;
-      const key = `${exam}::${subject || ''}`;
-      if (!stillMissingPairs.has(key)) {
-        stillMissingPairs.set(key, { exam, subject });
+    // Tier 2: recover full question snapshots from full stored attempts
+    // (covers mock questions, custom drills, and legacy migrated attempts whose
+    // IDs aren't in the static PYQ packs)
+    let remainingItems = items.filter(
+      (item) => !isQuestionHydrated(item.question) && !liveById.has(item.questionId),
+    );
+    if (remainingItems.length > 0) {
+      const resultIds = Array.from(
+        new Set(remainingItems.map((i) => i.lastResultId).filter(Boolean)),
+      );
+      const remainingSet = new Set(remainingItems.map((i) => i.questionId));
+      const fullAttempts = await db.attempts.bulkGet(resultIds);
+      const attemptSources: QuizResult[] = fullAttempts.filter(
+        (r): r is QuizResult => Boolean(r && Array.isArray(r.questions)),
+      );
+
+      // Also check legacy localStorage mirror if any IDs weren't in db.attempts
+      if (attemptSources.length < resultIds.length) {
+        const legacyMap = new Map(getStoredResults().map((r) => [r.id, r]));
+        const loadedIds = new Set(attemptSources.map((r) => r.id));
+        for (const rid of resultIds) {
+          if (!loadedIds.has(rid)) {
+            const legacy = legacyMap.get(rid);
+            if (legacy) attemptSources.push(legacy);
+          }
+        }
+      }
+
+      for (const attempt of attemptSources) {
+        for (const q of attempt.questions || []) {
+          if (!q?.id || !remainingSet.has(q.id)) continue;
+          if (isQuestionHydrated(q)) {
+            liveById.set(q.id, q);
+            RESOLVED_QUESTION_CACHE.set(q.id, q);
+            remainingSet.delete(q.id);
+          }
+        }
       }
     }
 
-    if (stillMissingPairs.size > 0) {
-      await Promise.all(
-        Array.from(stillMissingPairs.values()).map(({ exam, subject }) =>
-          ensureQuestionsForExamSubject(exam, subject).catch(() => undefined),
-        ),
-      );
-      const stillMissingIds = missingIds.filter((id) => !liveById.has(id));
-      if (stillMissingIds.length > 0) {
+    // Tier 3: warm missing static subject packs at most once per (exam, subject) per session
+    remainingItems = items.filter(
+      (item) => !isQuestionHydrated(item.question) && !liveById.has(item.questionId),
+    );
+    if (remainingItems.length > 0) {
+      const pairsToWarm = new Map<string, { exam: ExamType; subject?: string }>();
+      for (const item of remainingItems) {
+        const exam = item.question.exam;
+        const subject = item.question.subject;
+        if (!exam) continue;
+        const key = `${exam}::${subject || ''}`;
+        if (!WARMED_EXAM_SUBJECT_PAIRS.has(key) && !pairsToWarm.has(key)) {
+          pairsToWarm.set(key, { exam, subject });
+        }
+      }
+
+      if (pairsToWarm.size > 0) {
+        await Promise.all(
+          Array.from(pairsToWarm.entries()).map(async ([key, { exam, subject }]) => {
+            WARMED_EXAM_SUBJECT_PAIRS.add(key);
+            await warmPacksForExamSubject(exam, subject).catch(() => false);
+          }),
+        );
+
+        const stillMissingIds = remainingItems.map((i) => i.questionId);
         const secondPass = await db.questions.bulkGet(stillMissingIds);
         secondPass.forEach((row) => {
-          if (row) liveById.set(row.id, row);
+          if (row && isQuestionHydrated(row)) {
+            liveById.set(row.id, row);
+            RESOLVED_QUESTION_CACHE.set(row.id, row);
+          }
         });
+      }
+
+      // Final fallback: match by questionCode for migrated attempts whose IDs changed
+      const codeCandidates = remainingItems.filter(
+        (item) => !liveById.has(item.questionId) && item.question.questionCode,
+      );
+      if (codeCandidates.length > 0) {
+        const codes = Array.from(
+          new Set(codeCandidates.map((i) => i.question.questionCode as string)),
+        );
+        const byCodeRows = await db.questions.where('questionCode').anyOf(codes).toArray();
+        const byCodeMap = new Map<string, Question>();
+        byCodeRows.forEach((row) => {
+          if (row.questionCode && isQuestionHydrated(row)) {
+            byCodeMap.set(row.questionCode, row);
+          }
+        });
+        for (const item of codeCandidates) {
+          const hit = byCodeMap.get(item.question.questionCode as string);
+          if (hit) {
+            liveById.set(item.questionId, hit);
+            RESOLVED_QUESTION_CACHE.set(item.questionId, hit);
+          }
+        }
       }
     }
   } catch {
     // Keep whatever partial data was available
   }
 
-  return items.map((item) => {
+  const hydrated = items.map((item) => {
     const live = liveById.get(item.questionId);
     if (!live) return item;
     return {
@@ -359,4 +507,8 @@ export async function hydrateVaultItems(items: VaultItem[]): Promise<VaultItem[]
       question: mergeHydratedQuestion(item.question, live),
     };
   });
+
+  cachedVaultSignature = sig;
+  cachedVaultItems = hydrated;
+  return hydrated;
 }

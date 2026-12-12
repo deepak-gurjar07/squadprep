@@ -12,6 +12,8 @@ import { ExamProvider } from "@/context/ExamContext";
 import Header from "@/components/Header";
 import OfflineBanner from "@/components/OfflineBanner";
 import MigrationBanner from "@/components/MigrationBanner";
+import AskAiFeatureBanner from "@/components/ai/AskAiFeatureBanner";
+import QuickTourDialog from "@/components/QuickTourDialog";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ScrollToTop from "@/components/ScrollToTop";
 import Home from "./pages/Home";
@@ -54,6 +56,8 @@ function LayoutWithHeader() {
         <div className="h-14 shrink-0" aria-hidden="true" />
         <OfflineBanner />
         <MigrationBanner />
+        <AskAiFeatureBanner />
+        <QuickTourDialog />
         <main className="min-w-0 max-w-full flex-1">
           <Outlet />
         </main>
