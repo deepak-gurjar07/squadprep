@@ -15,6 +15,7 @@ import {
   type StaticPyqManifest,
   type StaticPyqPaper,
 } from '@/lib/static-pyq';
+import { preloadQuestionsDiagrams } from '@/lib/question-images';
 
 type Stage = 'choose' | 'quiz' | 'result' | 'review';
 type PracticeMode = 'paper' | 'topic';
@@ -46,7 +47,7 @@ function QuestionImages({ question }: { question: Question }) {
   return (
     <div className="mt-4 grid gap-3 sm:grid-cols-2">
       {images.map((url, index) => (
-        <img key={`${url}-${index}`} src={url} alt={`Question figure ${index + 1}`} loading="lazy" className="max-h-80 w-full rounded-md border border-border bg-white object-contain" />
+        <img key={`${url}-${index}`} src={url} alt={`Question figure ${index + 1}`} decoding="async" fetchPriority={index === 0 ? 'high' : 'auto'} className="max-h-80 w-full rounded-md border border-border bg-white object-contain" />
       ))}
     </div>
   );
@@ -184,6 +185,13 @@ export default function StaticPyqPractice() {
       accuracy: stats.attempted > 0 ? Math.round((stats.correct / stats.attempted) * 100) : 0,
     }));
   }, [answers, questions]);
+
+  useEffect(() => {
+    if ((stage !== 'quiz' && stage !== 'review') || questions.length === 0) return;
+    return preloadQuestionsDiagrams(questions.slice(current + 1, current + 3), {
+      includeExplanation: stage === 'review',
+    });
+  }, [stage, questions, current]);
 
   function navigateToStage(nextStage: Stage, method: 'push' | 'replace' = 'push') {
     const nextUrl = nextStage === 'choose' ? '/pyq-practice' : `/pyq-practice#${nextStage}`;
@@ -576,7 +584,7 @@ export default function StaticPyqPractice() {
 
           <div className="px-5 py-6 sm:px-8 sm:py-8">
             {question.passage && <div className="mb-7 border-l-4 border-[#7894bb] bg-[#eef3f9] px-5 py-4 text-sm leading-7 text-[#263b59]"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#536d93]">Passage</p><LatexRenderer content={question.passage} /></div>}
-            {question.passage_image_url && <img src={question.passage_image_url} alt="Passage" className="mb-6 max-h-96 w-full rounded border border-[#d8dee7] bg-white object-contain" />}
+            {question.passage_image_url && <img src={question.passage_image_url} alt="Passage" decoding="async" fetchPriority="high" className="mb-6 max-h-96 w-full rounded border border-[#d8dee7] bg-white object-contain" />}
             <LatexRenderer content={question.question} className="exam-text text-[17px] font-semibold leading-8 text-[#17243a] sm:text-lg" />
             <QuestionImages question={question} />
             <div className="mt-7 space-y-3">
@@ -594,7 +602,7 @@ export default function StaticPyqPractice() {
               return (
                 <button key={index} type="button" disabled={isReview} onClick={() => setAnswers((previous) => ({ ...previous, [question.id]: index }))} className={`flex min-h-14 w-full items-start gap-4 rounded-md border px-4 py-3.5 text-left transition-colors disabled:cursor-default disabled:opacity-100 ${optionStyle}`}>
                   <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border text-sm font-bold ${letterStyle}`}>{String.fromCharCode(65 + index)}</span><LatexRenderer content={option} className="exam-text min-w-0 flex-1 pt-0.5 leading-6 text-[#24334a]" />
-                  {question.option_image_urls?.[index] && <img src={question.option_image_urls[index]!} alt={`Option ${String.fromCharCode(65 + index)}`} className="max-h-32 max-w-40 object-contain" />}
+                  {question.option_image_urls?.[index] && <img src={question.option_image_urls[index]!} alt={`Option ${String.fromCharCode(65 + index)}`} decoding="async" className="max-h-32 max-w-40 object-contain" />}
                 </button>
               );
             })}
@@ -603,7 +611,7 @@ export default function StaticPyqPractice() {
             <div className="mt-7 overflow-hidden rounded-md border border-[#d2dbe7] bg-white">
               <div className="border-l-4 border-[#ff6b00] bg-[#f7f9fc] px-5 py-3"><p className="font-heading text-base font-bold text-[#17345d]">Explanation</p></div>
               <LatexRenderer content={question.explanation || 'No explanation is available for this question.'} className="exam-text px-5 py-4 text-sm leading-7 text-[#334155]" />
-              {question.explanation_image_url && <img src={question.explanation_image_url} alt="Explanation" className="mt-3 max-h-80 w-full object-contain" />}
+              {question.explanation_image_url && <img src={question.explanation_image_url} alt="Explanation" loading="lazy" decoding="async" className="mt-3 max-h-80 w-full object-contain" />}
             </div>
             )}
           </div>

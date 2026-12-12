@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Bell, CheckCheck, Download, Loader2 } from 'lucide-react';
 import type { AppNotification } from '@/hooks/useNotifications';
 import { useNotifications } from '@/context/useNotifications';
 import NotificationIcon from '@/components/notifications/NotificationIcon';
-import NotificationDetails from '@/components/notifications/NotificationDetails';
-import LatexRenderer from '@/components/LatexRenderer';
 import { relativeNotificationTime } from '@/lib/notification-display';
+
+const NotificationDetails = lazy(
+  () => import('@/components/notifications/NotificationDetails'),
+);
+const LatexRenderer = lazy(() => import('@/components/LatexRenderer'));
 import { downloadLocalDatabaseBackup } from '@/lib/offline/backup';
 import { toast } from 'sonner';
 import {
@@ -118,13 +121,17 @@ export default function NotificationBell() {
                           ? 'font-semibold text-foreground'
                           : 'font-medium text-muted-foreground'
                       }`}>
-                        <LatexRenderer content={notification.title} as="span" />
+                        <Suspense fallback={notification.title}>
+                          <LatexRenderer content={notification.title} as="span" />
+                        </Suspense>
                       </p>
-                      <NotificationDetails
-                        notification={notification}
-                        compact
-                        className="mt-1"
-                      />
+                      <Suspense fallback={null}>
+                        <NotificationDetails
+                          notification={notification}
+                          compact
+                          className="mt-1"
+                        />
+                      </Suspense>
                       {notification.type === 'backup_reminder' && (
                         <div className="mt-2">
                           <button

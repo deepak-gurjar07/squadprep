@@ -13,7 +13,7 @@ import ReportModal from '@/components/ReportModal';
 import BookmarkButton from '@/components/BookmarkButton';
 import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import AskAiChatPanel from '@/components/ai/AskAiChatPanel';
-import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
+import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError, preloadQuestionsDiagrams } from '@/lib/question-images';
 import { getResultByIdAsync } from '@/lib/quiz-utils';
 import { refreshResultContent } from '@/lib/refresh-result-content';
 import { QUIZ_FONT_SIZES, MAX_QUIZ_FONT_IDX, loadQuizFontIdx, saveQuizFontIdx } from '@/lib/quiz-font-size';
@@ -221,6 +221,15 @@ export default function SolutionsPage() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [goNext, goPrev, reportingQuestion]);
+
+  // Quietly preload and decode diagrams for the next 2 filtered solutions
+  useEffect(() => {
+    if (!result || result.questions.length === 0 || posInFilter < 0) return;
+    const upcoming = visibleIdx
+      .slice(posInFilter + 1, posInFilter + 3)
+      .map((idx) => result.questions[idx]);
+    return preloadQuestionsDiagrams(upcoming, { includeExplanation: true });
+  }, [result, visibleIdx, posInFilter]);
 
   if (loading) {
     return (
@@ -471,7 +480,7 @@ export default function SolutionsPage() {
 
             <div style={{ fontSize: fontSizeRem }}>
               {q.passage_image_url && (
-                <img src={getTransformedImageUrl(q.passage_image_url, 800)} onError={onTransformError} alt="Passage diagram" loading="lazy" decoding="async" className="max-w-full lg:max-w-2xl rounded-md border border-border mb-4 bg-white" />
+                <img src={getTransformedImageUrl(q.passage_image_url, 800)} onError={onTransformError} alt="Passage diagram" decoding="async" fetchPriority="high" className="max-w-full lg:max-w-2xl rounded-md border border-border mb-4 bg-white" />
               )}
               {q.passage && (() => {
                 const isLong = q.passage.length > 280 || q.passage.split('\n').length > 4;
@@ -500,8 +509,8 @@ export default function SolutionsPage() {
                   src={getTransformedImageUrl(url, 800)}
                   onError={onTransformError}
                   alt={`Question diagram ${i + 1}`}
-                  loading="lazy"
                   decoding="async"
+                  fetchPriority={i === 0 ? 'high' : 'auto'}
                   className="max-w-full lg:max-w-2xl rounded-md border border-border mt-4 bg-white"
                 />
               ))}

@@ -17,36 +17,51 @@ import QuickTourDialog from "@/components/QuickTourDialog";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ScrollToTop from "@/components/ScrollToTop";
 import Home from "./pages/Home";
-
-import Quiz from "./pages/Quiz";
-import Result from "./pages/Result";
-import Solutions from "./pages/Solutions";
-import Dashboard from "./pages/Dashboard";
-import Profile from "./pages/Profile";
-import Mistakes from "./pages/Mistakes";
-import Goals from "./pages/Goals";
-import NotFound from "./pages/NotFound";
-import About from "./pages/About";
-import PrivacyPolicy from "./pages/PrivacyPolicy";
-import TermsOfService from "./pages/TermsOfService";
-import Contact from "./pages/Contact";
-import Feedback from "./pages/Feedback";
-import FAQ from "./pages/FAQ";
-import Support from "./pages/Support";
-import ExamsHome from "./pages/ExamsHome";
-import Recall from "./pages/Recall";
-import OfflineExams from "./pages/OfflineExams";
-import Contribute from "./pages/Contribute";
-import ExamHub from "./pages/ExamHub";
-import FormulaSheet from "./pages/FormulaSheet";
-import ExamSection from "./pages/ExamSection";
-import QuestionDetail from "./pages/QuestionDetail";
-import ShareResult from "./pages/ShareResult";
 import Footer from "@/components/Footer";
 import { NotificationProvider } from "@/context/NotificationProvider";
 
+const Quiz = lazy(() => import("./pages/Quiz"));
+const Result = lazy(() => import("./pages/Result"));
+const Solutions = lazy(() => import("./pages/Solutions"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Profile = lazy(() => import("./pages/Profile"));
+const Mistakes = lazy(() => import("./pages/Mistakes"));
+const Goals = lazy(() => import("./pages/Goals"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const About = lazy(() => import("./pages/About"));
+const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
+const TermsOfService = lazy(() => import("./pages/TermsOfService"));
+const Contact = lazy(() => import("./pages/Contact"));
+const Feedback = lazy(() => import("./pages/Feedback"));
+const FAQ = lazy(() => import("./pages/FAQ"));
+const Support = lazy(() => import("./pages/Support"));
+const ExamsHome = lazy(() => import("./pages/ExamsHome"));
+const Recall = lazy(() => import("./pages/Recall"));
+const OfflineExams = lazy(() => import("./pages/OfflineExams"));
+const Contribute = lazy(() => import("./pages/Contribute"));
+const ExamHub = lazy(() => import("./pages/ExamHub"));
+const FormulaSheet = lazy(() => import("./pages/FormulaSheet"));
+const ExamSection = lazy(() => import("./pages/ExamSection"));
+const QuestionDetail = lazy(() => import("./pages/QuestionDetail"));
+const ShareResult = lazy(() => import("./pages/ShareResult"));
+
 const queryClient = new QueryClient();
 const StaticPyqPractice = lazy(() => import("@/components/StaticPyqPractice"));
+
+function RouteFallback() {
+  return (
+    <div
+      className="flex min-h-[55vh] items-center justify-center px-4"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+        <span>Loading…</span>
+      </div>
+    </div>
+  );
+}
 
 function LayoutWithHeader() {
   return (
@@ -59,7 +74,9 @@ function LayoutWithHeader() {
         <AskAiFeatureBanner />
         <QuickTourDialog />
         <main className="min-w-0 max-w-full flex-1">
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
         <Footer />
       </div>
@@ -72,7 +89,7 @@ export default function App() {
   if (route === "/pyq-practice") {
     return (
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-        <Suspense fallback={<p className="p-8 text-center text-muted-foreground">Loading static PYQ practice…</p>}>
+        <Suspense fallback={<RouteFallback />}>
           <StaticPyqPractice />
         </Suspense>
         <Analytics />
@@ -91,17 +108,18 @@ export default function App() {
                 <AttemptHistoryProvider>
                   <ExamProvider>
                     <ScrollToTop />
-                    <Routes>
-                      {/* Quiz page — no header */}
-                      <Route path="/quiz" element={<Quiz />} />
-                      <Route path="/exams/:examSlug/:sectionSlug/:testSlug" element={<Quiz />} />
+                    <Suspense fallback={<RouteFallback />}>
+                      <Routes>
+                        {/* Quiz page — no header */}
+                        <Route path="/quiz" element={<Quiz />} />
+                        <Route path="/exams/:examSlug/:sectionSlug/:testSlug" element={<Quiz />} />
 
-                      {/* Solutions console — full-screen review */}
-                      <Route path="/results/:resultId/solutions" element={<Solutions />} />
+                        {/* Solutions console — full-screen review */}
+                        <Route path="/results/:resultId/solutions" element={<Solutions />} />
 
-                      {/* Pages with Header */}
-                      <Route element={<LayoutWithHeader />}>
-                        <Route path="/" element={<Home />} />
+                        {/* Pages with Header */}
+                        <Route element={<LayoutWithHeader />}>
+                          <Route path="/" element={<Home />} />
                         <Route path="/exams" element={<ExamsHome />} />
                         <Route path="/offline-exams" element={<OfflineExams />} />
                         <Route path="/contribute" element={<Contribute />} />
@@ -176,7 +194,8 @@ export default function App() {
                         <Route path="/feedback" element={<Feedback />} />
                         <Route path="*" element={<NotFound />} />
                       </Route>
-                    </Routes>
+                      </Routes>
+                    </Suspense>
                   </ExamProvider>
                 </AttemptHistoryProvider>
               </StreakProvider>

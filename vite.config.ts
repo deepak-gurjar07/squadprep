@@ -45,7 +45,7 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
           globIgnores: ['**/pyq-static/**', '**/question-images/**'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           cleanupOutdatedCaches: true,
@@ -67,6 +67,15 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'gstatic-fonts-cache',
                 expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
+              urlPattern: /\/pyq-static\/.*/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'local-pyq-static-cache',
+                expiration: { maxEntries: 150, maxAgeSeconds: 60 * 60 * 24 * 30 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },
@@ -120,6 +129,27 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/katex/')) {
+              return 'vendor-katex';
+            }
+            if (id.includes('/dexie')) {
+              return 'vendor-db';
+            }
+            if (id.includes('/@radix-ui/')) {
+              return 'vendor-radix';
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'vendor-icons';
+            }
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, './src'),

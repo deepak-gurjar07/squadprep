@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import renderMathInElement from 'katex/dist/contrib/auto-render';
+import 'katex/dist/katex.min.css';
 import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify';
 
 const CHAT_SANITIZE_CONFIG: DOMPurifyConfig = {

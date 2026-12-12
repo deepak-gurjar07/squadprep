@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import renderMathInElement from 'katex/dist/contrib/auto-render';
 import DOMPurify, { type Config as DOMPurifyConfig } from 'dompurify';
 import katex from 'katex';
+import 'katex/dist/katex.min.css';
 
 // Tags/attributes permitted in rendered content. Covers the table markup and
 // inline formatting used by passages/questions. KaTeX runs AFTER sanitization,
