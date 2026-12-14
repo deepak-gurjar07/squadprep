@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "packId": "subject:AFCAT-english",
+  "paperId": "AFCAT-2026-2-2",
+  "pool": "pyq",
+  "questions": [
+    {
+      "id": "ae6ffc9d-078f-4ab9-bdae-2b28614de970",
+      "questionCode": "AFCAT-2026-2-S2-Q029",
+      "paperId": "AFCAT-2026-2-2",
+      "exam": "AFCAT",
+      "subject": "English",
+      "part": null,
+      "topic": "Grammar",
+      "subtopic": "Cloze Test",
+      "difficulty": "medium",
+      "passage": "In the following passage, some words have been deleted. Fill in the blanks with the most appropriate word from the options given for each.\n\nIndia's regulatory framework often attempts to ........(X)......... the irreconcilable economic interests while simultaneously ........(Y)......... the constitutional autonomy of oversight institutions, thereby avoiding policies that might appear superficially efficient yet structurally ........(Z)......... in long-term governance outcomes, particularly during periods marked by rapid privatization, uneven institutional accountability, and intensifying socio-economic disparities.",
+      "image_url": null,
+      "passage_image_url": null,
+      "explanation_image_url": null,
+      "question_image_urls": null,
+      "option_image_urls": null,
+      "question": "Select the <strong>MOST APPROPRIATE</strong> option to fill in blank (Y).",
+      "options": [
+        "standardising",
+        "measuring",
+        "restructuring",
+        "preserving"
+      ],
+      "correctAnswer": 3,
+      "explanation": "Autonomy is something a framework protects rather than alters, so the natural collocation is **preserving** the constitutional autonomy of oversight institutions.\n'Restructuring' and 'standardising' would mean interfering with that autonomy rather than safeguarding it, and 'measuring' autonomy makes no sense as a regulatory aim.",
+      "pyqYear": 2026,
+      "pyqSession": 2,
+      "pyqPaper": 2
+    }
+  ]
+}
