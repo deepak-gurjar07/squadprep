@@ -23,6 +23,7 @@ import SEO from '@/components/SEO';
 import LatexRenderer from '@/components/LatexRenderer';
 import MistakesToRecallDialog from '@/components/recall/MistakesToRecallDialog';
 import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
+import VaultAiCoachButton from '@/components/ai/VaultAiCoachButton';
 import { BookmarksVaultPanel } from '@/pages/Bookmarks';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +43,7 @@ import {
   getCachedHydratedVault,
   getVaultCounts,
   hydrateVaultItems,
+  isItemFixedInCategory,
   isQuestionHydrated,
   type MistakeCategory,
   type MistakeSort,
@@ -195,6 +197,32 @@ export default function MistakesPage() {
     });
     return Array.from(set).sort();
   }, [examScopedItems, subjectFilter]);
+
+  // Category + exam + threshold + hideFixed slice (prior to subject/topic/search)
+  // so Vault AI Coach can offer a single-topic or single-subject focus picker.
+  const categoryScopedItems = useMemo(
+    () =>
+      filterMistakeVault(allVaultItems, {
+        category,
+        timeThresholdSec,
+        exam: examFilter,
+        subject: 'ALL',
+        topic: 'ALL',
+        search: '',
+        hideFixed,
+        repeatedOnly,
+        sort,
+      }),
+    [
+      allVaultItems,
+      category,
+      timeThresholdSec,
+      examFilter,
+      hideFixed,
+      repeatedOnly,
+      sort,
+    ],
+  );
 
   const filteredItems = useMemo(
     () =>
@@ -512,37 +540,45 @@ export default function MistakesPage() {
                   )}
 
                   {category === 'wrong' && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setRepeatedOnly((v) => !v);
-                          setPage(0);
-                        }}
-                        className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
-                          repeatedOnly
-                            ? 'border-destructive bg-destructive/10 text-destructive'
-                            : 'border-border bg-background text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        Missed 2+ times ({counts.repeatedWrong})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setHideFixed((v) => !v);
-                          setPage(0);
-                        }}
-                        className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
-                          hideFixed
-                            ? 'border-success bg-success/10 text-success'
-                            : 'border-border bg-background text-muted-foreground hover:text-foreground'
-                        }`}
-                      >
-                        {hideFixed ? 'Hiding fixed later' : 'Hide fixed later'}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRepeatedOnly((v) => !v);
+                        setPage(0);
+                      }}
+                      className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
+                        repeatedOnly
+                          ? 'border-destructive bg-destructive/10 text-destructive'
+                          : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      Missed 2+ times ({counts.repeatedWrong})
+                    </button>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHideFixed((v) => !v);
+                      setPage(0);
+                    }}
+                    title={
+                      category === 'slow'
+                        ? `Hide slow questions you later solved correctly under ${timeThresholdSec}s`
+                        : category === 'skipped'
+                          ? 'Hide skipped questions you later answered correctly'
+                          : category === 'wrong'
+                            ? 'Hide wrong questions you later answered correctly'
+                            : 'Hide questions whose wrong, skipped, or slow status you fixed on a later attempt'
+                    }
+                    className={`px-2.5 py-1 rounded-md border text-xs font-medium transition-colors ${
+                      hideFixed
+                        ? 'border-success bg-success/10 text-success'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {hideFixed ? 'Hiding fixed later' : 'Hide fixed later'}
+                  </button>
                 </div>
               </div>
 
@@ -685,6 +721,33 @@ export default function MistakesPage() {
                   <Sparkles className="w-3.5 h-3.5 text-primary" />
                   Recall Cards ({Math.min(filteredItems.length, 60)})
                 </Button>
+
+                <VaultAiCoachButton
+                  allCategoryItems={categoryScopedItems}
+                  examFilter={examFilter}
+                  category={category}
+                  timeThresholdSec={timeThresholdSec}
+                  hideFixed={hideFixed}
+                  subjectFilter={subjectFilter}
+                  topicFilter={topicFilter}
+                  onApplyFocusToVault={(focus) => {
+                    setSubjectFilter(focus.subject);
+                    setTopicFilter(
+                      (focus.mode === 'topic' || focus.mode === 'subtopic') && focus.topic
+                        ? focus.topic
+                        : 'ALL',
+                    );
+                    setSearch(focus.mode === 'subtopic' && focus.subtopic ? focus.subtopic : '');
+                    setPage(0);
+                    toast.success(
+                      focus.mode === 'subtopic' && focus.subtopic
+                        ? `Filtered list to ${focus.subtopic}`
+                        : focus.mode === 'topic' && focus.topic
+                          ? `Filtered list to ${focus.topic}`
+                          : `Filtered list to ${focus.subject}`,
+                    );
+                  }}
+                />
               </div>
             </div>
 
@@ -695,8 +758,12 @@ export default function MistakesPage() {
                 <p className="text-sm font-semibold text-foreground">No questions in this view</p>
                 <p className="text-xs text-muted-foreground">
                   {category === 'slow'
-                    ? `None of your attempted questions took more than ${timeThresholdSec} seconds. Try lowering the slow threshold above.`
-                    : 'Try switching tabs or clearing one of your subject/topic filters.'}
+                    ? hideFixed
+                      ? `All slow questions (>${timeThresholdSec}s) here have been solved faster later, or none exceeded ${timeThresholdSec}s. Try lowering the threshold or turning off "Hiding fixed later".`
+                      : `None of your attempted questions took more than ${timeThresholdSec} seconds. Try lowering the slow threshold above.`
+                    : hideFixed
+                      ? 'Try turning off "Hiding fixed later", switching tabs, or clearing one of your subject/topic filters.'
+                      : 'Try switching tabs or clearing one of your subject/topic filters.'}
                 </p>
               </div>
             ) : (
@@ -705,6 +772,7 @@ export default function MistakesPage() {
                   <VaultQuestionCard
                     key={item.questionId}
                     item={item}
+                    category={category}
                     timeThresholdSec={timeThresholdSec}
                     expanded={expandedIds.has(item.questionId)}
                     onToggle={() => toggleExpand(item.questionId)}
@@ -767,15 +835,23 @@ export default function MistakesPage() {
 
 interface VaultQuestionCardProps {
   item: VaultItem;
+  category: MistakeCategory;
   timeThresholdSec: number;
   expanded: boolean;
   onToggle: () => void;
 }
 
-function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: VaultQuestionCardProps) {
+function VaultQuestionCard({
+  item,
+  category,
+  timeThresholdSec,
+  expanded,
+  onToggle,
+}: VaultQuestionCardProps) {
   const q = item.question;
   const stemImages = getStemImageUrls(q);
   const isSlow = item.maxTimeTaken >= timeThresholdSec;
+  const isFixed = isItemFixedInCategory(item, category, timeThresholdSec);
 
   return (
     <div className="rounded-xl border border-border bg-card overflow-hidden">
@@ -816,7 +892,7 @@ function VaultQuestionCard({ item, timeThresholdSec, expanded, onToggle }: Vault
                 Slow ({formatDurationShort(item.maxTimeTaken)})
               </span>
             )}
-            {item.hasRecovered && (
+            {isFixed && (
               <span className="text-success">Fixed later</span>
             )}
           </div>

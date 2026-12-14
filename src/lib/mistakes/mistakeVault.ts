@@ -153,18 +153,62 @@ export function buildMistakeVault(results: QuizResult[]): VaultItem[] {
   return out;
 }
 
+export function isWrongFixed(item: VaultItem): boolean {
+  return item.wrongCount > 0 && item.lastOutcome === 'correct';
+}
+
+export function isSkippedFixed(item: VaultItem): boolean {
+  return item.skippedCount > 0 && item.lastOutcome === 'correct';
+}
+
+export function isSlowFixed(item: VaultItem, timeThresholdSec: number): boolean {
+  return (
+    item.maxTimeTaken >= timeThresholdSec &&
+    item.lastOutcome === 'correct' &&
+    item.lastTimeTaken < timeThresholdSec
+  );
+}
+
 export function isItemWrong(item: VaultItem, hideFixed: boolean): boolean {
   if (item.wrongCount <= 0) return false;
-  if (hideFixed && item.hasRecovered) return false;
+  if (hideFixed && isWrongFixed(item)) return false;
   return true;
 }
 
-export function isItemSkipped(item: VaultItem): boolean {
-  return item.skippedCount > 0;
+export function isItemSkipped(item: VaultItem, hideFixed = false): boolean {
+  if (item.skippedCount <= 0) return false;
+  if (hideFixed && isSkippedFixed(item)) return false;
+  return true;
 }
 
-export function isItemSlow(item: VaultItem, timeThresholdSec: number): boolean {
-  return item.maxTimeTaken >= timeThresholdSec;
+export function isItemSlow(
+  item: VaultItem,
+  timeThresholdSec: number,
+  hideFixed = false,
+): boolean {
+  if (item.maxTimeTaken < timeThresholdSec) return false;
+  if (hideFixed && isSlowFixed(item, timeThresholdSec)) return false;
+  return true;
+}
+
+export function isItemFixedInCategory(
+  item: VaultItem,
+  category: MistakeCategory,
+  timeThresholdSec: number,
+): boolean {
+  if (category === 'wrong') return isWrongFixed(item);
+  if (category === 'skipped') return isSkippedFixed(item);
+  if (category === 'slow') return isSlowFixed(item, timeThresholdSec);
+  const wasFlagged =
+    item.wrongCount > 0 ||
+    item.skippedCount > 0 ||
+    item.maxTimeTaken >= timeThresholdSec;
+  if (!wasFlagged) return false;
+  return (
+    !isItemWrong(item, true) &&
+    !isItemSkipped(item, true) &&
+    !isItemSlow(item, timeThresholdSec, true)
+  );
 }
 
 export function getVaultCounts(
@@ -181,8 +225,8 @@ export function getVaultCounts(
 
   for (const item of items) {
     const w = isItemWrong(item, hideFixed);
-    const sk = isItemSkipped(item);
-    const sl = isItemSlow(item, timeThresholdSec);
+    const sk = isItemSkipped(item, hideFixed);
+    const sl = isItemSlow(item, timeThresholdSec, hideFixed);
 
     if (w) {
       wrong++;
@@ -204,8 +248,8 @@ export function filterMistakeVault(items: VaultItem[], opts: VaultFilterOptions)
 
   const filtered = items.filter((item) => {
     const w = isItemWrong(item, opts.hideFixed);
-    const sk = isItemSkipped(item);
-    const sl = isItemSlow(item, opts.timeThresholdSec);
+    const sk = isItemSkipped(item, opts.hideFixed);
+    const sl = isItemSlow(item, opts.timeThresholdSec, opts.hideFixed);
 
     if (opts.category === 'wrong') {
       if (!w) return false;
