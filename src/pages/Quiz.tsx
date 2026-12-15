@@ -417,14 +417,36 @@ export default function QuizPage() {
     };
 
     // 2. Back button/gesture handling
-    // Push a dummy state so the first 'back' just pops this state
-    window.history.pushState({ noBack: true }, '', window.location.href);
+    // Push a guard state while preserving React Router's `usr` state so returning
+    // to this quiz from another route (e.g. /contribute) doesn't lose `config`.
+    const currentHistoryState =
+      window.history.state && typeof window.history.state === 'object'
+        ? window.history.state
+        : {};
+    // Clear `?fresh=true` once the quiz is active so navigating back resumes
+    // this saved session instead of restarting from Q1.
+    let activeUrl = window.location.href;
+    try {
+      const parsedUrl = new URL(window.location.href);
+      if (parsedUrl.searchParams.has('fresh')) {
+        parsedUrl.searchParams.delete('fresh');
+        activeUrl = parsedUrl.toString();
+        window.history.replaceState(currentHistoryState, '', activeUrl);
+      }
+    } catch {
+      // ignore malformed URL
+    }
+    window.history.pushState({ ...currentHistoryState, noBack: true }, '', activeUrl);
 
     const handlePopState = (e: PopStateEvent) => {
       // If we're in the middle of an intentional exit, let the navigation through.
       if (exitingRef.current) return;
-      // Re-push to prevent the actual navigation
-      window.history.pushState({ noBack: true }, '', window.location.href);
+      // Re-push to prevent the actual navigation while keeping React Router state
+      const latestState =
+        window.history.state && typeof window.history.state === 'object'
+          ? window.history.state
+          : currentHistoryState;
+      window.history.pushState({ ...latestState, noBack: true }, '', activeUrl);
       pauseQuiz('manual');
     };
 

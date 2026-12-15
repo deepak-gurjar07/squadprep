@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { X, Send, CheckCircle2, Pencil } from 'lucide-react';
 import { Question } from '@/types/exam';
@@ -22,6 +22,7 @@ interface ReportModalProps {
 }
 
 export default function ReportModal({ question, onClose }: ReportModalProps) {
+  const location = useLocation();
   const navigate = useNavigate();
   const [reason, setReason] = useState(REASONS[0]);
   const [description, setDescription] = useState('');
@@ -72,8 +73,18 @@ export default function ReportModal({ question, onClose }: ReportModalProps) {
   };
 
   const handleFixInEditor = () => {
+    const cleanParams = new URLSearchParams(location.search);
+    cleanParams.delete('fresh');
+    const cleanSearch = cleanParams.toString();
+    const returnTo = `${location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}`;
     onClose();
-    navigate(`/contribute?edit=${encodeURIComponent(question.id)}`);
+    navigate(`/contribute?edit=${encodeURIComponent(question.id)}`, {
+      state: {
+        returnTo,
+        returnState: location.state,
+        editQuestion: question,
+      },
+    });
   };
 
   return (

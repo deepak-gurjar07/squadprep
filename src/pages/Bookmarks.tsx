@@ -23,6 +23,7 @@ import {
   BookOpen,
   Check,
   Edit2,
+  Flag,
   Folder,
   FolderOpen,
   Loader2,
@@ -37,6 +38,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import LatexRenderer from '@/components/LatexRenderer';
+import ReportModal from '@/components/ReportModal';
 import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import {
   Dialog,
@@ -91,6 +93,7 @@ export function BookmarksVaultPanel({
   const [selectedQuestion, setSelectedQuestion] = useState<Question | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalLoading, setModalLoading] = useState(false);
+  const [reportingQuestion, setReportingQuestion] = useState<Question | null>(null);
 
   // Filters
   const [examFilter, setExamFilter] = useState<string>('ALL');
@@ -1302,9 +1305,25 @@ export function BookmarksVaultPanel({
               </div>
 
               <div className="bg-muted/60 border border-border/70 p-4 rounded-lg">
-                <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                   <p className="text-xs font-semibold text-muted-foreground">Explanation</p>
-                  <AskAiQuestionButton question={selectedQuestion} />
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setReportingQuestion(selectedQuestion);
+                        setIsModalOpen(false);
+                      }}
+                      title="Report an issue or wrong answer key"
+                      className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1"
+                    >
+                      <Flag className="w-3.5 h-3.5 shrink-0" />
+                      Report
+                    </Button>
+                    <AskAiQuestionButton question={selectedQuestion} />
+                  </div>
                 </div>
                 {selectedQuestion.explanation_image_url && (
                   <img
@@ -1341,6 +1360,13 @@ export function BookmarksVaultPanel({
         questions={recallQuestions}
         defaultDeckName={`Bookmarks · ${activeFolderLabel}`}
       />
+
+      {reportingQuestion && (
+        <ReportModal
+          question={reportingQuestion}
+          onClose={() => setReportingQuestion(null)}
+        />
+      )}
     </div>
   );
 }

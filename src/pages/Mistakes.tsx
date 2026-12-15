@@ -11,6 +11,7 @@ import {
   ChevronUp,
   Clock,
   Filter,
+  Flag,
   HelpCircle,
   Layers,
   Play,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import SEO from '@/components/SEO';
 import LatexRenderer from '@/components/LatexRenderer';
+import ReportModal from '@/components/ReportModal';
 import MistakesToRecallDialog from '@/components/recall/MistakesToRecallDialog';
 import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import VaultAiCoachButton from '@/components/ai/VaultAiCoachButton';
@@ -49,7 +51,7 @@ import {
   type MistakeSort,
   type VaultItem,
 } from '@/lib/mistakes/mistakeVault';
-import type { ExamType, QuizConfig } from '@/types/exam';
+import type { ExamType, Question, QuizConfig } from '@/types/exam';
 import { toast } from 'sonner';
 
 const PAGE_SIZE = 20;
@@ -116,9 +118,10 @@ export default function MistakesPage() {
   const [practiceMode, setPracticeMode] = useState<'learn' | 'timed'>('learn');
   const [batchSize, setBatchSize] = useState<number>(20);
 
-  // Expandable question details + Recall modal
+  // Expandable question details + Recall & Report modals
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [recallDialogOpen, setRecallDialogOpen] = useState(false);
+  const [reportingQuestion, setReportingQuestion] = useState<Question | null>(null);
 
   const setActiveTab = (next: VaultTab) => {
     setActiveTabState(next);
@@ -776,6 +779,7 @@ export default function MistakesPage() {
                     timeThresholdSec={timeThresholdSec}
                     expanded={expandedIds.has(item.questionId)}
                     onToggle={() => toggleExpand(item.questionId)}
+                    onReport={() => setReportingQuestion(item.question)}
                   />
                 ))}
 
@@ -829,6 +833,13 @@ export default function MistakesPage() {
         questions={recallQuestions}
         defaultDeckName={recallDeckSuggestion}
       />
+
+      {reportingQuestion && (
+        <ReportModal
+          question={reportingQuestion}
+          onClose={() => setReportingQuestion(null)}
+        />
+      )}
     </div>
   );
 }
@@ -839,6 +850,7 @@ interface VaultQuestionCardProps {
   timeThresholdSec: number;
   expanded: boolean;
   onToggle: () => void;
+  onReport: () => void;
 }
 
 function VaultQuestionCard({
@@ -847,6 +859,7 @@ function VaultQuestionCard({
   timeThresholdSec,
   expanded,
   onToggle,
+  onReport,
 }: VaultQuestionCardProps) {
   const q = item.question;
   const stemImages = getStemImageUrls(q);
@@ -1044,12 +1057,25 @@ function VaultQuestionCard({
           })()}
 
           <div className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed">
-            <div className="flex items-center justify-between gap-2 mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <p className="font-semibold text-foreground">Explanation</p>
-              <AskAiQuestionButton
-                question={q}
-                selectedAnswer={item.lastSelectedAnswer ?? null}
-              />
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={onReport}
+                  title="Report an issue or wrong answer key"
+                  className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1"
+                >
+                  <Flag className="w-3.5 h-3.5 shrink-0" />
+                  Report
+                </Button>
+                <AskAiQuestionButton
+                  question={q}
+                  selectedAnswer={item.lastSelectedAnswer ?? null}
+                />
+              </div>
             </div>
             {q.explanation_image_url && (
               <img

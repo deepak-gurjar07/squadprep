@@ -60,7 +60,7 @@ export function buildContextAwareQuickPrompts(
       'Solve this step-by-step in a simple way.',
       'Is there a faster exam shortcut or option-elimination trick?',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is actually right and why?`
         : 'What key formula or concept should I remember for this?',
       'Give me 1 similar practice problem to test myself.',
     ];
@@ -73,7 +73,7 @@ export function buildContextAwareQuickPrompts(
         'Break down the visual pattern or rule clearly.',
         'What quick elimination trick helps spot the right figure faster?',
         answeredWrong
-          ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+          ? `Compare option ${wrongLetter} vs. ${correctLetter} — which actually fits the pattern?`
           : 'Why do the other options break the pattern?',
         'What common traps should I watch out for in this type?',
       ];
@@ -82,7 +82,7 @@ export function buildContextAwareQuickPrompts(
       'Explain the logic and steps to crack this pattern.',
       'Is there a quick exam shortcut or trick for this type?',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is actually right and why?`
         : 'Why are the other options ruled out?',
       'Give me 1 similar reasoning question to practice.',
     ];
@@ -95,7 +95,7 @@ export function buildContextAwareQuickPrompts(
       return [
         'Point out the exact clue in the passage that proves the answer.',
         answeredWrong
-          ? `Why doesn’t option ${wrongLetter} match what the passage says?`
+          ? `Compare option ${wrongLetter} vs. ${correctLetter} against the passage — which fits best?`
           : 'Why are the other options distractors or out of scope?',
         'Summarize the main idea and tone of this passage in 3 lines.',
         'How can I spot this type of RC question faster in the exam?',
@@ -108,7 +108,7 @@ export function buildContextAwareQuickPrompts(
         'Explain the exact meaning with a simple example sentence.',
         'Give me a quick memory trick (mnemonic) or root word for this.',
         answeredWrong
-          ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+          ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is the better match and why?`
           : 'Explain the meanings of all 4 options so I learn them too.',
         'Share 2–3 closely related high-frequency exam words.',
       ];
@@ -120,7 +120,7 @@ export function buildContextAwareQuickPrompts(
         'Explain the logical flow and linking clues between the parts.',
         'What quick connector or pronoun trick helps solve ordering faster?',
         answeredWrong
-          ? `Why doesn’t option ${wrongLetter} work compared to ${correctLetter}?`
+          ? `Compare option ${wrongLetter} vs. ${correctLetter} for sentence flow — which works better?`
           : 'Why do the other options break the sentence flow?',
         'Give me 1 similar ordering question to practice.',
       ];
@@ -131,7 +131,7 @@ export function buildContextAwareQuickPrompts(
       return [
         'Explain the exact grammar rule behind the correct answer.',
         answeredWrong
-          ? `Why is option ${wrongLetter} grammatically wrong here?`
+          ? `Compare option ${wrongLetter} vs. ${correctLetter} grammatically — which is actually right?`
           : 'Why are the other options grammatically incorrect?',
         'What common exam exceptions or traps apply to this rule?',
         'Give me 1 quick practice sentence on the same grammar rule.',
@@ -142,7 +142,7 @@ export function buildContextAwareQuickPrompts(
     return [
       'Explain the language rule or meaning behind the correct answer.',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is actually right and why?`
         : 'Why are the other options incorrect?',
       'Give a simple example so this sticks in memory.',
       'Give me 1 similar English practice question.',
@@ -157,7 +157,7 @@ export function buildContextAwareQuickPrompts(
         ? 'Is there a quick formula, law, or shortcut to recall for this?'
         : 'Give a quick memory trick or everyday example for this concept.',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is scientifically right and why?`
         : 'Why are the other options scientifically incorrect?',
       'What other exam facts are commonly asked from this topic?',
     ];
@@ -169,7 +169,7 @@ export function buildContextAwareQuickPrompts(
       'Explain this concept simply without heavy jargon.',
       'Give me a quick mnemonic or memory trick to remember this.',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is actually right and why?`
         : 'Briefly clarify what the other options actually refer to.',
       'List 3 high-yield exam facts closely related to this topic.',
     ];
@@ -180,7 +180,7 @@ export function buildContextAwareQuickPrompts(
     return [
       'Explain this provision or concept in plain language.',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is actually right and why?`
         : 'Compare the other options—students often confuse these.',
       'Give a quick way to remember the key Articles, terms, or differences.',
       'What related follow-up question could appear in the exam?',
@@ -193,7 +193,7 @@ export function buildContextAwareQuickPrompts(
       'Give the key background story and facts behind this answer.',
       'Give me a quick memory hook or timeline trick to remember this.',
       answeredWrong
-        ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+        ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is factually right and why?`
         : 'Briefly explain what the other options are known for.',
       'Share 3 closely related high-yield facts asked in defence exams.',
     ];
@@ -203,7 +203,7 @@ export function buildContextAwareQuickPrompts(
   return [
     'Explain this clearly in simpler terms.',
     answeredWrong
-      ? `Why is option ${wrongLetter} wrong compared to ${correctLetter}?`
+      ? `Compare option ${wrongLetter} vs. ${correctLetter} — which is actually right and why?`
       : 'Why are the other options incorrect?',
     'What is the key takeaway I should remember for the exam?',
     'Give me 1 similar practice question to test myself.',

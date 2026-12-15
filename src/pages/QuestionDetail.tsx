@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import LatexRenderer from '@/components/LatexRenderer';
 import SEO from '@/components/SEO';
 import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
-import { CheckCircle, XCircle, ChevronRight, Loader2, BookOpen, Pencil } from 'lucide-react';
+import ReportModal from '@/components/ReportModal';
+import { CheckCircle, XCircle, ChevronRight, Loader2, BookOpen, Pencil, Flag } from 'lucide-react';
 import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError } from '@/lib/question-images';
 import {
   buildMetaDescription,
@@ -13,7 +14,7 @@ import {
 } from '@/lib/seo/jsonLd';
 import { db, type StoredQuestion } from '@/lib/offline/db';
 import { ensureQuestionsForExamSubject } from '@/lib/offline/githubSync';
-import type { ExamType } from '@/types/exam';
+import type { ExamType, Question } from '@/types/exam';
 
 const VALID_CODE = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -91,6 +92,7 @@ function inferExamFromCode(code: string): ExamType | null {
 
 export default function QuestionDetail() {
   const { questionCode } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
 
   const code = questionCode ?? '';
@@ -103,6 +105,7 @@ export default function QuestionDetail() {
 
   const [selected, setSelected] = useState<number | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
+  const [showReport, setShowReport] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +114,7 @@ export default function QuestionDetail() {
     setNotFound(false);
     setSelected(null);
     setPhase('idle');
+    setShowReport(false);
 
     if (!codeIsValid) {
       setNotFound(true);
@@ -266,7 +270,32 @@ export default function QuestionDetail() {
           )}
         </div>
         <Button asChild variant="ghost" size="sm" className="h-7 text-xs gap-1.5 text-muted-foreground">
-          <Link to={`/contribute?edit=${encodeURIComponent(row.id)}`}>
+          <Link
+            to={`/contribute?edit=${encodeURIComponent(row.id)}`}
+            state={{
+              returnTo: `${location.pathname}${location.search}`,
+              editQuestion: {
+                id: row.id,
+                questionCode: row.question_code,
+                exam: row.exam as ExamType,
+                subject: row.subject as Question['subject'],
+                topic: row.topic,
+                subtopic: row.subtopic ?? undefined,
+                difficulty: (row.difficulty || 'medium') as Question['difficulty'],
+                passage: row.passage ?? undefined,
+                question: row.question,
+                options: row.options,
+                correctAnswer: row.correct_answer,
+                explanation: row.explanation,
+                pyqYear: row.pyq_year ?? undefined,
+                image_url: row.image_url ?? undefined,
+                passage_image_url: row.passage_image_url ?? undefined,
+                explanation_image_url: row.explanation_image_url ?? undefined,
+                question_image_urls: row.question_image_urls ?? undefined,
+                option_image_urls: row.option_image_urls ?? undefined,
+              } satisfies Question,
+            }}
+          >
             <Pencil className="w-3.5 h-3.5" />
             Suggest Fix
           </Link>
@@ -396,26 +425,39 @@ export default function QuestionDetail() {
             </div>
 
             <section className="bg-muted p-4 rounded-md mb-6">
-              <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   Explanation
                 </p>
-                <AskAiQuestionButton
-                  question={{
-                    id: row.id,
-                    questionCode: row.question_code,
-                    exam: row.exam,
-                    subject: row.subject,
-                    topic: row.topic,
-                    subtopic: row.subtopic,
-                    passage: row.passage,
-                    question: row.question,
-                    options: row.options,
-                    correctAnswer: row.correct_answer,
-                    explanation: row.explanation,
-                  }}
-                  selectedAnswer={selected}
-                />
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setShowReport(true)}
+                    title="Report an issue or wrong answer key"
+                    className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1"
+                  >
+                    <Flag className="w-3.5 h-3.5 shrink-0" />
+                    Report
+                  </Button>
+                  <AskAiQuestionButton
+                    question={{
+                      id: row.id,
+                      questionCode: row.question_code,
+                      exam: row.exam,
+                      subject: row.subject,
+                      topic: row.topic,
+                      subtopic: row.subtopic,
+                      passage: row.passage,
+                      question: row.question,
+                      options: row.options,
+                      correctAnswer: row.correct_answer,
+                      explanation: row.explanation,
+                    }}
+                    selectedAnswer={selected}
+                  />
+                </div>
               </div>
               {row.explanation_image_url && (
                 <img
@@ -475,6 +517,28 @@ export default function QuestionDetail() {
             ))}
           </ul>
         </aside>
+      )}
+      {showReport && row && (
+        <ReportModal
+          question={
+            {
+              id: row.id,
+              questionCode: row.question_code,
+              exam: row.exam as ExamType,
+              subject: row.subject as Question['subject'],
+              topic: row.topic,
+              subtopic: row.subtopic ?? undefined,
+              difficulty: (row.difficulty || 'medium') as Question['difficulty'],
+              passage: row.passage ?? undefined,
+              question: row.question,
+              options: row.options,
+              correctAnswer: row.correct_answer,
+              explanation: row.explanation,
+              pyqYear: row.pyq_year ?? undefined,
+            } satisfies Question
+          }
+          onClose={() => setShowReport(false)}
+        />
       )}
     </div>
   );

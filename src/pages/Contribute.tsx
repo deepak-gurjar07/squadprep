@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   Plus,
   Trash2,
   Download,
@@ -22,6 +23,7 @@ import {
   FolderOpen,
   HelpCircle,
   Mail,
+  RefreshCw,
   Wand2,
   X,
 } from 'lucide-react';
@@ -48,6 +50,7 @@ import EmailContributionModal, {
 import LatexRenderer from '@/components/LatexRenderer';
 import SEO from '@/components/SEO';
 import { db, type LocalQuestionDraft, type QuestionPool, type StoredQuestion } from '@/lib/offline/db';
+import { syncAllSubjectPacks, warmPacksForExamSubject } from '@/lib/offline/githubSync';
 import {
   computeSha256Hex,
   validatePackPayload,
@@ -77,7 +80,7 @@ import {
   getTransformedImageUrl,
   onTransformError,
 } from '@/lib/question-images';
-import type { Difficulty, ExamType, GatPart, Subject } from '@/types/exam';
+import type { Difficulty, ExamType, GatPart, Question, Subject } from '@/types/exam';
 import { isGatSubject } from '@/lib/nda-utils';
 import { toast } from 'sonner';
 
@@ -186,8 +189,72 @@ function formatFriendlyValidationIssue(issue: { path: string; message: string })
 
 const CONTRIBUTE_ACTIVE_TAB_KEY = 'squadprep:contribute:activeTab:v1';
 
+interface ContributeReturnInfo {
+  returnTo: string;
+  returnState?: unknown;
+  label: string;
+}
+
+function getReturnPageLabel(path: string): string {
+  if (path.startsWith('/mistakes')) return 'Revision Vault';
+  if (path.startsWith('/bookmarks')) return 'Bookmarks';
+  if (path.startsWith('/solutions/')) return 'Solutions';
+  if (path.startsWith('/results/')) return 'Result';
+  if (path.startsWith('/questions/')) return 'Question';
+  if (path.startsWith('/quiz') || path.includes('/quiz')) return 'Quiz';
+  return 'Previous Page';
+}
+
+function inferExamFromQuestionId(idOrCode: string): ExamType | null {
+  const upper = idOrCode.trim().toUpperCase();
+  if (upper.startsWith('CDS')) return 'CDS';
+  if (upper.startsWith('NDA')) return 'NDA';
+  if (upper.startsWith('AFCAT')) return 'AFCAT';
+  if (upper.startsWith('CAPF')) return 'CAPF';
+  return null;
+}
+
+function hasMeaningfulDraftContent(d: LocalQuestionDraft): boolean {
+  return (
+    d.action === 'edit' ||
+    d.question.trim().length > 0 ||
+    d.topic.trim().length > 0 ||
+    d.explanation.trim().length > 0 ||
+    d.options.some((o) => o.trim().length > 0)
+  );
+}
+
 export default function ContributePage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navState = location.state as {
+    returnTo?: string;
+    returnState?: unknown;
+    editQuestion?: Question;
+  } | null;
+
+  const [returnInfo, setReturnInfo] = useState<ContributeReturnInfo | null>(() => {
+    if (navState?.returnTo && navState.returnTo !== '/contribute') {
+      return {
+        returnTo: navState.returnTo,
+        returnState: navState.returnState,
+        label: getReturnPageLabel(navState.returnTo),
+      };
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    if (navState?.returnTo && navState.returnTo !== '/contribute') {
+      setReturnInfo({
+        returnTo: navState.returnTo,
+        returnState: navState.returnState,
+        label: getReturnPageLabel(navState.returnTo),
+      });
+    }
+  }, [navState?.returnTo, navState?.returnState]);
+
   const [activeTab, setActiveTab] = useState<'single' | 'bulk'>(() => {
     if (searchParams.get('edit')) return 'single';
     const mode = searchParams.get('mode');
@@ -224,11 +291,22 @@ export default function ContributePage() {
   const [activeDraft, setActiveDraft] = useState<LocalQuestionDraft>(() => createEmptyDraft('CDS'));
   const [dirty, setDirty] = useState(false);
 
+  const activeDraftRef = useRef(activeDraft);
+  activeDraftRef.current = activeDraft;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const hasInitializedDraftsRef = useRef(false);
+  const handledEditKeyRef = useRef<string | null>(null);
+
   // Fork existing question modal
   const [forkOpen, setForkOpen] = useState(false);
   const [forkQuery, setForkQuery] = useState('');
+  const [forkExamFilter, setForkExamFilter] = useState<'ALL' | ExamType>('ALL');
   const [forkResults, setForkResults] = useState<StoredQuestion[]>([]);
+  const [forkTotalCached, setForkTotalCached] = useState(0);
+  const [forkMatchCount, setForkMatchCount] = useState(0);
   const [forkSearching, setForkSearching] = useState(false);
+  const [forkSyncing, setForkSyncing] = useState(false);
 
   // Export PR-Ready JSON modal
   const [prExportModal, setPrExportModal] = useState<{
@@ -257,77 +335,178 @@ export default function ContributePage() {
     return rows;
   }, []);
 
-  const forkQuestionIntoDraft = useCallback((q: StoredQuestion) => {
-    const now = new Date().toISOString();
-    const opts: [string, string, string, string] = [
-      q.options[0] ?? '',
-      q.options[1] ?? '',
-      q.options[2] ?? '',
-      q.options[3] ?? '',
-    ];
-    const forked: LocalQuestionDraft = {
-      draftId: `edit-${q.id}-${Date.now().toString(36)}`,
-      action: 'edit',
-      targetPackId: q.packId || `${q.exam.toLowerCase()}-custom`,
-      paperId: q.paperId || `${q.exam}-${q.pyqYear ?? new Date().getFullYear()}-${q.pyqSession ?? 1}-${q.pyqPaper ?? 1}`,
-      pool: q.pool || 'pyq',
-      exam: q.exam,
-      subject: q.subject,
-      part: q.part ?? null,
-      topic: q.topic || '',
-      subtopic: q.subtopic || '',
-      difficulty: q.difficulty || 'medium',
-      questionCode: q.questionCode || q.id,
-      pyqYear: q.pyqYear,
-      pyqSession: q.pyqSession ?? null,
-      pyqPaper: q.pyqPaper,
-      mockId: q.mockId || '',
-      passage: q.passage || '',
-      question: q.question || '',
-      options: opts,
-      correctAnswer: q.correctAnswer ?? 0,
-      explanation: q.explanation || '',
-      image_url: q.image_url ?? null,
-      passage_image_url: q.passage_image_url ?? null,
-      explanation_image_url: q.explanation_image_url ?? null,
-      question_image_urls: q.question_image_urls ?? (q.image_url ? [q.image_url] : null),
-      option_image_urls: q.option_image_urls ?? null,
-      contributorNote: '',
-      sourceQuestionId: q.id,
-      createdAt: now,
-      updatedAt: now,
+  const persistCurrentDraftIfDirty = useCallback(async () => {
+    if (!dirtyRef.current) return;
+    const current = activeDraftRef.current;
+    if (!hasMeaningfulDraftContent(current)) return;
+    const saved: LocalQuestionDraft = {
+      ...current,
+      updatedAt: new Date().toISOString(),
     };
-    setActiveDraft(forked);
-    setDirty(true);
-    toast.info(`Loaded "${q.questionCode || q.id}" into the form so you can edit it.`);
+    await db.drafts.put(saved);
+    setDirty(false);
   }, []);
 
-  // Load existing drafts + honor ?edit=<questionId> query param
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      const existing = await loadDrafts();
-      if (!active) return;
+  const forkQuestionIntoDraft = useCallback(
+    async (q: StoredQuestion | Question) => {
+      // Preserve any unsaved work in the currently open draft before loading the new question
+      await persistCurrentDraftIfDirty();
 
-      const editId = searchParams.get('edit');
-      if (editId) {
-        const found = await db.questions.get(editId);
-        if (found && active) {
-          setActiveTab('single');
-          forkQuestionIntoDraft(found);
-          setSearchParams({}, { replace: true });
-          return;
-        }
+      const allSaved = await db.drafts.toArray();
+      const existingForQuestion = allSaved.find((d) => d.sourceQuestionId === q.id);
+      if (existingForQuestion) {
+        setActiveDraft(existingForQuestion);
+        setDirty(false);
+        await loadDrafts();
+        toast.info(`Resumed your saved draft for "${q.questionCode || q.id}".`);
+        return;
       }
 
+      const stored = q as Partial<StoredQuestion>;
+      const now = new Date().toISOString();
+      const opts: [string, string, string, string] = [
+        q.options?.[0] ?? '',
+        q.options?.[1] ?? '',
+        q.options?.[2] ?? '',
+        q.options?.[3] ?? '',
+      ];
+      const forked: LocalQuestionDraft = {
+        draftId: `edit-${q.id}-${Date.now().toString(36)}`,
+        action: 'edit',
+        targetPackId: stored.packId || `${q.exam.toLowerCase()}-custom`,
+        paperId:
+          stored.paperId ||
+          `${q.exam}-${q.pyqYear ?? new Date().getFullYear()}-${q.pyqSession ?? 1}-${q.pyqPaper ?? 1}`,
+        pool: stored.pool || 'pyq',
+        exam: q.exam,
+        subject: q.subject,
+        part: q.part ?? null,
+        topic: q.topic || '',
+        subtopic: q.subtopic || '',
+        difficulty: q.difficulty || 'medium',
+        questionCode: q.questionCode || q.id,
+        pyqYear: q.pyqYear,
+        pyqSession: q.pyqSession ?? null,
+        pyqPaper: q.pyqPaper,
+        mockId: stored.mockId || '',
+        passage: q.passage || '',
+        question: q.question || '',
+        options: opts,
+        correctAnswer: q.correctAnswer ?? 0,
+        explanation: q.explanation || '',
+        image_url: q.image_url ?? null,
+        passage_image_url: q.passage_image_url ?? null,
+        explanation_image_url: q.explanation_image_url ?? null,
+        question_image_urls: q.question_image_urls ?? (q.image_url ? [q.image_url] : null),
+        option_image_urls: q.option_image_urls ?? null,
+        contributorNote: '',
+        sourceQuestionId: q.id,
+        createdAt: now,
+        updatedAt: now,
+      };
+      // Save immediately to Drafts so editing multiple questions builds a clean multi-draft queue
+      await db.drafts.put(forked);
+      setActiveDraft(forked);
+      setDirty(false);
+      const updatedRows = await loadDrafts();
+      if (updatedRows.length > 1) {
+        setSelectedIds(new Set(updatedRows.map((d) => d.draftId)));
+      }
+      toast.success(
+        updatedRows.length > 1
+          ? `Loaded "${q.questionCode || q.id}" into editor (${updatedRows.length} drafts ready to batch).`
+          : `Loaded "${q.questionCode || q.id}" into the editor.`,
+      );
+    },
+    [loadDrafts, persistCurrentDraftIfDirty],
+  );
+
+  // Load existing drafts once on mount, and honor ?edit=<questionId> without
+  // overwriting the newly loaded question when clearing the query param.
+  useEffect(() => {
+    let active = true;
+    const editId = searchParams.get('edit');
+
+    (async () => {
+      if (editId) {
+        const editKey = `${location.key}:${editId}`;
+        if (handledEditKeyRef.current === editKey) return;
+        handledEditKeyRef.current = editKey;
+        hasInitializedDraftsRef.current = true;
+
+        setActiveTab('single');
+
+        // 1. Prefer full question object passed in router state (works even for mock/unsynced questions)
+        let target: StoredQuestion | Question | undefined =
+          navState?.editQuestion && navState.editQuestion.id === editId
+            ? navState.editQuestion
+            : undefined;
+
+        // 2. Look up by primary ID or questionCode in IndexedDB
+        if (!target) {
+          target = await db.questions.get(editId);
+        }
+        if (!target) {
+          target = await db.questions.where('questionCode').equalsIgnoreCase(editId).first();
+        }
+
+        // 3. If not cached yet, try warming the inferred exam's packs and retry
+        if (!target) {
+          const inferredExam = inferExamFromQuestionId(editId);
+          if (inferredExam) {
+            await warmPacksForExamSubject(inferredExam).catch(() => false);
+            target =
+              (await db.questions.get(editId)) ??
+              (await db.questions.where('questionCode').equalsIgnoreCase(editId).first());
+          }
+        }
+
+        if (!active) return;
+
+        if (target) {
+          await forkQuestionIntoDraft(target);
+        } else {
+          await loadDrafts();
+          toast.error(
+            `Could not find "${editId}" locally. Open "Fix Existing" and tap "Sync All Packs" to load it.`,
+          );
+        }
+
+        if (active) {
+          setSearchParams({}, { replace: true, state: location.state });
+        }
+        return;
+      }
+
+      if (hasInitializedDraftsRef.current) return;
+      hasInitializedDraftsRef.current = true;
+
+      const existing = await loadDrafts();
+      if (!active) return;
       if (existing.length > 0) {
         setActiveDraft(existing[0]);
       }
     })();
+
     return () => {
       active = false;
     };
-  }, [loadDrafts, searchParams, setSearchParams, forkQuestionIntoDraft]);
+  }, [
+    loadDrafts,
+    location.key,
+    location.state,
+    navState?.editQuestion,
+    searchParams,
+    setSearchParams,
+    forkQuestionIntoDraft,
+  ]);
+
+  const handleReturnToSource = async () => {
+    if (!returnInfo) return;
+    await persistCurrentDraftIfDirty();
+    await loadDrafts();
+    navigate(returnInfo.returnTo, { state: returnInfo.returnState });
+  };
 
   // Live Zod validation of the active draft
   const validation = useMemo(() => {
@@ -478,10 +657,12 @@ export default function ContributePage() {
     toast.success('Draft saved on your device.');
   };
 
-  const handleNewDraft = () => {
+  const handleNewDraft = async () => {
+    await persistCurrentDraftIfDirty();
+    await loadDrafts();
     const fresh = createEmptyDraft(activeDraft.exam);
     setActiveDraft(fresh);
-    setDirty(true);
+    setDirty(false);
   };
 
   const draftHasUnwrappedMath = useMemo(
@@ -747,36 +928,95 @@ export default function ContributePage() {
     toast.success('Draft deleted.');
   };
 
-  const handleSearchCachedQuestions = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    const term = forkQuery.trim().toLowerCase();
-    setForkSearching(true);
+  const handleSearchCachedQuestions = useCallback(
+    async (e?: React.FormEvent, overrideQuery?: string, overrideExam?: 'ALL' | ExamType) => {
+      e?.preventDefault();
+      const rawTerm = (overrideQuery ?? forkQuery).trim().toLowerCase();
+      const activeExam = overrideExam ?? forkExamFilter;
+      const tokens = rawTerm.split(/\s+/).filter(Boolean);
+
+      setForkSearching(true);
+      try {
+        // Scan ALL cached questions in IndexedDB (no 3000-row truncation!)
+        const all = await db.questions.toArray();
+        setForkTotalCached(all.length);
+
+        const scored: { q: StoredQuestion; score: number }[] = [];
+        for (const q of all) {
+          if (activeExam !== 'ALL' && q.exam !== activeExam) continue;
+
+          if (tokens.length === 0) {
+            scored.push({ q, score: 0 });
+            continue;
+          }
+
+          const codeLower = (q.questionCode || '').toLowerCase();
+          const idLower = q.id.toLowerCase();
+          const topicLower = (q.topic || '').toLowerCase();
+          const subtopicLower = (q.subtopic || '').toLowerCase();
+          const optionsLower = Array.isArray(q.options) ? q.options.join(' ').toLowerCase() : '';
+          const haystack = [
+            codeLower,
+            idLower,
+            q.exam.toLowerCase(),
+            (q.subject || '').toLowerCase(),
+            topicLower,
+            subtopicLower,
+            (q.question || '').toLowerCase(),
+            (q.passage || '').toLowerCase(),
+            optionsLower,
+          ].join(' ');
+
+          let matchesAll = true;
+          for (const tok of tokens) {
+            if (!haystack.includes(tok)) {
+              matchesAll = false;
+              break;
+            }
+          }
+          if (!matchesAll) continue;
+
+          let score = 1;
+          if (codeLower === rawTerm || idLower === rawTerm) score = 100;
+          else if (codeLower.includes(rawTerm) || idLower.includes(rawTerm)) score = 60;
+          else if (topicLower.includes(rawTerm) || subtopicLower.includes(rawTerm)) score = 20;
+          else if ((q.question || '').toLowerCase().includes(rawTerm)) score = 10;
+
+          scored.push({ q, score });
+        }
+
+        if (tokens.length > 0) {
+          scored.sort((a, b) => b.score - a.score);
+        }
+        setForkMatchCount(scored.length);
+        setForkResults(scored.slice(0, 50).map((s) => s.q));
+      } finally {
+        setForkSearching(false);
+      }
+    },
+    [forkExamFilter, forkQuery],
+  );
+
+  const handleSyncAllPacksForSearch = async () => {
+    setForkSyncing(true);
     try {
-      const all = await db.questions.limit(3000).toArray();
-      const matched = all
-        .filter((q) => {
-          if (!term) return true;
-          return (
-            (q.questionCode && q.questionCode.toLowerCase().includes(term)) ||
-            q.id.toLowerCase().includes(term) ||
-            q.question.toLowerCase().includes(term) ||
-            q.topic.toLowerCase().includes(term) ||
-            q.subject.toLowerCase().includes(term)
-          );
-        })
-        .slice(0, 25);
-      setForkResults(matched);
+      await syncAllSubjectPacks();
+      toast.success('All question packs synced to this device.');
+      await handleSearchCachedQuestions();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not sync packs right now.');
     } finally {
-      setForkSearching(false);
+      setForkSyncing(false);
     }
   };
 
   useEffect(() => {
-    if (forkOpen) {
+    if (!forkOpen) return;
+    const timer = window.setTimeout(() => {
       void handleSearchCachedQuestions();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forkOpen]);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [forkOpen, forkQuery, forkExamFilter, handleSearchCachedQuestions]);
 
   const prepareSingleExportData = async () => {
     // Save active draft first if dirty
@@ -960,6 +1200,16 @@ export default function ContributePage() {
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-border/70">
             <div className="space-y-1">
+              {returnInfo && (
+                <button
+                  type="button"
+                  onClick={() => void handleReturnToSource()}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline mb-1"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to {returnInfo.label}
+                </button>
+              )}
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                 Contribute Questions
               </h1>
@@ -1130,7 +1380,9 @@ export default function ContributePage() {
                               />
                               <button
                                 type="button"
-                                onClick={() => {
+                                onClick={async () => {
+                                  await persistCurrentDraftIfDirty();
+                                  await loadDrafts();
                                   setActiveDraft(d);
                                   setDirty(false);
                                 }}
@@ -1717,6 +1969,29 @@ export default function ContributePage() {
 
                 {/* Readiness & Submit Controls */}
                 <div className="pt-4 border-t border-border/60 space-y-3">
+                  {drafts.length > 1 && (
+                    <div className="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-foreground">
+                        <strong>{drafts.length} drafts</strong> saved on device
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSelectedIds(
+                            selectedIds.size === drafts.length
+                              ? new Set()
+                              : new Set(drafts.map((d) => d.draftId)),
+                          )
+                        }
+                        className="font-semibold text-primary hover:underline shrink-0"
+                      >
+                        {selectedIds.size === drafts.length
+                          ? 'Submit current only'
+                          : `Batch all ${drafts.length}`}
+                      </button>
+                    </div>
+                  )}
+
                   {validation.valid ? (
                     <div className="flex items-center gap-2 text-xs font-medium text-success">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -1846,50 +2121,116 @@ export default function ContributePage() {
 
       {/* ── Edit an Existing Question Modal ── */}
       <Dialog open={forkOpen} onOpenChange={setForkOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+        <DialogContent className="max-w-2xl max-h-[84vh] flex flex-col">
           <DialogHeader>
             <DialogTitle>Edit an Existing Question</DialogTitle>
             <DialogDescription>
-              Search questions saved on your device to fix a typo, wrong answer key, or explanation.
+              Search all questions synced on your device by code, keyword, option text, topic, or subtopic.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSearchCachedQuestions} className="flex gap-2">
-            <input
-              type="text"
-              value={forkQuery}
-              onChange={(e) => setForkQuery(e.target.value)}
-              placeholder="Search by question code, keyword, or topic..."
-              className="flex-1 px-3 py-2 text-sm border border-border rounded-md bg-background"
-            />
-            <Button type="submit" size="sm" disabled={forkSearching}>
-              Search
-            </Button>
-          </form>
+          <div className="space-y-2.5">
+            <form onSubmit={(e) => void handleSearchCachedQuestions(e)} className="flex gap-2">
+              <input
+                type="text"
+                value={forkQuery}
+                onChange={(e) => setForkQuery(e.target.value)}
+                placeholder="Search by question code, keyword, option, or topic…"
+                className="flex-1 px-3 py-2 text-sm border border-border rounded-md bg-background"
+              />
+              <Button type="submit" size="sm" disabled={forkSearching}>
+                {forkSearching ? 'Searching…' : 'Search'}
+              </Button>
+            </form>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1 bg-muted rounded-lg p-0.5">
+                {(['ALL', ...EXAMS] as const).map((ex) => (
+                  <button
+                    key={ex}
+                    type="button"
+                    onClick={() => setForkExamFilter(ex)}
+                    className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                      forkExamFilter === ex
+                        ? 'bg-background text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    {ex === 'ALL' ? 'All Exams' : ex}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <span className="tabular-nums">
+                  {forkMatchCount > 0
+                    ? `Showing ${forkResults.length} of ${forkMatchCount} (${forkTotalCached.toLocaleString()} cached)`
+                    : `${forkTotalCached.toLocaleString()} cached locally`}
+                </span>
+                <button
+                  type="button"
+                  disabled={forkSyncing}
+                  onClick={() => void handleSyncAllPacksForSearch()}
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline disabled:opacity-50"
+                  title="Download any unsynced exam packs so every question is searchable"
+                >
+                  <RefreshCw className={`w-3 h-3 ${forkSyncing ? 'animate-spin' : ''}`} />
+                  {forkSyncing ? 'Syncing…' : 'Sync all packs'}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="flex-1 overflow-y-auto space-y-2 mt-2 pr-1">
             {forkResults.length === 0 ? (
-              <p className="text-xs text-muted-foreground text-center py-8">
-                No questions saved on your device yet. Download a subject pack in Offline Library first.
-              </p>
-            ) : (
-              forkResults.map((q) => (
-                <button
-                  key={q.id}
+              <div className="text-xs text-muted-foreground text-center py-8 space-y-2.5">
+                <p>
+                  {forkTotalCached === 0
+                    ? 'No question packs are cached on this device yet.'
+                    : `No matches found in the ${forkTotalCached.toLocaleString()} cached questions.`}
+                </p>
+                <Button
                   type="button"
-                  onClick={() => {
-                    forkQuestionIntoDraft(q);
-                    setForkOpen(false);
-                  }}
-                  className="w-full text-left rounded-lg border border-border p-3 hover:bg-muted/50 transition-colors"
+                  size="sm"
+                  variant="outline"
+                  disabled={forkSyncing}
+                  onClick={() => void handleSyncAllPacksForSearch()}
+                  className="gap-1.5 text-xs"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground mb-1">
-                    <span className="font-semibold text-foreground">
-                      {q.exam} · {q.subject} · {q.topic}
-                    </span>
-                    <span className="font-mono">{q.questionCode || q.id}</span>
-                  </div>
-                  <p className="text-xs text-foreground line-clamp-2">{q.question}</p>
-                </button>
-              ))
+                  <RefreshCw className={`w-3.5 h-3.5 ${forkSyncing ? 'animate-spin' : ''}`} />
+                  {forkSyncing ? 'Syncing all question packs…' : 'Sync All Question Packs'}
+                </Button>
+              </div>
+            ) : (
+              forkResults.map((q) => {
+                const alreadyInDrafts = drafts.some((d) => d.sourceQuestionId === q.id);
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={async () => {
+                      await forkQuestionIntoDraft(q);
+                      setForkOpen(false);
+                    }}
+                    className="w-full text-left rounded-lg border border-border p-3 hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground mb-1">
+                      <span className="font-semibold text-foreground">
+                        {q.exam} · {q.subject} · {q.topic}
+                        {q.subtopic ? ` · ${q.subtopic}` : ''}
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        {alreadyInDrafts && (
+                          <span className="px-1.5 py-0.5 rounded bg-primary/10 text-primary font-semibold text-[10px]">
+                            In Drafts
+                          </span>
+                        )}
+                        <span className="font-mono">{q.questionCode || q.id}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-foreground line-clamp-2">{q.question}</p>
+                  </button>
+                );
+              })
             )}
           </div>
         </DialogContent>

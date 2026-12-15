@@ -377,8 +377,8 @@ function formatCompactQuestionBlock(
         : optionLetter(item.lastSelectedAnswer);
     attemptTag =
       item.lastOutcome === 'correct'
-        ? `Latest correct (${pickedText})`
-        : `Picked wrong: ${pickedText}`;
+        ? `Latest: ${pickedText} (matches recorded key)`
+        : `Picked: ${pickedText} (differs from recorded key)`;
   }
 
   const flags: string[] = [];
@@ -399,8 +399,8 @@ function formatCompactQuestionBlock(
   return [
     `#${globalNumber} [${metaParts || q.subject}] (${flags.join(', ')})`,
     `Q: ${stem}`,
-    `Student: ${attemptTag} | Correct: ${correctText}`,
-    expl ? `Key idea: ${expl}` : '',
+    `Student: ${attemptTag} | Recorded Key: ${correctText}`,
+    expl ? `Recorded Note: ${expl}` : '',
   ]
     .filter(Boolean)
     .join('\n');
@@ -655,7 +655,9 @@ export function buildVaultCoachPayload(params: {
     ...coachingRules,
     '- Use LaTeX ($...$ for inline math, $$...$$ for display math) for formulas and calculations.',
     '- Use **bold** headings and concise bullet points—avoid long walls of text.',
-    '- Only cite statistics and questions present in the Revision Vault context below; never invent past attempt data.',
+    '- **Independent Answer-Key Verification (Critical):** Always verify the reasoning, math, grammar, or facts of any question you discuss independently before trusting its recorded answer key. Never bend your reasoning just to defend a recorded key.',
+    '- **If Your Reasoning Conflicts With a Recorded Answer Key:** Clearly flag that question with **Possible Answer-Key Error** (referencing its # number), give the answer supported by your own reasoning with a clear justification, advise the student to **verify via an internet search or trusted official source** as a backup, and ask them to **report the question to the admin** (via Report Question / Feedback) so the answer key can be updated.',
+    '- Only cite attempt statistics and questions present in the Revision Vault context below; never invent past attempt history.',
     '',
     '--- REVISION VAULT FOCUS CONTEXT ---',
     `Focus: ${scopeLabel} (${focus.mode === 'subtopic' ? 'Single Subtopic' : focus.mode === 'topic' ? 'Single Topic' : 'Single Subject'})`,
