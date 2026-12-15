@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2026-12-14T01:27:00.308Z",
+  "generatedAt": "2026-12-15T01:54:45.671Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
@@ -297,8 +297,8 @@
         "Reasoning": 32
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2020-session-2-paper-1.701c21c853ab.json",
-      "sha256": "701c21c853ab99f2cfb388bf3c196f3fde6f1b5e11667ae584f098cfe2eee844"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2020-session-2-paper-1.275a26414655.json",
+      "sha256": "275a26414655a4ecde72cfa295de1f3957b145f305df6f99094aa4266a2cba71"
     },
     {
       "id": "CDS-2026-1-1",
@@ -1456,8 +1456,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-english.4b46d632b9e1.json",
-      "sha256": "4b46d632b9e1775eb697517b604dc318f7850f4c21d9436c85de8a0a15dc6b39"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-english.db9a5f0659da.json",
+      "sha256": "db9a5f0659da2163e7af1123faa21ce22087852a5e32b2aa6a044e419c18912c"
     },
     {
       "id": "AFCAT-general-knowledge",
