@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2026-12-15T01:54:45.671Z",
+  "generatedAt": "2026-12-15T03:14:02.391Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
-    "pyq_afcat": 1300
+    "pyq_afcat": 1304
   },
-  "totalQuestions": 9520,
+  "totalQuestions": 9524,
   "papers": [
     {
       "id": "AFCAT-2026-2-1",
@@ -61,20 +61,22 @@
       "session": 1,
       "paper": 1,
       "subjects": [
+        "Elementary Mathematics",
         "English",
         "General Knowledge",
         "Mathematics",
         "Reasoning"
       ],
       "subjectCounts": {
+        "Elementary Mathematics": 3,
         "English": 29,
         "General Knowledge": 25,
         "Mathematics": 21,
-        "Reasoning": 25
+        "Reasoning": 26
       },
-      "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.3f14debb4158.json",
-      "sha256": "3f14debb41588f0f1b88f27f9d8a00f905811679e1b3c0153b2145d7dad7c615"
+      "count": 104,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.2fe90ef2d0b9.json",
+      "sha256": "2fe90ef2d0b9312e7d353a3dc2c8835a5286da9a79d8eda9c9f156bf11f64d2b"
     },
     {
       "id": "AFCAT-2025-2-2",
@@ -1683,7 +1685,7 @@
       "id": "AFCAT-reasoning",
       "exam": "AFCAT",
       "subject": "Reasoning",
-      "count": 337,
+      "count": 338,
       "years": [
         2026,
         2025,
@@ -1708,7 +1710,7 @@
         },
         {
           "name": "Verbal Reasoning",
-          "count": 247,
+          "count": 248,
           "subtopics": [
             "Alphabet and Number Test",
             "Analogy",
@@ -1725,14 +1727,14 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.e4134549d8b4.json",
-      "sha256": "e4134549d8b442e3ca2544a74da218ed8894c2dcd80d4211bd9a8137038fe099"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.42b97a3a2759.json",
+      "sha256": "42b97a3a27591d277861ff71be3362ff751e138ee7b8422304aad4607d451a71"
     },
     {
       "id": "CDS-elementary-mathematics",
       "exam": "CDS",
       "subject": "Elementary Mathematics",
-      "count": 1200,
+      "count": 1203,
       "years": [
         2026,
         2025,
@@ -1783,7 +1785,7 @@
         },
         {
           "name": "Geometry",
-          "count": 182,
+          "count": 183,
           "subtopics": [
             "Circles",
             "Lines & Angles",
@@ -1793,7 +1795,7 @@
         },
         {
           "name": "Mensuration",
-          "count": 196,
+          "count": 198,
           "subtopics": [
             "2D Mensuration",
             "3D Mensuration"
@@ -1830,8 +1832,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.14918736085f.json",
-      "sha256": "14918736085fd24ee656dc65d87ad679a1886746fccac26f6fdcd46c568dcaca"
+      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.fbf96d996242.json",
+      "sha256": "fbf96d996242b2bed5440278f33b23e81899c93e5994c051a158b7d10052f298"
     },
     {
       "id": "CDS-english",
