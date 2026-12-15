@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "packId": "subject:AFCAT-english",
+  "paperId": "AFCAT-2020-2-1",
+  "pool": "pyq",
+  "questions": [
+    {
+      "id": "c45b36b7-1c85-470d-8be2-5d56586a26c7",
+      "questionCode": "AFCAT-2020-2-Q012",
+      "paperId": "AFCAT-2020-2-1",
+      "exam": "AFCAT",
+      "subject": "English",
+      "part": null,
+      "topic": "Vocabulary",
+      "subtopic": "Idioms & Phrases",
+      "difficulty": "medium",
+      "passage": "Directions (Q. Nos. 10-12) In these questions, four alternatives are given for the idiom/phrase. Choose the alternative, which <strong>BEST</strong> expresses the meaning of the idiom/phrase, given in italics in the sentence.",
+      "image_url": null,
+      "passage_image_url": null,
+      "explanation_image_url": null,
+      "question_image_urls": null,
+      "option_image_urls": null,
+      "question": "The party stalwarts have advised the President to <u>take it lying down</u> for a while.",
+      "options": [
+        "to show no reaction",
+        "to take rest",
+        "to be on the defensive",
+        "to be cautious"
+      ],
+      "correctAnswer": 0,
+      "explanation": "take it lying down: Means to accept an insult, defeat, or criticism passively without fighting back, protesting, or reacting.\n​Why the others don't fit: It refers to passive endurance rather than physical rest (B), actively defending oneself (C), or merely being careful (D).",
+      "pyqYear": 2020,
+      "pyqSession": 2,
+      "pyqPaper": 1
+    }
+  ]
+}
