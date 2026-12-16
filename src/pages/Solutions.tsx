@@ -14,7 +14,7 @@ import BookmarkButton from '@/components/BookmarkButton';
 import AskAiQuestionButton from '@/components/ai/AskAiQuestionButton';
 import AskAiChatPanel from '@/components/ai/AskAiChatPanel';
 import { getStemImageUrls, getOptionImageUrl, getTransformedImageUrl, onTransformError, preloadQuestionsDiagrams } from '@/lib/question-images';
-import { getResultByIdAsync } from '@/lib/quiz-utils';
+import { getResultByIdAsync, getQuestionMarks } from '@/lib/quiz-utils';
 import { refreshResultContent } from '@/lib/refresh-result-content';
 import { QUIZ_FONT_SIZES, MAX_QUIZ_FONT_IDX, loadQuizFontIdx, saveQuizFontIdx } from '@/lib/quiz-font-size';
 import { GAT_SUBJECT_LABEL } from '@/lib/nda-utils';
@@ -305,16 +305,7 @@ export default function SolutionsPage() {
 
   // Per-question marking scheme. Mirrors calculateNetScore() so the marks shown
   // against each question match how the attempt was actually scored.
-  const marks = (() => {
-    if (exam === 'AFCAT') return { pos: 3, neg: 1 };
-    if (exam === 'NDA') {
-      return q.subject === 'Mathematics' ? { pos: 2.5, neg: 0.83 } : { pos: 4, neg: 1.33 };
-    }
-    if (exam === 'CDS') {
-      return q.subject === 'Elementary Mathematics' ? { pos: 1, neg: 0.33 } : { pos: 0.83, neg: 0.28 };
-    }
-    return { pos: 1, neg: 0.33 };
-  })();
+  const marks = getQuestionMarks(exam, q.subject);
   const marksGained = status === 'correct' ? marks.pos : status === 'incorrect' ? -marks.neg : 0;
 
   const backToResult = () => navigate(`/results/${result.id}`, { state: { result } });
@@ -339,6 +330,7 @@ export default function SolutionsPage() {
             <button
               onClick={toggleTheme}
               title="Toggle theme"
+              aria-label="Toggle color theme"
               className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

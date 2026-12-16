@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from './ui/button';
 import { X, Send, CheckCircle2, Pencil } from 'lucide-react';
@@ -30,6 +30,16 @@ export default function ReportModal({ question, onClose }: ReportModalProps) {
   const [submitted, setSubmitted] = useState(false);
 
   const identifier = question.questionCode || question.id;
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose, submitting]);
 
   const handleSubmitReport = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -88,10 +98,15 @@ export default function ReportModal({ question, onClose }: ReportModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-[100] px-4">
+    <div
+      className="fixed inset-0 bg-background/80 backdrop-blur-sm flex items-center justify-center z-[100] px-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="report-modal-title"
+    >
       <div className="bg-card border border-border rounded-lg p-6 max-w-md w-full shadow-lg">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="font-semibold text-foreground flex items-center gap-2">
+          <h3 id="report-modal-title" className="font-semibold text-foreground flex items-center gap-2">
             Report Question{' '}
             <span className="text-muted-foreground font-mono text-xs">{identifier}</span>
           </h3>
@@ -139,10 +154,11 @@ export default function ReportModal({ question, onClose }: ReportModalProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                <label htmlFor="report-reason" className="block text-xs font-medium text-muted-foreground mb-1.5">
                   What&rsquo;s wrong with this question?
                 </label>
                 <select
+                  id="report-reason"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   className="w-full bg-background border border-border rounded-md px-3 py-2 text-sm focus:ring-1 focus:ring-primary outline-none"
@@ -157,10 +173,11 @@ export default function ReportModal({ question, onClose }: ReportModalProps) {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">
+                <label htmlFor="report-details" className="block text-xs font-medium text-muted-foreground mb-1.5">
                   Details (optional)
                 </label>
                 <textarea
+                  id="report-details"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   maxLength={1500}

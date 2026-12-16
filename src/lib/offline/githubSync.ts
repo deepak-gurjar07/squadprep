@@ -64,7 +64,19 @@ function buildRemoteUrls(config: GitHubSyncConfig, relativePath: string): string
   return [relativePath.startsWith('/') ? relativePath : `/${cleanRel}`];
 }
 
-async function fetchJsonWithFallback(urls: string[], cacheMode: RequestCache = 'default'): Promise<unknown> {
+async function sha256ArrayBufferHex(buf: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function fetchJsonWithFallback(
+  urls: string[],
+  options?: { cacheMode?: RequestCache; expectedSha256?: string },
+): Promise<unknown> {
+  const cacheMode = options?.cacheMode ?? 'default';
+  const expectedSha256 = options?.expectedSha256?.trim().toLowerCase();
   let lastError: unknown = null;
   for (const url of urls) {
     try {
@@ -85,12 +97,61 @@ async function fetchJsonWithFallback(urls: string[], cacheMode: RequestCache = '
         lastError = new Error(`Expected JSON from ${url} but received HTML`);
         continue;
       }
-      return await res.json();
+      const buf = await res.arrayBuffer();
+      if (expectedSha256 && typeof crypto !== 'undefined' && crypto.subtle) {
+        const actualSha256 = await sha256ArrayBufferHex(buf);
+        if (actualSha256 !== expectedSha256) {
+          lastError = new Error(
+            `Checksum mismatch fetching ${url} (expected ${expectedSha256.slice(0, 12)}, got ${actualSha256.slice(0, 12)})`,
+          );
+          continue;
+        }
+      }
+      const text = new TextDecoder().decode(buf);
+      return JSON.parse(text);
     } catch (err) {
       lastError = err;
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Failed to fetch question pack JSON.');
+}
+
+function getQuestionPackIds(q: Pick<StoredQuestion, 'packId' | 'packIds'> | undefined): string[] {
+  if (!q) return [];
+  const raw = Array.isArray(q.packIds) ? q.packIds : [];
+  if (q.packId && !raw.includes(q.packId)) {
+    return [q.packId, ...raw];
+  }
+  return [...raw];
+}
+
+function mergePackIds(existing: StoredQuestion | undefined, packId: string): string[] {
+  return Array.from(new Set([...getQuestionPackIds(existing), packId]));
+}
+
+async function detachStaleQuestionsFromPack(packId: string, nextIds: Set<string>): Promise<void> {
+  const [byArray, byPrimary] = await Promise.all([
+    db.questions.where('packIds').equals(packId).toArray(),
+    db.questions.where('packId').equals(packId).toArray(),
+  ]);
+  const staleMap = new Map<string, StoredQuestion>();
+  [...byArray, ...byPrimary].forEach((q) => {
+    if (!nextIds.has(q.id)) staleMap.set(q.id, q);
+  });
+  if (staleMap.size === 0) return;
+
+  const idsToDelete: string[] = [];
+  const rowsToUpdate: StoredQuestion[] = [];
+  staleMap.forEach((q) => {
+    const remaining = getQuestionPackIds(q).filter((id) => id !== packId);
+    if (remaining.length === 0) {
+      idsToDelete.push(q.id);
+    } else {
+      rowsToUpdate.push({ ...q, packId: remaining[0], packIds: remaining });
+    }
+  });
+  if (idsToDelete.length > 0) await db.questions.bulkDelete(idsToDelete);
+  if (rowsToUpdate.length > 0) await db.questions.bulkPut(rowsToUpdate);
 }
 
 function derivePaperIdFromQuestion(q: Question, fallbackPaperId?: string | null): string | null {
@@ -124,7 +185,9 @@ export async function fetchManifest(forceRefresh = false): Promise<CanonicalMani
     }
 
     try {
-      const raw = await fetchJsonWithFallback(urls, forceRefresh ? 'no-store' : 'no-cache');
+      const raw = await fetchJsonWithFallback(urls, {
+        cacheMode: forceRefresh ? 'no-store' : 'no-cache',
+      });
       const parsed = ManifestSchema.parse(raw);
       cachedManifest = parsed;
       await persistManifestIndex(parsed);
@@ -219,7 +282,7 @@ export async function syncSubjectPack(
   const packId = `subject:${subjectPack.id}`;
   const existing = await db.packs.get(packId);
   if (!options?.force && existing && existing.sha256 === subjectPack.sha256) {
-    const cachedCount = await db.questions.where('packId').equals(packId).count();
+    const cachedCount = await db.questions.where('packIds').equals(packId).count();
     if (cachedCount > 0) {
       return { synced: false, count: cachedCount, imagesCached: 0, imagesTotal: 0 };
     }
@@ -235,7 +298,7 @@ export async function syncSubjectPack(
     urls.push(subjectPack.file);
   }
 
-  const raw = await fetchJsonWithFallback(urls);
+  const raw = await fetchJsonWithFallback(urls, { expectedSha256: subjectPack.sha256 });
   const parsed = PackFileSchema.parse(raw);
   const pool: QuestionPool = subjectPack.pool ?? parsed.pool ?? 'pyq';
 
@@ -243,6 +306,7 @@ export async function syncSubjectPack(
     ...q,
     passage: q.passage ?? undefined,
     packId,
+    packIds: [packId],
     paperId: derivePaperIdFromQuestion(q as Question, q.paperId),
     pool,
     mockId: q.mockId ?? null,
@@ -270,8 +334,23 @@ export async function syncSubjectPack(
   };
 
   await db.transaction('rw', [db.questions, db.packs], async () => {
-    await db.questions.where('packId').equals(packId).delete();
-    await db.questions.bulkPut(rows);
+    const nextIds = new Set(rows.map((r) => r.id));
+    await detachStaleQuestionsFromPack(packId, nextIds);
+    const existingRows = await db.questions.bulkGet(rows.map((r) => r.id));
+    const existingMap = new Map<string, StoredQuestion>();
+    existingRows.forEach((row) => {
+      if (row) existingMap.set(row.id, row);
+    });
+    const mergedRows: StoredQuestion[] = rows.map((row) => {
+      const prev = existingMap.get(row.id);
+      return {
+        ...row,
+        packId: prev?.packId || packId,
+        packIds: mergePackIds(prev, packId),
+        paperId: row.paperId ?? prev?.paperId ?? null,
+      };
+    });
+    await db.questions.bulkPut(mergedRows);
     await db.packs.put(packRecord);
   });
 
@@ -305,7 +384,11 @@ export async function syncPaperPack(
   const packId = `paper:${paper.id}`;
   const existing = await db.packs.get(packId);
   if (!options?.force && existing && existing.sha256 === paper.sha256) {
-    const cached = await db.questions.where('paperId').equals(paper.id).toArray();
+    const cachedByPack = await db.questions.where('packIds').equals(packId).toArray();
+    const cached =
+      cachedByPack.length > 0
+        ? cachedByPack
+        : await db.questions.where('paperId').equals(paper.id).toArray();
     if (cached.length > 0) {
       return { synced: false, count: cached.length, questions: cached, imagesCached: 0, imagesTotal: 0 };
     }
@@ -321,7 +404,7 @@ export async function syncPaperPack(
     urls.push(paper.file);
   }
 
-  const raw = await fetchJsonWithFallback(urls);
+  const raw = await fetchJsonWithFallback(urls, { expectedSha256: paper.sha256 });
   const parsed = PackFileSchema.parse(raw);
   const pool: QuestionPool = paper.pool ?? parsed.pool ?? 'pyq';
 
@@ -329,6 +412,7 @@ export async function syncPaperPack(
     ...q,
     passage: q.passage ?? undefined,
     packId,
+    packIds: [packId],
     paperId: paper.id,
     pool,
     mockId: paper.mockId ?? q.mockId ?? null,
@@ -359,7 +443,22 @@ export async function syncPaperPack(
   };
 
   await db.transaction('rw', [db.questions, db.packs, db.papers], async () => {
-    await db.questions.bulkPut(rows);
+    const nextIds = new Set(rows.map((r) => r.id));
+    await detachStaleQuestionsFromPack(packId, nextIds);
+    const existingRows = await db.questions.bulkGet(rows.map((r) => r.id));
+    const existingMap = new Map<string, StoredQuestion>();
+    existingRows.forEach((row) => {
+      if (row) existingMap.set(row.id, row);
+    });
+    const mergedRows: StoredQuestion[] = rows.map((row) => {
+      const prev = existingMap.get(row.id);
+      return {
+        ...row,
+        packId: prev?.packId || packId,
+        packIds: mergePackIds(prev, packId),
+      };
+    });
+    await db.questions.bulkPut(mergedRows);
     await db.packs.put(packRecord);
     const existingPaper = await db.papers.get(paper.id);
     if (existingPaper) {
@@ -413,10 +512,13 @@ export async function syncAllSubjectPacks(
 export async function deleteCachedPack(packId: string): Promise<void> {
   await db.transaction('rw', [db.questions, db.packs, db.papers], async () => {
     const pack = await db.packs.get(packId);
-    await db.questions.where('packId').equals(packId).delete();
+    await detachStaleQuestionsFromPack(packId, new Set());
     await db.packs.delete(packId);
     if (pack?.paperIds?.length) {
       for (const pid of pack.paperIds) {
+        if (!packId.startsWith('paper:') && (await db.packs.get(`paper:${pid}`))) {
+          continue;
+        }
         const paper = await db.papers.get(pid);
         if (paper) await db.papers.put({ ...paper, syncedAt: null });
       }

@@ -131,5 +131,5 @@ export async function preCacheQuizImages(questions: Question[]): Promise<void> {
   });
   
   // Concurrently run image precaching
-  Promise.all(promises).catch(err => console.error('Error pre-caching quiz images:', err));
+  await Promise.allSettled(promises);
 }

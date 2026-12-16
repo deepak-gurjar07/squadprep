@@ -71,6 +71,16 @@ export default defineConfig(() => {
               },
             },
             {
+              urlPattern: /\/pyq-static\/.*\/manifest\.json$/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'local-pyq-manifest-cache',
+                networkTimeoutSeconds: 4,
+                expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            {
               urlPattern: /\/pyq-static\/.*/i,
               handler: 'StaleWhileRevalidate',
               options: {
@@ -109,7 +119,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),

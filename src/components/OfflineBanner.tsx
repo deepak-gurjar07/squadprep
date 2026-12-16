@@ -22,9 +22,9 @@ export default function OfflineBanner() {
   return (
     <div className="sticky top-14 z-40 bg-red-500/15 border-b border-red-500/30 backdrop-blur-md">
       <div className="max-w-6xl mx-auto px-4 py-2 flex items-center justify-center gap-2 text-sm text-foreground">
-        <WifiOff className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+        <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
         <span>
-          You're offline. Some features (loading questions, saving results) won't work until you reconnect.
+          You&apos;re offline. Downloaded question packs and local progress saving continue to work; reconnect to download new packs or use Ask AI.
         </span>
       </div>
     </div>

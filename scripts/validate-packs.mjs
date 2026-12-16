@@ -191,6 +191,9 @@ function validatePackEntry(entry, kind) {
   const seenIds = new Set();
   parsed.questions.forEach((q, idx) => {
     validateQuestion(q, idx, label, false);
+    if (q?.exam && q.exam !== entry.exam) {
+      fail(`${label} -> questions[${idx}]: question exam '${q.exam}' does not match pack exam '${entry.exam}'`);
+    }
     if (q?.id) {
       if (seenIds.has(q.id)) {
         fail(`${label}: duplicate question id '${q.id}'`);

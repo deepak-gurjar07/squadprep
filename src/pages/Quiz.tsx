@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { generateQuiz, calculateResult, saveResult, getQuizTimeLimit } from '@/lib/quiz-utils';
+import { generateQuiz, calculateResult, saveResult, getQuizTimeLimit, getQuestionMarks } from '@/lib/quiz-utils';
 import { Question, QuizAnswer, QuizConfig } from '@/types/exam';
 import { Clock, ChevronLeft, ChevronRight, Flag, Eraser, AlertTriangle, Pause, Sun, Moon, Minus, Plus, Info, ChevronsLeft, ChevronsRight, Grid3X3, User as UserIcon, CheckCircle2, XCircle } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
@@ -479,15 +479,17 @@ export default function QuizPage() {
     }
   }, [started, config, questions, answers, current, timeLeft, totalTimeLimit, visited, checkedQuestions, submitted]);
 
+  const isManuallyPaused = showExitConfirm && !exitWasViolation;
+
   // Wall-clock anchored timer. Browsers throttle setInterval in backgrounded
   // tabs, so a decrement-per-tick clock silently loses real time (and could be
   // gamed by tab-switching in a timed exam). Instead we anchor to Date.now()
   // once and derive every value from elapsed wall time — the interval only
-  // samples the clock, it never accumulates. Deps deliberately exclude timeLeft
-  // so the anchor is set once per attempt (or once on resume); the `base`
-  // captured here is the authoritative starting value at that moment.
+  // samples the clock, it never accumulates. Manual pause freezes the clock and
+  // re-anchors to `timeLeft` on resume; proctor violation cards keep the exam
+  // clock running as disclosed.
   useEffect(() => {
-    if (submitted || !questions.length || timeLeft === null || !started || !config) return;
+    if (submitted || !questions.length || timeLeft === null || !started || !config || isManuallyPaused) return;
 
     const isTimed = config.isTimed !== false;
     const base = timeLeft;
@@ -524,7 +526,7 @@ export default function QuizPage() {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [submitted, questions.length, config?.isTimed, config?.mode, started]);
+  }, [submitted, questions.length, config?.isTimed, config?.mode, started, isManuallyPaused]);
 
   // Proctoring guard: once the exam is live, leaving the tab, exiting
   // fullscreen, or attempting a reload surfaces the same pause/exit card rather
@@ -645,28 +647,40 @@ export default function QuizPage() {
 
     switch (e.key) {
       case '1': case '2': case '3': case '4': {
-        const idx = parseInt(e.key) - 1;
-        if (idx < questions[current]?.options.length && !(isLearnMode && checkedQuestions.has(current))) selectAnswer(idx);
+        const idx = parseInt(e.key, 10) - 1;
+        if (idx < (questions[current]?.options.length ?? 0) && !(isLearnMode && checkedQuestions.has(current))) {
+          setAnswers(prev => prev.map((a, i) => i === current ? { ...a, selectedAnswer: idx } : a));
+        }
         break;
       }
       case 'ArrowRight': {
         e.preventDefault();
-        if (current < questions.length - 1) { commitTimeSpent(); setCurrent(c => c + 1); }
+        if (current < questions.length - 1) {
+          commitTimeSpentRef.current();
+          setCurrent(c => c + 1);
+        }
         break;
       }
       case 'ArrowLeft': {
         e.preventDefault();
-        if (current > 0) { commitTimeSpent(); setCurrent(c => c - 1); }
+        if (current > 0) {
+          commitTimeSpentRef.current();
+          setCurrent(c => c - 1);
+        }
         break;
       }
       case 'm': case 'M':
-        if (!isLearnMode) toggleReview();
+        if (!isLearnMode) {
+          setAnswers(prev => prev.map((a, i) => i === current ? { ...a, markedForReview: !a.markedForReview } : a));
+        }
         break;
       case 'c': case 'C': case 'Backspace':
-        if (!(isLearnMode && checkedQuestions.has(current))) clearAnswer();
+        if (!(isLearnMode && checkedQuestions.has(current))) {
+          setAnswers(prev => prev.map((a, i) => i === current ? { ...a, selectedAnswer: null } : a));
+        }
         break;
     }
-  }, [submitted, loading, showConfirm, showExitConfirm, showReport, current, questions, selectAnswer, commitTimeSpent, toggleReview, clearAnswer, isLearnMode, checkedQuestions]);
+  }, [submitted, loading, showConfirm, showExitConfirm, showReport, current, questions, isLearnMode, checkedQuestions]);
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown);
@@ -677,7 +691,6 @@ export default function QuizPage() {
 
   const handleSubmit = async () => {
     if (!config) return;
-    if (isLearnMode && checkedQuestions.size !== questions.length) return;
     if (isSubmittingRef.current || isSubmitting) return;
     isSubmittingRef.current = true;
     setIsSubmitting(true);
@@ -783,24 +796,13 @@ export default function QuizPage() {
 
   // Per-question marking scheme shown on the marks bar. Mirrors the values
   // used in calculateNetScore() so what the candidate sees matches scoring.
-  const marks = (() => {
-    const exam = config?.exam;
-    const subject = q.subject;
-    if (exam === 'AFCAT') return { pos: '3', neg: '1' };
-    if (exam === 'NDA') {
-      return subject === 'Mathematics' ? { pos: '2.5', neg: '0.83' } : { pos: '4', neg: '1.33' };
-    }
-    if (exam === 'CDS') {
-      return subject === 'Elementary Mathematics'
-        ? { pos: '1', neg: '0.33' }
-        : { pos: '0.83', neg: '0.28' };
-    }
-    return { pos: '1', neg: '0.33' };
-  })();
+  const questionMarks = getQuestionMarks(config?.exam ?? 'CDS', q.subject);
+  const marks = { pos: questionMarks.posLabel, neg: questionMarks.negLabel };
 
   // Status of a single question, used to pick its palette shape.
   const paletteClass = (i: number) => {
     const ans = answers[i];
+    if (!ans) return 'exam-shape-notvisit';
     if (ans.selectedAnswer !== null && ans.markedForReview) return 'exam-shape-marked';
     if (ans.selectedAnswer === null && ans.markedForReview) return 'exam-shape-marked';
     if (ans.selectedAnswer !== null) return 'exam-shape-answered';
@@ -908,6 +910,7 @@ export default function QuizPage() {
             <button
               onClick={toggleTheme}
               title="Toggle theme"
+              aria-label="Toggle color theme"
               className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -923,11 +926,14 @@ export default function QuizPage() {
               <span className="hidden sm:inline">Pause</span>
             </Button>
             {isLearnMode ? (
-              allQuestionsChecked && (
-                <Button size="sm" onClick={() => setShowConfirm(true)} title="Finish learning">
-                  Finish
-                </Button>
-              )
+              <Button
+                size="sm"
+                variant={allQuestionsChecked ? 'default' : 'outline'}
+                onClick={() => setShowConfirm(true)}
+                title="Finish learning"
+              >
+                Finish
+              </Button>
             ) : (
               <Button size="sm" onClick={() => setShowConfirm(true)} title="Submit test">
                 Submit
@@ -1529,25 +1535,36 @@ export default function QuizPage() {
       )}
 
       {/* Submit confirmation */}
-      {showConfirm && (
-        <div className="fixed inset-0 bg-foreground/30 flex items-center justify-center z-50 px-4">
-          <div className="bg-background border border-border rounded-lg p-6 max-w-sm w-full">
-            <h3 className="font-semibold text-foreground mb-2">{isLearnMode ? 'Finish Learning?' : 'Submit Test?'}</h3>
-            <p className="text-sm text-muted-foreground mb-1">
-              {isLearnMode ? 'Learned' : 'Answered'}: {isLearnMode ? checkedQuestions.size : attempted}/{questions.length}
-            </p>
-            <p className="text-sm text-muted-foreground mb-4">
-              {isLearnMode ? 'Remaining' : 'Unanswered'}: {questions.length - (isLearnMode ? checkedQuestions.size : attempted)}
-            </p>
-            <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setShowConfirm(false)} className="flex-1" disabled={isSubmitting}>Cancel</Button>
-              <Button onClick={handleSubmit} className="flex-1" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving...' : isLearnMode ? 'Finish' : 'Submit'}
-              </Button>
-            </div>
+      <Dialog
+        open={showConfirm}
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) setShowConfirm(false);
+        }}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{isLearnMode ? 'Finish Learning?' : 'Submit Test?'}</DialogTitle>
+            <DialogDescription asChild>
+              <div className="space-y-1 pt-1 text-sm text-muted-foreground">
+                <p>
+                  {isLearnMode ? 'Learned' : 'Answered'}: {isLearnMode ? checkedQuestions.size : attempted}/{questions.length}
+                </p>
+                <p>
+                  {isLearnMode ? 'Remaining' : 'Unanswered'}: {questions.length - (isLearnMode ? checkedQuestions.size : attempted)}
+                </p>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex gap-2 mt-2">
+            <Button variant="outline" onClick={() => setShowConfirm(false)} className="flex-1" disabled={isSubmitting}>
+              Cancel
+            </Button>
+            <Button onClick={handleSubmit} className="flex-1" disabled={isSubmitting}>
+              {isSubmitting ? 'Saving...' : isLearnMode ? 'Finish' : 'Submit'}
+            </Button>
           </div>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
       {/* Report Modal */}
       {showReport && (
         <ReportModal 

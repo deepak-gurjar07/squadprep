@@ -216,13 +216,13 @@ export async function updateBookmarkFolder(
 }
 
 export function isHydratedBookmarkQuestion(q: Question | undefined): q is Question {
-  return Boolean(
-    q &&
-      typeof q.question === 'string' &&
-      q.question.trim().length > 0 &&
-      Array.isArray(q.options) &&
-      q.options.length >= 2,
+  if (!q || !Array.isArray(q.options) || q.options.length < 2) return false;
+  const hasText = typeof q.question === 'string' && q.question.trim().length > 0;
+  const hasImage = Boolean(
+    q.image_url?.trim() ||
+      (Array.isArray(q.question_image_urls) && q.question_image_urls.some((u) => u?.trim().length > 0)),
   );
+  return hasText || hasImage;
 }
 
 /**

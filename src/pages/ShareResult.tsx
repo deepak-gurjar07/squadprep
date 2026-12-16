@@ -5,15 +5,7 @@ import { ChevronRight, Target } from 'lucide-react';
 import SEO from '@/components/SEO';
 
 const SITE_ORIGIN = 'https://squadprep.vercel.app';
-
-function buildOgImageUrl(params: URLSearchParams): string {
-  const qs = new URLSearchParams();
-  ['exam', 'subject', 'score', 'total', 'accuracy', 'mode'].forEach((k) => {
-    const v = params.get(k);
-    if (v) qs.set(k, v);
-  });
-  return `${SITE_ORIGIN}/api/og/result?${qs.toString()}`;
-}
+const DEFAULT_OG_IMAGE = `${SITE_ORIGIN}/brand/logo-1024.png`;
 
 export default function ShareResultPage() {
   const [params] = useSearchParams();
@@ -26,7 +18,7 @@ export default function ShareResultPage() {
   const modeLabel = mode === 'pyq' ? 'PYQ' : 'Mock';
 
   const subjectLabel = subject || 'Mixed';
-  const ogImage = buildOgImageUrl(params);
+  const ogImage = DEFAULT_OG_IMAGE;
   const description =
     `Scored ${score}/${total}` +
     (accuracy ? ` with ${accuracy}% accuracy` : '') +

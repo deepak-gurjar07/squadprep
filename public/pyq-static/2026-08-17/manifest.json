@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2026-12-16T09:06:11.941Z",
+  "generatedAt": "2026-12-16T09:34:14.276Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
-    "pyq_afcat": 1304
+    "pyq_afcat": 1301
   },
-  "totalQuestions": 9524,
+  "totalQuestions": 9521,
   "papers": [
     {
       "id": "AFCAT-2026-2-1",
@@ -61,22 +61,20 @@
       "session": 1,
       "paper": 1,
       "subjects": [
-        "Elementary Mathematics",
         "English",
         "General Knowledge",
         "Mathematics",
         "Reasoning"
       ],
       "subjectCounts": {
-        "Elementary Mathematics": 3,
         "English": 29,
         "General Knowledge": 25,
         "Mathematics": 21,
         "Reasoning": 26
       },
-      "count": 104,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.2fe90ef2d0b9.json",
-      "sha256": "2fe90ef2d0b9312e7d353a3dc2c8835a5286da9a79d8eda9c9f156bf11f64d2b"
+      "count": 101,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2026-session-1-paper-1.df4425a7b77a.json",
+      "sha256": "df4425a7b77a00dd7cee162bf9ad58c5fa46b373cf1f33a3d5d7e27ca769322a"
     },
     {
       "id": "AFCAT-2025-2-2",
@@ -411,8 +409,8 @@
         "English": 120
       },
       "count": 120,
-      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-1-paper-1.3f3c634abb46.json",
-      "sha256": "3f3c634abb46c50c4b0cbcd573258c23994b3d57d24ca775ad83d214199667e5"
+      "file": "/pyq-static/2026-08-17/papers/cds-2025-session-1-paper-1.48fd2753fc6a.json",
+      "sha256": "48fd2753fc6a9c4a2259561a79b4dabd0ad0fc7a5bf17fc3a21086c6756f62eb"
     },
     {
       "id": "CDS-2025-1-2",
@@ -1734,7 +1732,7 @@
       "id": "CDS-elementary-mathematics",
       "exam": "CDS",
       "subject": "Elementary Mathematics",
-      "count": 1203,
+      "count": 1200,
       "years": [
         2026,
         2025,
@@ -1785,7 +1783,7 @@
         },
         {
           "name": "Geometry",
-          "count": 183,
+          "count": 182,
           "subtopics": [
             "Circles",
             "Lines & Angles",
@@ -1795,7 +1793,7 @@
         },
         {
           "name": "Mensuration",
-          "count": 198,
+          "count": 196,
           "subtopics": [
             "2D Mensuration",
             "3D Mensuration"
@@ -1832,8 +1830,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.fbf96d996242.json",
-      "sha256": "fbf96d996242b2bed5440278f33b23e81899c93e5994c051a158b7d10052f298"
+      "file": "/pyq-static/2026-08-17/subjects/cds-elementary-mathematics.14918736085f.json",
+      "sha256": "14918736085fd24ee656dc65d87ad679a1886746fccac26f6fdcd46c568dcaca"
     },
     {
       "id": "CDS-english",
@@ -1906,8 +1904,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/cds-english.49d317e0ef11.json",
-      "sha256": "49d317e0ef113a0e5b6355d732873feda3971cd80033cbc92e2bddc75e57e944"
+      "file": "/pyq-static/2026-08-17/subjects/cds-english.255e9ad72b68.json",
+      "sha256": "255e9ad72b6895cae89f59756b15ad4f5bce7100f16c897a6cf05e8523575f20"
     },
     {
       "id": "CDS-general-knowledge",

@@ -170,6 +170,31 @@ export async function generateQuiz(config: QuizConfig): Promise<Question[]> {
 // ─────────────────────────────────────────────
 // Scoring logic (preserved verbatim)
 // ─────────────────────────────────────────────
+export interface QuestionMarksInfo {
+  pos: number;
+  neg: number;
+  posLabel: string;
+  negLabel: string;
+}
+
+export function getQuestionMarks(exam: ExamType | string, subject?: string): QuestionMarksInfo {
+  const normalizedExam = (exam || 'CDS').toUpperCase();
+  if (normalizedExam === 'AFCAT') {
+    return { pos: 3, neg: 1, posLabel: '3', negLabel: '1' };
+  }
+  if (normalizedExam === 'NDA') {
+    return subject === 'Mathematics'
+      ? { pos: 2.5, neg: 0.83, posLabel: '2.5', negLabel: '0.83' }
+      : { pos: 4, neg: 1.33, posLabel: '4', negLabel: '1.33' };
+  }
+  if (normalizedExam === 'CAPF') {
+    return { pos: 2, neg: 0.67, posLabel: '2', negLabel: '0.67' };
+  }
+  return subject === 'Elementary Mathematics'
+    ? { pos: 1, neg: 0.33, posLabel: '1', negLabel: '0.33' }
+    : { pos: 0.83, neg: 0.28, posLabel: '0.83', negLabel: '0.28' };
+}
+
 export function calculateNetScore(
   exam: ExamType,
   subject: Subject,
@@ -381,10 +406,12 @@ function profileStatsFromResults(results: QuizResult[]): ProfileStats {
   let correct = 0;
 
   timedResults.forEach((result) => {
+    const qMap = new Map(result.questions.map((q) => [q.id, q]));
     result.answers.forEach((answer, index) => {
       if (answer.selectedAnswer === null) return;
       attempted++;
-      if (answer.selectedAnswer === result.questions[index]?.correctAnswer) correct++;
+      const matched = qMap.get(answer.questionId) ?? result.questions[index];
+      if (matched && answer.selectedAnswer === matched.correctAnswer) correct++;
     });
   });
 
@@ -465,15 +492,17 @@ export function computeDashboardStats(
     (sum, r) => sum + r.answers.filter((a) => a.selectedAnswer !== null).length,
     0,
   );
-  const totalCorrect = results.reduce(
-    (sum, r) =>
+  const totalCorrect = results.reduce((sum, r) => {
+    const qMap = new Map(r.questions.map((q) => [q.id, q]));
+    return (
       sum +
-      r.answers.filter(
-        (a, i) =>
-          a.selectedAnswer !== null && a.selectedAnswer === r.questions[i]?.correctAnswer,
-      ).length,
-    0,
-  );
+      r.answers.filter((a, i) => {
+        if (a.selectedAnswer === null) return false;
+        const matched = qMap.get(a.questionId) ?? r.questions[i];
+        return Boolean(matched && a.selectedAnswer === matched.correctAnswer);
+      }).length
+    );
+  }, 0);
   const accuracy = totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0;
 
   const subjectMap: Record<string, { attempted: number; correct: number }> = {};
@@ -482,9 +511,10 @@ export function computeDashboardStats(
   results.forEach((r) => {
     const isNDA = (r.config?.exam || '').toUpperCase() === 'NDA';
     const ndaPart = (r.config?.part || '').toString().toUpperCase();
+    const aMap = new Map(r.answers.map((a) => [a.questionId, a]));
 
     r.questions.forEach((q, i) => {
-      const answer = r.answers[i];
+      const answer = aMap.get(q.id) ?? r.answers[i];
       if (answer && answer.selectedAnswer !== null) {
         let subjectKey = q.subject;
         if (isNDA && q.subject === 'GAT') {
@@ -508,8 +538,9 @@ export function computeDashboardStats(
   let trackedSecondsTotal = 0;
   let trackedQuestionsCount = 0;
   const deadTimeSeconds = results.reduce((sum, r) => {
+    const aMap = new Map(r.answers.map((a) => [a.questionId, a]));
     r.questions.forEach((q, i) => {
-      const a = r.answers[i];
+      const a = aMap.get(q.id) ?? r.answers[i];
       if (a && a.selectedAnswer !== null && a.timeTaken > 0) {
         trackedSecondsTotal += a.timeTaken;
         trackedQuestionsCount++;
@@ -519,7 +550,7 @@ export function computeDashboardStats(
     deadTimeTimedQuizCount++;
     let testDeadTime = 0;
     r.questions.forEach((q, i) => {
-      const a = r.answers[i];
+      const a = aMap.get(q.id) ?? r.answers[i];
       if (a && a.selectedAnswer !== q.correctAnswer) {
         testDeadTime += a.timeTaken || 0;
       }
@@ -557,8 +588,9 @@ export function computeDashboardStats(
   > = {};
 
   results.forEach((r) => {
+    const aMap = new Map(r.answers.map((a) => [a.questionId, a]));
     r.questions.forEach((q, i) => {
-      const a = r.answers[i];
+      const a = aMap.get(q.id) ?? r.answers[i];
       const isAttempted = a && a.selectedAnswer !== null;
       const isCorrect = isAttempted && a.selectedAnswer === q.correctAnswer;
 
@@ -732,7 +764,7 @@ export function computeDashboardStats(
     deadTimeTimedQuizCount,
     avgPaceSeconds,
     trackedQuestionsCount,
-    totalQuestionsInBank: '9,220+',
+    totalQuestionsInBank: '9,500+',
     examFilter: examFilter ?? null,
   };
 }

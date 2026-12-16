@@ -39,6 +39,7 @@ export interface StoredPaper {
 
 export interface StoredQuestion extends Question {
   packId: string;
+  packIds?: string[];
   paperId?: string | null;
   pool: QuestionPool;
   mockId?: string | null;
@@ -152,6 +153,30 @@ export class SquadPrepDB extends Dexie {
       sessions: '&sessionKey, updatedAt',
       meta: '&key',
     });
+
+    this.version(2)
+      .stores({
+        packs: '&packId, exam, pool, subject, sha256, syncedAt',
+        papers: '&paperId, exam, pool, year, session, paper, mockId, sha256',
+        questions:
+          '&id, questionCode, packId, *packIds, paperId, pool, exam, subject, part, topic, subtopic, difficulty, pyqYear, pyqSession, pyqPaper, mockId, [exam+pool], [exam+subject], [exam+topic], [exam+pyqYear], [exam+paperId]',
+        attempts: '&id, date, config.exam, config.mode',
+        bookmarks: '&id, question_id, question_source, [question_id+question_source], folder_id, exam, created_at',
+        bookmarkFolders: '&id, name, created_at',
+        drafts: '&draftId, action, targetPackId, exam, subject, updatedAt',
+        sessions: '&sessionKey, updatedAt',
+        meta: '&key',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('questions')
+          .toCollection()
+          .modify((q: { packId?: string; packIds?: string[] }) => {
+            if (!Array.isArray(q.packIds)) {
+              q.packIds = q.packId ? [q.packId] : [];
+            }
+          });
+      });
   }
 }
 

@@ -264,7 +264,7 @@ export default function StaticPyqPractice() {
             <span className="font-heading text-xl font-bold">Squad<span className="text-[#ff7a1a]">Prep</span></span>
             <div className="flex items-center gap-2">
               {themeToggle}
-              <a href="/" className="inline-flex items-center gap-2 rounded-md border border-white/25 px-3 py-2 text-sm font-semibold hover:bg-white/10"><ArrowLeft className="h-4 w-4" /> Service status</a>
+              <a href="/" className="inline-flex items-center gap-2 rounded-md border border-white/25 px-3 py-2 text-sm font-semibold hover:bg-white/10"><ArrowLeft className="h-4 w-4" /> Main app</a>
             </div>
           </div>
         </header>
@@ -409,8 +409,8 @@ export default function StaticPyqPractice() {
           <aside className="h-fit overflow-hidden rounded-md border border-amber-300 bg-white shadow-[0_18px_45px_rgba(15,45,85,0.10)]">
             <div className="bg-[#78350f] px-6 py-5 text-white">
               <AlertTriangle className="h-7 w-7 text-amber-300" />
-              <h2 className="mt-3 font-heading text-2xl font-bold text-white">Temporary practice access</h2>
-              <p className="mt-2 text-sm leading-6 text-amber-100">This database-free version is available so your PYQ preparation can continue while the main service recovers.</p>
+              <h2 className="mt-3 font-heading text-2xl font-bold text-white">Quick standalone practice</h2>
+              <p className="mt-2 text-sm leading-6 text-amber-100">Use this lightweight static view for instant PYQ drills without saving sessions or analytics to your profile.</p>
             </div>
             <div className="space-y-4 px-6 py-5 text-sm leading-6 text-[#4b5563]">
               <div><p className="font-bold text-[#7c2d12]">Offline snapshot mode</p><p>This lightweight practice view reads directly from the static JSON question bank. Use the main Exams page for full Dashboard Analytics, Bookmarks, and History tracking.</p></div>
@@ -431,7 +431,7 @@ export default function StaticPyqPractice() {
           <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4"><span className="font-heading text-xl font-bold">Squad<span className="text-[#ff7a1a]">Prep</span></span><div className="flex items-center gap-2">{themeToggle}<span className="hidden rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold sm:inline">Static PYQ mode</span></div></div>
         </header>
         <div className="mx-auto max-w-6xl px-5 py-7 sm:py-10">
-          <a href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="h-4 w-4" /> Service status</a>
+          <a href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="h-4 w-4" /> Main app</a>
 
           <section className="mt-5 overflow-hidden rounded-md bg-[#102f5e] text-white shadow-[0_20px_50px_rgba(7,35,75,0.18)]">
             <div className="grid items-center gap-7 px-6 py-7 sm:px-9 lg:grid-cols-[1fr_auto]">

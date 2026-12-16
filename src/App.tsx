@@ -19,6 +19,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 import Home from "./pages/Home";
 import Footer from "@/components/Footer";
 import { NotificationProvider } from "@/context/NotificationProvider";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 const Quiz = lazy(() => import("./pages/Quiz"));
 const Result = lazy(() => import("./pages/Result"));
@@ -89,9 +90,11 @@ export default function App() {
   if (route === "/pyq-practice") {
     return (
       <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-        <Suspense fallback={<RouteFallback />}>
-          <StaticPyqPractice />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<RouteFallback />}>
+            <StaticPyqPractice />
+          </Suspense>
+        </ErrorBoundary>
         <Analytics />
       </ThemeProvider>
     );
@@ -102,14 +105,15 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <Sonner />
-          <BrowserRouter>
-            <AuthProvider>
-              <StreakProvider>
-                <AttemptHistoryProvider>
-                  <ExamProvider>
-                    <ScrollToTop />
-                    <Suspense fallback={<RouteFallback />}>
-                      <Routes>
+          <ErrorBoundary>
+            <BrowserRouter>
+              <AuthProvider>
+                <StreakProvider>
+                  <AttemptHistoryProvider>
+                    <ExamProvider>
+                      <ScrollToTop />
+                      <Suspense fallback={<RouteFallback />}>
+                        <Routes>
                         {/* Quiz page — no header */}
                         <Route path="/quiz" element={<Quiz />} />
                         <Route path="/exams/:examSlug/:sectionSlug/:testSlug" element={<Quiz />} />
@@ -195,12 +199,13 @@ export default function App() {
                         <Route path="*" element={<NotFound />} />
                       </Route>
                       </Routes>
-                    </Suspense>
-                  </ExamProvider>
-                </AttemptHistoryProvider>
-              </StreakProvider>
-            </AuthProvider>
-          </BrowserRouter>
+                      </Suspense>
+                    </ExamProvider>
+                  </AttemptHistoryProvider>
+                </StreakProvider>
+              </AuthProvider>
+            </BrowserRouter>
+          </ErrorBoundary>
           <Analytics />
         </TooltipProvider>
       </QueryClientProvider>

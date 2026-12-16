@@ -110,8 +110,6 @@ export default function Header() {
   const { user, loading } = useAuth();
   const { theme, setTheme } = useTheme();
   const { selectedExam, setSelectedExam } = useExam();
-  const [isExamHovered, setIsExamHovered] = useState(false);
-  const [isToolsHovered, setIsToolsHovered] = useState(false);
   const recallDue = useRecallDueCount();
 
   const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
@@ -155,50 +153,41 @@ export default function Header() {
         {/* Desktop Nav — 4 clean primary items */}
         <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
           {/* 1. Exams */}
-          <div onMouseEnter={() => setIsExamHovered(true)} onMouseLeave={() => setIsExamHovered(false)}>
-            <DropdownMenu modal={false} open={isExamHovered} onOpenChange={setIsExamHovered}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  onClick={() => {
-                    setIsExamHovered(false);
-                    navigate('/exams');
-                  }}
-                  className={`flex items-center gap-1 ${navLinkClass(location.pathname.startsWith('/exams'))}`}
-                >
-                  Exams
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-44">
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={`flex items-center gap-1 ${navLinkClass(location.pathname.startsWith('/exams'))}`}
+              >
+                Exams
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuItem
+                onClick={() => navigate('/exams')}
+                className="cursor-pointer font-medium text-primary"
+              >
+                All Exams Overview
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {EXAMS.map((e) => (
                 <DropdownMenuItem
+                  key={e.value}
                   onClick={() => {
-                    setIsExamHovered(false);
-                    navigate('/exams');
+                    setSelectedExam(e.value);
+                    navigate(`/exams/${examTypeToSlug(e.value)}`);
                   }}
-                  className="cursor-pointer font-medium text-primary"
+                  className="cursor-pointer flex items-center justify-between gap-2"
                 >
-                  All Exams Overview
+                  <span>{e.label}</span>
+                  {e.soon && (
+                    <span className="text-[11px] text-muted-foreground font-normal">Soon</span>
+                  )}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                {EXAMS.map((e) => (
-                  <DropdownMenuItem
-                    key={e.value}
-                    onClick={() => {
-                      setSelectedExam(e.value);
-                      setIsExamHovered(false);
-                      navigate(`/exams/${examTypeToSlug(e.value)}`);
-                    }}
-                    className="cursor-pointer flex items-center justify-between gap-2"
-                  >
-                    <span>{e.label}</span>
-                    {e.soon && (
-                      <span className="text-[11px] text-muted-foreground font-normal">Soon</span>
-                    )}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {/* 2. Dashboard */}
           <Link to="/dashboard" className={navLinkClass(location.pathname === '/dashboard')}>
@@ -222,46 +211,44 @@ export default function Header() {
           </Link>
 
           {/* 4. Study Tools Dropdown */}
-          <div onMouseEnter={() => setIsToolsHovered(true)} onMouseLeave={() => setIsToolsHovered(false)}>
-            <DropdownMenu modal={false} open={isToolsHovered} onOpenChange={setIsToolsHovered}>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={`flex items-center gap-1 ${navLinkClass(isToolsActive)}`}
-                >
-                  Study Tools
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuItem asChild className="cursor-pointer py-2">
-                  <Link to="/mistakes" onClick={() => setIsToolsHovered(false)}>
-                    <AlertCircle className="w-4 h-4 mr-2 text-muted-foreground" />
-                    Revision Vault
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="cursor-pointer py-2">
-                  <Link to="/goals" onClick={() => setIsToolsHovered(false)}>
-                    <CalendarClock className="w-4 h-4 mr-2 text-muted-foreground" />
-                    Goals &amp; Countdown
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild className="cursor-pointer py-2">
-                  <Link to="/offline-exams" onClick={() => setIsToolsHovered(false)}>
-                    <HardDrive className="w-4 h-4 mr-2 text-muted-foreground" />
-                    Offline Library
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className="cursor-pointer py-2">
-                  <Link to="/contribute" onClick={() => setIsToolsHovered(false)}>
-                    <FileEdit className="w-4 h-4 mr-2 text-muted-foreground" />
-                    Contribute Questions
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className={`flex items-center gap-1 ${navLinkClass(isToolsActive)}`}
+              >
+                Study Tools
+                <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuItem asChild className="cursor-pointer py-2">
+                <Link to="/mistakes">
+                  <AlertCircle className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Revision Vault
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer py-2">
+                <Link to="/goals">
+                  <CalendarClock className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Goals &amp; Countdown
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="cursor-pointer py-2">
+                <Link to="/offline-exams">
+                  <HardDrive className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Offline Library
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer py-2">
+                <Link to="/contribute">
+                  <FileEdit className="w-4 h-4 mr-2 text-muted-foreground" />
+                  Contribute Questions
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
 
         {/* Right Controls — Desktop */}

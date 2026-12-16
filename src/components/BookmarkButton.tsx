@@ -10,6 +10,7 @@ import {
   updateBookmarkFolder 
 } from '@/lib/bookmark-utils';
 import { useAuth } from '@/context/AuthContext';
+import { DEFAULT_LOCAL_USER_ID } from '@/lib/offline/db';
 import { toast } from 'sonner';
 import {
   DropdownMenu,
@@ -51,6 +52,8 @@ export default function BookmarkButton({
   const [foldersLoaded, setFoldersLoaded] = useState(false);
   const bookmark = bookmarkState ? bookmarkState.bookmark : localBookmark;
 
+  const effectiveUserId = user?.id || DEFAULT_LOCAL_USER_ID;
+
   const updateBookmark = (next: Bookmark | null) => {
     if (bookmarkState) bookmarkState.onChange(next);
     else setLocalBookmark(next);
@@ -58,16 +61,12 @@ export default function BookmarkButton({
 
   useEffect(() => {
     if (bookmarkState) return;
-    if (user) {
-      getBookmark(user.id, questionId, source).then(setLocalBookmark);
-    } else {
-      setLocalBookmark(null);
-    }
-  }, [bookmarkState, user, questionId, source]);
+    getBookmark(effectiveUserId, questionId, source).then(setLocalBookmark);
+  }, [bookmarkState, effectiveUserId, questionId, source]);
 
   const loadFolders = async () => {
-    if (!user || foldersLoaded) return;
-    const { data } = await getBookmarkFolders(user.id);
+    if (foldersLoaded) return;
+    const { data } = await getBookmarkFolders(effectiveUserId);
     if (data) {
       setFolders(data);
       setFoldersLoaded(true);
@@ -75,11 +74,6 @@ export default function BookmarkButton({
   };
 
   const handleToggle = async () => {
-    if (!user) {
-      toast.error('You must be logged in to bookmark questions.');
-      return;
-    }
-
     setIsLoading(true);
     const wasBookmarked = !!bookmark;
     const previousBookmark = bookmark;
@@ -87,7 +81,7 @@ export default function BookmarkButton({
     // Optimistic UI update
     updateBookmark(wasBookmarked ? null : {
       id: 'temp-id',
-      user_id: user.id,
+      user_id: effectiveUserId,
       question_id: questionId,
       question_source: source,
       exam,
@@ -95,7 +89,7 @@ export default function BookmarkButton({
     });
 
     const { isBookmarked: newState, bookmark: newBookmark, error } = await toggleBookmark(
-      user.id,
+      effectiveUserId,
       questionId,
       source,
       exam,

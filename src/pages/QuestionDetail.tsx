@@ -132,18 +132,16 @@ export default function QuestionDetail() {
 
       if (!found) {
         const inferredExam = inferExamFromCode(upper);
-        const examsToHydrate: ExamType[] = inferredExam ? [inferredExam] : ['CDS', 'NDA', 'AFCAT'];
-        for (const ex of examsToHydrate) {
+        if (inferredExam) {
           try {
-            const hydrated = await ensureQuestionsForExamSubject(ex);
+            const hydrated = await ensureQuestionsForExamSubject(inferredExam);
             found = hydrated.find(
               (q) =>
                 (q.questionCode && q.questionCode.toUpperCase() === upper) ||
                 q.id.toUpperCase() === upper,
             );
-            if (found) break;
           } catch {
-            // continue
+            // continue to not-found fallback
           }
         }
       }
@@ -199,7 +197,7 @@ export default function QuestionDetail() {
   if (notFound || !row) {
     return (
       <div className="container mx-auto px-4 py-12 max-w-2xl text-center">
-        <SEO title="Question not available" description="This question is not available in your local bank." />
+        <SEO title="Question not available" description="This question is not available in your local bank." noIndex />
         <h1 className="text-2xl font-bold text-foreground mb-2">Question not available</h1>
         <p className="text-muted-foreground mb-6">
           This question isn&apos;t in your local offline question bank yet. Sync packs in Offline Library or browse practice tests.

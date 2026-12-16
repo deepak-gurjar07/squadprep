@@ -31,7 +31,15 @@ import { db } from '@/lib/offline/db';
 const SUBJECT_DISPLAY_ORDER: Partial<Record<ExamType, string[]>> = {
   CDS: ['English', 'General Knowledge', 'Elementary Mathematics'],
   NDA: ['Mathematics', 'GAT'],
+  AFCAT: ['English', 'General Knowledge', 'Mathematics', 'Reasoning'],
+  CAPF: ['General Ability & Intelligence'],
 };
+
+function isAllowedExamSubject(exam: ExamType, subject: string): boolean {
+  const allowed = SUBJECT_DISPLAY_ORDER[exam];
+  if (!allowed) return true;
+  return allowed.includes(subject);
+}
 
 function orderSubjects(exam: ExamType, subjects: string[]): string[] {
   const preferred = SUBJECT_DISPLAY_ORDER[exam];
@@ -184,18 +192,26 @@ function ExamSectionContent({ exam, sectionSlug }: ExamSectionContentProps) {
         const subjectSet = new Set<string>();
 
         manifest.subjects.forEach((s) => {
-          if (s.exam === exam) subjectSet.add(s.subject);
-        });
-        manifest.papers.forEach((p) => {
-          if (p.exam === exam) {
-            p.subjects.forEach((s) => subjectSet.add(s));
+          if (s.exam === exam && isAllowedExamSubject(exam, s.subject)) {
+            subjectSet.add(s.subject);
           }
         });
+        if (sectionSlug !== 'pyq-topic-wise') {
+          manifest.papers.forEach((p) => {
+            if (p.exam === exam) {
+              p.subjects.forEach((s) => {
+                if (isAllowedExamSubject(exam, s)) subjectSet.add(s);
+              });
+            }
+          });
+        }
 
         // Also check locally synced/imported questions in Dexie
         const localRows = await db.questions.where('exam').equals(exam).toArray();
         localRows.forEach((q) => {
-          if (q.subject) subjectSet.add(q.subject);
+          if (q.subject && isAllowedExamSubject(exam, q.subject)) {
+            subjectSet.add(q.subject);
+          }
         });
 
         const unique = orderSubjects(exam, Array.from(subjectSet));
@@ -239,6 +255,7 @@ function ExamSectionContent({ exam, sectionSlug }: ExamSectionContentProps) {
             const tuple = `${p.year}|${p.session ?? 'null'}|${p.paper}`;
             fullTuples.add(tuple);
             p.subjects.forEach((subj) => {
+              if (!isAllowedExamSubject(exam, subj)) return;
               if (!seen.has(subj)) seen.set(subj, new Set());
               seen.get(subj)!.add(tuple);
             });
