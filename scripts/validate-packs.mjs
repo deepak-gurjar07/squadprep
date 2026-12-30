@@ -84,7 +84,32 @@ function validateImageField(value, fieldName, prefix) {
   }
 }
 
-function validateQuestion(q, idx, label, isPendingPr = false) {
+const BARE_MATH_OPTION_RE = /^\${1,2}$/;
+
+function hasBareEmptyDisplayMath(text) {
+  if (typeof text !== 'string' || !text.includes('$$')) return false;
+  // Ignore escaped dollar signs (\$).
+  const sanitized = text.replace(/\\\$/g, '__ESC_DOLLAR__');
+  const tokens = sanitized.split('$$');
+  // An odd number of unescaped `$$` delimiters indicates a dangling/stripped placeholder.
+  if (tokens.length % 2 === 0) {
+    return true;
+  }
+  // Check every paired `$$...$$` interior (odd indices) for empty/whitespace-only blocks
+  // or accidental pairing across stripped prose placeholders (e.g. "interval $$ and interval $$").
+  for (let i = 1; i < tokens.length; i += 2) {
+    const inner = tokens[i].trim();
+    if (inner.length === 0) {
+      return true;
+    }
+    if (!/\\/.test(inner) && /^[.,;:?!)]/.test(inner)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function validateQuestion(q, idx, label) {
   const prefix = `${label} -> questions[${idx}]`;
   if (!q || typeof q !== 'object') {
     fail(`${prefix}: must be an object`);
@@ -114,6 +139,12 @@ function validateQuestion(q, idx, label, isPendingPr = false) {
   if ((typeof q.question !== 'string' || q.question.trim().length < 2) && !hasStemImage) {
     fail(`${prefix}: missing or too-short 'question' stem (and no diagram image provided)`);
   }
+  if (hasBareEmptyDisplayMath(q.question)) {
+    fail(`${prefix}: 'question' contains a dangling or empty '$$' math placeholder`);
+  }
+  if (hasBareEmptyDisplayMath(q.explanation)) {
+    fail(`${prefix}: 'explanation' contains a dangling or empty '$$' math placeholder`);
+  }
 
   validateImageField(q.image_url, 'image_url', prefix);
   validateImageField(q.passage_image_url, 'passage_image_url', prefix);
@@ -128,16 +159,17 @@ function validateQuestion(q, idx, label, isPendingPr = false) {
   if (!Array.isArray(q.options) || q.options.length < 2 || q.options.length > 6) {
     fail(`${prefix}: 'options' must be an array of 2–6 items`);
   } else {
-    if (isPendingPr) {
-      q.options.forEach((opt, optIdx) => {
-        const hasText = typeof opt === 'string' && opt.trim().length > 0;
-        const optImg = Array.isArray(q.option_image_urls) ? q.option_image_urls[optIdx] : null;
-        const hasOptImg = typeof optImg === 'string' && optImg.trim().length > 0;
-        if (!hasText && !hasOptImg && !hasStemImage) {
-          fail(`${prefix}: option[${optIdx}] is empty (needs text or option_image_urls[${optIdx}])`);
-        }
-      });
-    }
+    q.options.forEach((opt, optIdx) => {
+      const trimmedOpt = typeof opt === 'string' ? opt.trim() : '';
+      const hasText = trimmedOpt.length > 0;
+      const optImg = Array.isArray(q.option_image_urls) ? q.option_image_urls[optIdx] : null;
+      const hasOptImg = typeof optImg === 'string' && optImg.trim().length > 0;
+      if (!hasText && !hasOptImg && !hasStemImage) {
+        fail(`${prefix}: option[${optIdx}] is empty (needs text or option_image_urls[${optIdx}])`);
+      } else if (BARE_MATH_OPTION_RE.test(trimmedOpt)) {
+        fail(`${prefix}: option[${optIdx}] contains a bare empty math placeholder '${trimmedOpt}'`);
+      }
+    });
     if (
       typeof q.correctAnswer !== 'number' ||
       !Number.isInteger(q.correctAnswer) ||
@@ -190,7 +222,7 @@ function validatePackEntry(entry, kind) {
 
   const seenIds = new Set();
   parsed.questions.forEach((q, idx) => {
-    validateQuestion(q, idx, label, false);
+    validateQuestion(q, idx, label);
     if (q?.exam && q.exam !== entry.exam) {
       fail(`${label} -> questions[${idx}]: question exam '${q.exam}' does not match pack exam '${entry.exam}'`);
     }
@@ -228,7 +260,7 @@ function validatePendingPaperFile(filePath, filename) {
 
   const seenIds = new Set();
   questions.forEach((q, idx) => {
-    validateQuestion(q, idx, label, true);
+    validateQuestion(q, idx, label);
     if (q?.id) {
       if (seenIds.has(q.id)) {
         fail(`${label}: duplicate question id '${q.id}'`);
