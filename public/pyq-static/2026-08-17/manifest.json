@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2026-12-30T06:10:50.175Z",
+  "generatedAt": "2027-01-01T06:04:29.376Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
-    "pyq_afcat": 1301
+    "pyq_afcat": 1401
   },
-  "totalQuestions": 9521,
+  "totalQuestions": 9621,
   "papers": [
     {
       "id": "AFCAT-2026-2-1",
@@ -277,6 +277,29 @@
       "count": 100,
       "file": "/pyq-static/2026-08-17/papers/afcat-2022-session-1-paper-3.6c751512c023.json",
       "sha256": "6c751512c023b98f65dac4aafefb316bcc0cea26d22ab3be098cd169aa9a6d9a"
+    },
+    {
+      "id": "AFCAT-2021-1-1",
+      "exam": "AFCAT",
+      "year": 2021,
+      "session": 1,
+      "paper": 1,
+      "title": "AFCAT 1 2021 — 20 Feb Shift 1 (Memory Based)",
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 25,
+        "General Knowledge": 25,
+        "Mathematics": 18,
+        "Reasoning": 32
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-1-paper-1.7bc9937c8cca.json",
+      "sha256": "7bc9937c8cca4aa20476de30252ba977e379b5c39f59a8474791700cf5117d2d"
     },
     {
       "id": "AFCAT-2020-2-1",
@@ -1394,19 +1417,20 @@
       "id": "AFCAT-english",
       "exam": "AFCAT",
       "subject": "English",
-      "count": 376,
+      "count": 401,
       "years": [
         2026,
         2025,
         2024,
         2023,
         2022,
+        2021,
         2020
       ],
       "topics": [
         {
           "name": "Grammar",
-          "count": 77,
+          "count": 85,
           "subtopics": [
             "Articles & Determiners",
             "Cloze Test",
@@ -1419,7 +1443,7 @@
         },
         {
           "name": "Reading Comprehension",
-          "count": 42,
+          "count": 45,
           "subtopics": [
             "Direct Detail",
             "Inference & Conclusion",
@@ -1436,7 +1460,7 @@
         },
         {
           "name": "Usage & Error Detection",
-          "count": 51,
+          "count": 53,
           "subtopics": [
             "Sentence Improvement",
             "Spotting Errors"
@@ -1444,7 +1468,7 @@
         },
         {
           "name": "Vocabulary",
-          "count": 168,
+          "count": 180,
           "subtopics": [
             "Antonyms",
             "Confusable Words",
@@ -1456,26 +1480,27 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-english.db9a5f0659da.json",
-      "sha256": "db9a5f0659da2163e7af1123faa21ce22087852a5e32b2aa6a044e419c18912c"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-english.0b4e19f74b80.json",
+      "sha256": "0b4e19f74b809d4071ff5bbc8f69c4ab920a33c36554784c3dc1c8baa1ba2eef"
     },
     {
       "id": "AFCAT-general-knowledge",
       "exam": "AFCAT",
       "subject": "General Knowledge",
-      "count": 325,
+      "count": 350,
       "years": [
         2026,
         2025,
         2024,
         2023,
         2022,
+        2021,
         2020
       ],
       "topics": [
         {
           "name": "Biology",
-          "count": 10,
+          "count": 12,
           "subtopics": [
             "Cell Biology",
             "Human Physiology & Anatomy",
@@ -1493,7 +1518,7 @@
         },
         {
           "name": "Current Affairs",
-          "count": 141,
+          "count": 147,
           "subtopics": [
             "Awards & Honours",
             "Books & Authors",
@@ -1511,7 +1536,7 @@
         },
         {
           "name": "Defence",
-          "count": 34,
+          "count": 35,
           "subtopics": [
             "Aircraft & Air Force",
             "Army & Land Forces",
@@ -1533,7 +1558,7 @@
         },
         {
           "name": "Geography",
-          "count": 49,
+          "count": 55,
           "subtopics": [
             "Climatology",
             "Environment & Ecology",
@@ -1548,7 +1573,7 @@
         },
         {
           "name": "History",
-          "count": 46,
+          "count": 53,
           "subtopics": [
             "Advent of Europeans & British Expansion",
             "Art, Culture & Architecture",
@@ -1564,7 +1589,7 @@
         },
         {
           "name": "Physics",
-          "count": 12,
+          "count": 13,
           "subtopics": [
             "Gravitation",
             "Heat & Thermodynamics",
@@ -1576,7 +1601,7 @@
         },
         {
           "name": "Polity",
-          "count": 17,
+          "count": 19,
           "subtopics": [
             "Centre-State Relations & Schedules",
             "Constitutional & Statutory Bodies",
@@ -1588,20 +1613,21 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-general-knowledge.a24eb9597ab1.json",
-      "sha256": "a24eb9597ab15db0ad9c160817db66566e8d9b630a21c4de4995a1cd350fa381"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-general-knowledge.155ef5d79911.json",
+      "sha256": "155ef5d799117f154567b5d057ce27decb25875ff83c16a6a234e7420813d017"
     },
     {
       "id": "AFCAT-mathematics",
       "exam": "AFCAT",
       "subject": "Mathematics",
-      "count": 262,
+      "count": 280,
       "years": [
         2026,
         2025,
         2024,
         2023,
         2022,
+        2021,
         2020
       ],
       "topics": [
@@ -1617,7 +1643,7 @@
         },
         {
           "name": "Arithmetic",
-          "count": 199,
+          "count": 217,
           "subtopics": [
             "Ages",
             "Average",
@@ -1676,26 +1702,27 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.42812d19e312.json",
-      "sha256": "42812d19e312d63360283a404a3bd5769c58129d8f310ae52752a2e649c0ba6f"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.343e6b6072d4.json",
+      "sha256": "343e6b6072d4d67ecd9f0116dcb948ddf896f51d42854de136c079572efd5e9a"
     },
     {
       "id": "AFCAT-reasoning",
       "exam": "AFCAT",
       "subject": "Reasoning",
-      "count": 338,
+      "count": 370,
       "years": [
         2026,
         2025,
         2024,
         2023,
         2022,
+        2021,
         2020
       ],
       "topics": [
         {
           "name": "Non-Verbal Reasoning",
-          "count": 90,
+          "count": 107,
           "subtopics": [
             "Classification",
             "Cube & Dice",
@@ -1708,7 +1735,7 @@
         },
         {
           "name": "Verbal Reasoning",
-          "count": 248,
+          "count": 263,
           "subtopics": [
             "Alphabet and Number Test",
             "Analogy",
@@ -1725,8 +1752,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.42b97a3a2759.json",
-      "sha256": "42b97a3a27591d277861ff71be3362ff751e138ee7b8422304aad4607d451a71"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.93570abdb731.json",
+      "sha256": "93570abdb7310ddee0bbb0d955e76fd37ff2267312a482d8d0a88bf7a81af3e7"
     },
     {
       "id": "CDS-elementary-mathematics",
