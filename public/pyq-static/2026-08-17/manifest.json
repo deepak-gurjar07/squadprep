@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2027-01-02T10:37:13.497Z",
+  "generatedAt": "2027-01-02T11:35:59.578Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
@@ -482,8 +482,8 @@
         "Reasoning": 32
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-2-paper-1.32a5f439daff.json",
-      "sha256": "32a5f439daff33f2bbd90928429f8e54f79414614c30ad436dcec00b65f2fbb7"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-2-paper-1.5858feb1b6e3.json",
+      "sha256": "5858feb1b6e307e5274a247acdf2b2cd220dbb14ba8bcc1e040e163a0a0dccfe"
     },
     {
       "id": "AFCAT-2021-2-2",
@@ -505,8 +505,8 @@
         "Reasoning": 32
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-2-paper-2.96fd4f8545f9.json",
-      "sha256": "96fd4f8545f988bc0112dcc51b0f112a10e9245879d6fe1929e3fb09feb98266"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-2-paper-2.c3a26f900e48.json",
+      "sha256": "c3a26f900e48bfd4c4e068485f98dcb3a9efc545ea39bd4aca4bf773dfd7fb81"
     },
     {
       "id": "AFCAT-2021-1-1",
@@ -551,8 +551,8 @@
         "Reasoning": 32
       },
       "count": 100,
-      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-1-paper-2.8aa514eb4487.json",
-      "sha256": "8aa514eb4487ef2a0c1d38de60db9c32e36c006fa890b47fac72b741933c4a42"
+      "file": "/pyq-static/2026-08-17/papers/afcat-2021-session-1-paper-2.70b8782819d9.json",
+      "sha256": "70b8782819d91d454628a0ffb60b09795b61842f93a5c3b29a48493b26a4fb49"
     },
     {
       "id": "AFCAT-2020-2-1",
@@ -1955,8 +1955,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.d74fe94e72ff.json",
-      "sha256": "d74fe94e72ff4c8a608913bc0ea0f5cc087bea5df1a8160ffccf14bde504b3ef"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.bcd93215300b.json",
+      "sha256": "bcd93215300b7a27d36411560d8c1ac1c4a8e548f802c276ceb70412f60dd004"
     },
     {
       "id": "AFCAT-reasoning",
@@ -2005,8 +2005,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.9db2848a3502.json",
-      "sha256": "9db2848a350263865d861d1b061ec6af38ce99accffd2495d2274b1ce819da6b"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.0c3d85c21f83.json",
+      "sha256": "0c3d85c21f834f91637f30c7b33ba43e8c27aa5c9059137e6ff14d1f6fc1aafc"
     },
     {
       "id": "CDS-elementary-mathematics",
