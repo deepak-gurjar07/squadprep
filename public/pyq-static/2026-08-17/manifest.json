@@ -2,13 +2,13 @@
   "schemaVersion": 1,
   "snapshotVersion": "2026-08-17",
   "fetchedAt": "2026-08-17T09:27:41.682Z",
-  "generatedAt": "2027-01-01T09:26:18.752Z",
+  "generatedAt": "2027-01-02T09:03:34.334Z",
   "sourceCounts": {
     "pyq_cds": 4560,
     "pyq_nda": 3660,
-    "pyq_afcat": 1901
+    "pyq_afcat": 2201
   },
-  "totalQuestions": 10121,
+  "totalQuestions": 10421,
   "papers": [
     {
       "id": "AFCAT-2026-2-1",
@@ -322,6 +322,75 @@
       "count": 100,
       "file": "/pyq-static/2026-08-17/papers/afcat-2023-session-1-paper-4.83b67bcac0bf.json",
       "sha256": "83b67bcac0bfb6e039d3ebc17394ad68e0c50ee9619a67aa9dcb1c50808077f4"
+    },
+    {
+      "id": "AFCAT-2022-2-1",
+      "exam": "AFCAT",
+      "year": 2022,
+      "session": 2,
+      "paper": 1,
+      "title": "AFCAT 2 2022 — 26 Aug Shift 1 (Memory Based)",
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 30,
+        "General Knowledge": 25,
+        "Mathematics": 19,
+        "Reasoning": 26
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2022-session-2-paper-1.83a3d7b2733f.json",
+      "sha256": "83a3d7b2733f8d2a12f8fd8dc73e52f3df2f20d4900098b63f37e4bd76c17e7c"
+    },
+    {
+      "id": "AFCAT-2022-2-2",
+      "exam": "AFCAT",
+      "year": 2022,
+      "session": 2,
+      "paper": 2,
+      "title": "AFCAT 2 2022 — 26 Aug Shift 2 (Memory Based)",
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 28,
+        "General Knowledge": 25,
+        "Mathematics": 19,
+        "Reasoning": 28
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2022-session-2-paper-2.f679c869ee92.json",
+      "sha256": "f679c869ee9271ae8e50c14d255a65b532527999cc615d0536e474fb4f2a3b34"
+    },
+    {
+      "id": "AFCAT-2022-2-3",
+      "exam": "AFCAT",
+      "year": 2022,
+      "session": 2,
+      "paper": 3,
+      "title": "AFCAT 2 2022 — 27 Aug Shift 1 (Memory Based)",
+      "subjects": [
+        "English",
+        "General Knowledge",
+        "Mathematics",
+        "Reasoning"
+      ],
+      "subjectCounts": {
+        "English": 28,
+        "General Knowledge": 25,
+        "Mathematics": 19,
+        "Reasoning": 28
+      },
+      "count": 100,
+      "file": "/pyq-static/2026-08-17/papers/afcat-2022-session-2-paper-3.ebf8cf9feaff.json",
+      "sha256": "ebf8cf9feaff70d8779668b3b46f5b103a21d39a5ca49d459455cabe279783d9"
     },
     {
       "id": "AFCAT-2022-1-1",
@@ -1532,7 +1601,7 @@
       "id": "AFCAT-english",
       "exam": "AFCAT",
       "subject": "English",
-      "count": 551,
+      "count": 637,
       "years": [
         2026,
         2025,
@@ -1545,7 +1614,7 @@
       "topics": [
         {
           "name": "Grammar",
-          "count": 116,
+          "count": 131,
           "subtopics": [
             "Articles & Determiners",
             "Cloze Test",
@@ -1558,7 +1627,7 @@
         },
         {
           "name": "Reading Comprehension",
-          "count": 66,
+          "count": 76,
           "subtopics": [
             "Direct Detail",
             "Inference & Conclusion",
@@ -1567,7 +1636,7 @@
         },
         {
           "name": "Sentence Structure & Ordering",
-          "count": 55,
+          "count": 64,
           "subtopics": [
             "Ordering of Sentences",
             "Sentence Completion"
@@ -1575,7 +1644,7 @@
         },
         {
           "name": "Usage & Error Detection",
-          "count": 73,
+          "count": 81,
           "subtopics": [
             "Sentence Improvement",
             "Spotting Errors"
@@ -1583,7 +1652,7 @@
         },
         {
           "name": "Vocabulary",
-          "count": 241,
+          "count": 285,
           "subtopics": [
             "Antonyms",
             "Confusable Words",
@@ -1595,14 +1664,14 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-english.62de281f905c.json",
-      "sha256": "62de281f905ca5ff619e1ef7a4fb663290b34be318c9dd7e1d7449265f9f391f"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-english.387b3633907b.json",
+      "sha256": "387b3633907b07bd99315b852f7b94968e95951d192ce70fe1f36665c31fe3b5"
     },
     {
       "id": "AFCAT-general-knowledge",
       "exam": "AFCAT",
       "subject": "General Knowledge",
-      "count": 475,
+      "count": 550,
       "years": [
         2026,
         2025,
@@ -1624,7 +1693,7 @@
         },
         {
           "name": "Chemistry",
-          "count": 10,
+          "count": 11,
           "subtopics": [
             "Everyday & Applied Chemistry",
             "Inorganic Chemistry",
@@ -1633,7 +1702,7 @@
         },
         {
           "name": "Current Affairs",
-          "count": 192,
+          "count": 209,
           "subtopics": [
             "Awards & Honours",
             "Books & Authors",
@@ -1651,7 +1720,7 @@
         },
         {
           "name": "Defence",
-          "count": 58,
+          "count": 73,
           "subtopics": [
             "Aircraft & Air Force",
             "Army & Land Forces",
@@ -1664,7 +1733,7 @@
         },
         {
           "name": "Economics",
-          "count": 12,
+          "count": 14,
           "subtopics": [
             "External Sector",
             "Fiscal Policy & Budget",
@@ -1673,7 +1742,7 @@
         },
         {
           "name": "Geography",
-          "count": 72,
+          "count": 87,
           "subtopics": [
             "Climatology",
             "Environment & Ecology",
@@ -1688,7 +1757,7 @@
         },
         {
           "name": "History",
-          "count": 69,
+          "count": 83,
           "subtopics": [
             "Advent of Europeans & British Expansion",
             "Art, Culture & Architecture",
@@ -1704,7 +1773,7 @@
         },
         {
           "name": "Physics",
-          "count": 17,
+          "count": 22,
           "subtopics": [
             "Gravitation",
             "Heat & Thermodynamics",
@@ -1716,7 +1785,7 @@
         },
         {
           "name": "Polity",
-          "count": 28,
+          "count": 34,
           "subtopics": [
             "Centre-State Relations & Schedules",
             "Constitutional & Statutory Bodies",
@@ -1728,14 +1797,14 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-general-knowledge.b34a7b551a14.json",
-      "sha256": "b34a7b551a14658e373854f15a8d858e3f10f72571a4c77eb5eebb31867942b9"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-general-knowledge.ec7fd322e10f.json",
+      "sha256": "ec7fd322e10fab728be1eabd8f86edcf473c30c22a90d2373940acaa181daa15"
     },
     {
       "id": "AFCAT-mathematics",
       "exam": "AFCAT",
       "subject": "Mathematics",
-      "count": 378,
+      "count": 435,
       "years": [
         2026,
         2025,
@@ -1748,7 +1817,7 @@
       "topics": [
         {
           "name": "Algebra",
-          "count": 18,
+          "count": 21,
           "subtopics": [
             "Algebraic Identities",
             "Linear Equations",
@@ -1758,7 +1827,7 @@
         },
         {
           "name": "Arithmetic",
-          "count": 287,
+          "count": 327,
           "subtopics": [
             "Ages",
             "Average",
@@ -1783,7 +1852,7 @@
         },
         {
           "name": "Mensuration",
-          "count": 29,
+          "count": 34,
           "subtopics": [
             "2D Mensuration",
             "3D Mensuration"
@@ -1791,7 +1860,7 @@
         },
         {
           "name": "Number System",
-          "count": 17,
+          "count": 22,
           "subtopics": [
             "Digits & Place Value",
             "Divisibility",
@@ -1803,7 +1872,7 @@
         },
         {
           "name": "Statistics & Probability",
-          "count": 18,
+          "count": 22,
           "subtopics": [
             "Mean Median Mode",
             "Probability Basics"
@@ -1817,14 +1886,14 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.73af04d751d3.json",
-      "sha256": "73af04d751d30a69472ed526924fb794cfd0222e8180ee6553972989f7a1ba84"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-mathematics.cd2be78c301b.json",
+      "sha256": "cd2be78c301ba0507fffabaa64f21b231690b25821398c469125a0dd0cce176f"
     },
     {
       "id": "AFCAT-reasoning",
       "exam": "AFCAT",
       "subject": "Reasoning",
-      "count": 497,
+      "count": 579,
       "years": [
         2026,
         2025,
@@ -1837,7 +1906,7 @@
       "topics": [
         {
           "name": "Non-Verbal Reasoning",
-          "count": 116,
+          "count": 136,
           "subtopics": [
             "Classification",
             "Cube & Dice",
@@ -1850,7 +1919,7 @@
         },
         {
           "name": "Verbal Reasoning",
-          "count": 381,
+          "count": 443,
           "subtopics": [
             "Alphabet and Number Test",
             "Analogy",
@@ -1867,8 +1936,8 @@
           ]
         }
       ],
-      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.7e1b6423efd1.json",
-      "sha256": "7e1b6423efd1cee16b8fa99b3047d12eb3673714715b6662efda7eb9b55d1d36"
+      "file": "/pyq-static/2026-08-17/subjects/afcat-reasoning.5eda7bb007c3.json",
+      "sha256": "5eda7bb007c34ed373e2a1dd4697bee17e65614702d820b78b59849d8e8ae64f"
     },
     {
       "id": "CDS-elementary-mathematics",
